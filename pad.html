@@ -26,6 +26,7 @@
     <b id="who"></b>
     <span id="info" role="status">Łączę…</span>
     <select id="auto" aria-label="Auto" hidden></select>
+    <button id="gdzie" type="button" hidden>Ulica</button>
     <button id="start" hidden>Start</button>
   </header>
   <div id="gauge" aria-hidden="true"><i></i></div>
@@ -34,6 +35,7 @@
   <div id="use" class="pedal empty">Moc</div>
   <div id="gas" class="pedal">Gaz</div>
 </div>
+<form id="ulicabox" hidden><label for="cel">Na jaką ulicę?</label><input id="cel" type="text" list="ulice" autocomplete="off" enterkeyhint="go" placeholder="np. Gdańska"><datalist id="ulice"></datalist><button>Przenieś</button><button id="zamknij" type="button">Anuluj</button></form>
 <script src="vendor/peerjs.min.js"></script>
 <script type="module" src="js/pad.js"></script>
 </body>

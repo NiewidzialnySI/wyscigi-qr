@@ -8,7 +8,8 @@ import { airport } from './ruch.js';
 import { blink, makeRuch, signBin, signShared } from './pojazdy.js';
 import { makeProps, makeTraffic } from './graty.js';
 import { makeGrass } from './trawa.js';
-import { carMaterial, wholeCar } from './nadwozia.js';
+import { mebleBin, mebleShared } from './meble.js';
+import { carMaterial, farCar, wholeCar } from './nadwozia.js';
 import { LAKIERY, RODZAJE, parkedKind } from './ulica.js';
 import { ZNAKI, drawPin } from './znaki.js';
 
@@ -83,21 +84,28 @@ export function buildWorld(track, renderer) {
   const props = track.free ? makeProps(scene) : null, street = track.free ? makeTraffic(scene, carMat) : null;
   /** Pochylenie gruntu w kierunku a, jako kąt. */
   const slope = (x, z, a, d = 3) => Math.atan((height(x + Math.cos(a) * d, z + Math.sin(a) * d) - height(x - Math.cos(a) * d, z - Math.sin(a) * d)) / (2 * d));
+  /** Zaparkowane auta w grupach ok. 60 m: blisko dokładne, dalej uproszczone, a najdalej wcale. */
   const parked = (list, o) => {
-    for (const kind of new Set(list.map(parkedKind))) {
-      const own = list.filter(p => parkedKind(p) === kind), ms = own.map(p => { const a = p[2] + (p[3] > 0.6 ? Math.PI : 0); return mat4(p[0], height(p[0], p[1]), p[1], -a, 1, 0, slope(p[0], p[1], a)); });
-      props?.inst(many(wholeCar(kind.body), carMat, ms, { ...o, colors: own.map(p => LAKIERY[Math.floor(p[3] * 7919) % 8]) }), own);
+    const bins = new Map(), out = []; for (const p of list) { const k = Math.floor(p[0] / 125) + '_' + Math.floor(p[1] / 125); if (!bins.has(k)) bins.set(k, []); bins.get(k).push(p); }
+    for (const own of bins.values()) {
+      const near = new THREE.Group(), far = new THREE.Group(), cell = new THREE.Group(), [x, z] = [Math.floor(own[0][0] / 125), Math.floor(own[0][1] / 125)]; cell.add(near, far); cell.position.copy(o.parent.position); cell.userData = { at: [x * 125 + 62.5, z * 125 + 62.5, 62.5], near, far, close: 45, lim: 520 }; near.visible = false;
+      for (const kind of new Set(own.map(parkedKind))) {
+        const mine = own.filter(p => parkedKind(p) === kind), ms = mine.map(p => { const a = p[2] + (p[3] > 0.6 ? Math.PI : 0); return mat4(p[0], height(p[0], p[1]), p[1], -a, 1, 0, slope(p[0], p[1], a)); }), colors = mine.map(p => LAKIERY[Math.floor(p[3] * 7919) % 8]);
+        props?.inst(many(wholeCar(kind.body), carMat, ms, { parent: near, colors }), mine); props?.inst(many(farCar(kind.body), carMat, ms, { parent: far, colors, cast: false }), mine);
+      }
+      out.push(cell);
     }
+    return out;
   };
   const dist = (x, z) => { let d = 1e9; for (let i = 0; i < track.pts.length; i += 2) d = Math.min(d, (track.pts[i].x - x) ** 2 + (track.pts[i].z - z) ** 2); return Math.sqrt(d); };
 
   /* ---------- miasto w kaflach ---------- */
   const kit = cityKit(std, T.dusk), shown = new Map(), tools = { many, mat4, parked, props, clear: (x, z) => track.free || dist(x, z) > H + 4 };
-  const shared = new Set([...RODZAJE.filter(k => k.body).map(k => wholeCar(k.body)), kit.crown, kit.trunk, kit.pine, kit.mast, kit.cross, kit.lamp, kit.head, kit.poolGeo, kit.tread, kit.pillar, ...signShared(kit.signs), ...kit.shops.shared()]);
+  const shared = new Set([...RODZAJE.filter(k => k.body).map(k => wholeCar(k.body)), kit.crown, kit.trunk, kit.spruce, kit.pine, kit.mast, kit.cross, kit.lamp, kit.head, kit.poolGeo, kit.tread, kit.pillar, ...signShared(kit.signs), ...kit.shops.shared(), ...mebleShared(kit.meble)]);
   updates.push(t => kit.water.bumpMap.offset.set(t * 0.03, t * 0.02));
   updates.push(t => blink(kit.signs, t)); const ruch = track.free && airport() ? makeRuch(scene, std, { many, mat4, grass: kit.flat.lawn }) : null; let traffic = null, was = 0;
   const away = (t, p) => Math.hypot(Math.max(0, Math.abs(t.x - p[0]) - TILE / 2), Math.max(0, Math.abs(t.z - p[1]) - TILE / 2));
-  const drop = (k, t) => { shown.delete(k); t.gone = true; if (t.root) { scene.remove(t.root); t.root.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.userData.own) { o.material.map.dispose(); o.material.dispose(); } if (o.geometry && !shared.has(o.geometry)) o.geometry.dispose(); }); } forget(k); };
+  const drop = (k, t) => { shown.delete(k); t.gone = true; if (t.root) { scene.remove(t.root); t.root.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.userData.own) { o.material.map?.dispose(); o.material.dispose(); } if (o.geometry && !shared.has(o.geometry)) o.geometry.dispose(); }); } forget(k); };
   const want = (pts, reach) => {
     for (const p of pts) for (let i = Math.floor((p[0] - reach) / TILE); i <= Math.floor((p[0] + reach) / TILE); i++) for (let j = Math.floor((p[1] - reach) / TILE); j <= Math.floor((p[1] + reach) / TILE); j++) {
       const k = `${i}_${j}`, t = { x: (i + 0.5) * TILE, z: (j + 0.5) * TILE };
@@ -114,8 +122,8 @@ export function buildWorld(track, renderer) {
       if (d > VIEW + 400) { drop(k, t); continue; }
       if (t.steps && d < near) { near = d; next = t; }
       for (const c of t.root?.userData.cells ?? []) {
-        const [x, z, r] = c.userData.at, e = Math.min(...pts.map(p => Math.hypot(Math.max(0, Math.abs(x - p[0]) - r), Math.max(0, Math.abs(z - p[1]) - r)))); c.visible = e < 700;
-        const n = c.userData.near, f = c.userData.far; if (n) { n.visible = e < 100; f.visible = !n.visible; } // z daleka drzewo to dwie skrzyżowane plansze
+        const [x, z, r] = c.userData.at, e = Math.min(...pts.map(p => Math.hypot(Math.max(0, Math.abs(x - p[0]) - r), Math.max(0, Math.abs(z - p[1]) - r)))); c.visible = e < (c.userData.lim ?? 700);
+        const n = c.userData.near, f = c.userData.far; if (n) { n.visible = e < (c.userData.close ?? 100); f.visible = !n.visible; } // z daleka drzewo to dwie skrzyżowane plansze
       }
     }
     if (next) for (let end = performance.now() + (near < 200 ? 12 : 3); next.steps && performance.now() < end;) advance(next);
@@ -222,7 +230,7 @@ export function buildWorld(track, renderer) {
     dispose() {
       grass.dispose(); ruch?.dispose(); props?.dispose(); street?.dispose();
       for (const [k, t] of [...shown]) drop(k, t);
-      const bin = [...Object.values(kit.mats), ...Object.values(kit.flat), kit.water, kit.quay, kit.road, kit.ramp, kit.stone, kit.kerb, kit.leaf, kit.bark, kit.needle, kit.farLeaf, kit.farPine, kit.pole, kit.fence, kit.glow, kit.pool, ...signBin(kit.signs), ...kit.shops.bin(), carMat].filter(Boolean);
+      const bin = [...Object.values(kit.mats), ...Object.values(kit.flat), kit.water, kit.quay, kit.road, kit.ramp, kit.stone, kit.kerb, kit.leaf, kit.bark, kit.needle, kit.farLeaf, kit.farPine, kit.farSpruce, kit.birch, kit.pole, kit.fence, kit.glow, kit.pool, ...signBin(kit.signs), ...kit.shops.bin(), ...mebleBin(kit.meble), carMat].filter(Boolean);
       scene.traverse(o => { if (o.geometry && !shared.has(o.geometry)) o.geometry.dispose(); bin.push(...[o.material].flat().filter(Boolean)); });
       for (const m of new Set(bin)) { for (const v of Object.values(m)) if (v?.isTexture) v.dispose(); m.dispose(); }
       kit.detail.dispose(); garbage.forEach(g => g.dispose()); sun.shadow.map?.dispose();

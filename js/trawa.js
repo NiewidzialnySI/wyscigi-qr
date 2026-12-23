@@ -10,15 +10,15 @@ const boxed = list => { let b = boxes.get(list); if (!b) boxes.set(list, b = lis
 const on = (list, x, z) => !!list && boxed(list).some(([b, p]) => x > b[0] && x < b[1] && z > b[2] && z < b[3] && inside(p[0], x, z) && !p.slice(1).some(h => inside(h, x, z)));
 
 export function makeGrass(scene, std) {
-  const r = rng(77), tex = canvasTex(128, 64, g => { for (let i = 0; i < 70; i++) { const x = 6 + r() * 116, h = 22 + r() * 38, l = (r() - 0.5) * 22, v = 120 + r() * 110, q = g.createLinearGradient(0, 64, 0, 64 - h); q.addColorStop(0, `rgb(${v * 0.5},${v * 0.52},${v * 0.42})`); q.addColorStop(1, `rgb(${v},${v},${v * 0.8})`); g.fillStyle = q; g.beginPath(); g.moveTo(x - 2, 64); g.quadraticCurveTo(x, 64 - h * 0.6, x + l, 64 - h); g.quadraticCurveTo(x + 2, 64 - h * 0.5, x + 2, 64); g.fill(); } });
+  const r = rng(77), tex = canvasTex(128, 64, g => { for (let i = 0; i < 70; i++) { const x = 6 + r() * 116, h = 22 + r() * 38, l = (r() - 0.5) * 22, v = 120 + r() * 110, q = g.createLinearGradient(0, 64, 0, 64 - h); q.addColorStop(0, `rgb(${v * 0.72},${v * 0.76},${v * 0.6})`); q.addColorStop(1, `rgb(${v},${v},${v * 0.8})`); g.fillStyle = q; g.beginPath(); g.moveTo(x - 2, 64); g.quadraticCurveTo(x, 64 - h * 0.6, x + l, 64 - h); g.quadraticCurveTo(x + 2, 64 - h * 0.5, x + 2, 64); g.fill(); } });
   const geo = merge([0, 1.05, 2.1].map(a => { const g = new THREE.PlaneGeometry(2.3, 0.62).translate(0, 0.27, 0).rotateY(a), n = g.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0); return g; }));
-  const mat = std({ map: tex, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.9 }), _ = (mat.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);'); }), mesh = new THREE.InstancedMesh(geo, mat, MAX), M = new THREE.Matrix4(), C = new THREE.Color(), cols = ['#7f9a48', '#8ea552', '#6f8a40', '#98994f'].map(c => new THREE.Color(c));
+  const mat = std({ map: tex, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.9 }), _ = (mat.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);'); }), mesh = new THREE.InstancedMesh(geo, mat, MAX), M = new THREE.Matrix4(), C = new THREE.Color(), cols = ['#b4d472', '#c2dd80', '#a3c466', '#cdd07e'].map(c => new THREE.Color(c));
   mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.count = 0; mesh.setColorAt(0, C); scene.add(mesh);
   const known = new Map(); let last = [], pending = false;
   const grows = (i, j) => {
     const x = (i + hash(i, j, 1)) * STEP, z = (j + hash(i, j, 2)) * STEP, t = tileAt(x, z); if (!t) return undefined;
     const town = Math.hypot(t.ox + TILE / 2 - 200, t.oz + TILE / 2 + 900) < 2600; if (town && !on(t.green, x, z) && !on(t.wood, x, z)) return null;
-    for (const k of ['asphalt', 'cobble', 'walk', 'paths', 'water']) if (on(t[k], x, z)) return null;
+    for (const k of ['asphalt', 'cobble', 'walk', 'paths', 'water', 'place']) if (on(t[k], x, z)) return null;
     for (const [a, b] of [[0.9, 0], [-0.9, 0], [0, 0.9], [0, -0.9]]) if (on(t.asphalt, x + a, z + b) || on(t.walk, x + a, z + b)) return null;
     if (t.builds.some(q => x > q.box[0] && x < q.box[1] && z > q.box[2] && z < q.box[3])) return null;
     return [x, height(x, z), z];

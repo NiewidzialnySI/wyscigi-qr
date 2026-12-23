@@ -74,6 +74,16 @@ export function wholeCar(kind, lo = true) {
   for (const k of ['paint', 'glass', 'dark', 'head', 'tail', 'plate']) put(P[k], k); for (const [x, y, z] of P.wheels) for (const k of ['tyre', 'hub', 'disc']) put(P[k].clone().translate(x, y, z), k);
   const g = mergeGeometries(list); g.userData.spec = P.spec; solid.set(id, g); return g;
 }
+/** To samo auto z daleka: bryła z oknami i kołami, ok. 100 trójkątów zamiast 5000. */
+export function farCar(kind) {
+  const id = kind + ':dal'; if (solid.has(id)) return solid.get(id); const S = NADWOZIA[kind], list = [], y0 = 0.45 + (S.up ?? 0);
+  const put = (g, k) => { const [c, rough, tint] = LOOK[k], C = new THREE.Color(c), n = g.attributes.position.count, a = new Float32Array(n * 3), b = new Float32Array(n * 2); for (let i = 0; i < n; i++) { a.set([C.r, C.g, C.b], i * 3); b.set([rough, tint], i * 2); } g.deleteAttribute('uv'); g.setAttribute('base', new THREE.BufferAttribute(a, 3)); g.setAttribute('look', new THREE.BufferAttribute(b, 2)); list.push(g); };
+  const slab = (pts, w0, w1, k) => { const v = [], P = (p, s, w) => [p[0], p[1], s * w], tri = (...q) => q.forEach(p => v.push(...p)); for (let i = 0; i + 1 < pts.length; i++) { const [a, b] = [pts[i], pts[i + 1]], A = P(a, 1, w1), B = P(b, 1, w1), C = P(b, -1, w1), D = P(a, -1, w1); tri(A, B, C, A, C, D); for (const s of [1, -1]) { const t0 = P(a, s, w1), t1 = P(b, s, w1), d0 = [a[0], y0, s * w0], d1 = [b[0], y0, s * w0]; if (s > 0) tri(t0, d0, d1, t0, d1, t1); else tri(t0, d1, d0, t0, t1, d1); } } for (const [p, s] of [[pts[0], -1], [pts.at(-1), 1]]) { const a = P(p, 1, w1), b = P(p, -1, w1), c = [p[0], y0, w0], d = [p[0], y0, -w0]; if (s > 0) tri(a, c, d, a, d, b); else tri(a, d, c, a, b, d); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(v.length / 3 * 2), 2)); g.computeVertexNormals(); put(g, k); };
+  slab([S.belt[0], S.belt[2], S.belt.at(-3), S.belt.at(-1)], S.w, S.w, 'paint'); const R = S.roof, top = R.reduce((a, p) => p[1] > a[1] ? p : a); slab([R[0], R[1], R.at(-2), R.at(-1)], S.w * 0.94, S.w * 0.8, 'glass');
+  put(new THREE.PlaneGeometry(R.at(-2)[0] - R[1][0], S.w * 1.6).rotateX(-Math.PI / 2).translate((R.at(-2)[0] + R[1][0]) / 2, top[1] + 0.03, 0).toNonIndexed(), 'paint');
+  for (const x of S.wheels) for (const s of [1, -1]) put(new THREE.CircleGeometry(S.r, 7).rotateY(s > 0 ? 0 : Math.PI).translate(x, S.r, s * (S.w + 0.03)).toNonIndexed(), 'tyre');
+  const g = mergeGeometries(list); solid.set(id, g); return g;
+}
 export const isShared = g => [...solid.values()].includes(g);
 /** Jeden materiał na wszystkie części: kolor, połysk i to, czy barwi go lakier, siedzą w wierzchołkach. */
 export function carMaterial() {

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { auto as autoOf } from './auta.js';
 import { nadwozie } from './nadwozia.js';
 import { dentBody, model } from './graty.js';
+import { latacz } from './lataj.js';
 import { box, canvasTex, carParts, FONT, merge } from './models.js';
 
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -67,6 +68,8 @@ export function makeCar(color, name, number, auto = autoOf('rc')) {
     if (white) { const blue = std({ color: '#1540d8', emissive: '#1238ff', emissiveIntensity: 2 }); put(0.42, 0.24, 2.3, auto.id === 'policja' ? -0.4 : 1.2, top + 0.05, 0, blue); const band = std({ color: auto.id === 'policja' ? '#1a3f9c' : '#d8261c' }); for (const s of [1, -1]) put(S.len * 0.66, 0.26, 0.03, -0.2, 1.5, s * (S.w + 0.01), band); put(0.7, 0.03, 0.7, -1.6, top, 0, std({ color })); } // kwadrat na dachu ma kolor gracza
     rims = []; N.wheels.forEach(([x, y, z], i) => { const st = new THREE.Group(), sp = new THREE.Group(); st.position.set(x * k, y * k, z * k); st.scale.setScalar(k); st.add(sp); root.add(st); mesh(N.tyre, rubber, sp); mesh(N.hub, metal, sp, false); mesh(N.disc, darkMat, st, false); own.push({ st, sp, front: x > 0, r: S.r * k, y: y * k, i }); });
   }
+  const air = auto.fly ? latacz(auto.fly, color) : null;
+  if (air) { [...body.children, ...wheels.map(w => w.st)].forEach(o => { o.visible = false; }); body.add(air.g); }
   if (auto.file) {
     const big = auto.file === 'concept', old = [...body.children, ...wheels.map(w => w.st)].filter(o => !flames.includes(o) && (big || o !== ant)); old.forEach(o => { o.visible = false; });
     model(auto.file).then(src => {
@@ -108,7 +111,7 @@ export function makeCar(color, name, number, auto = autoOf('rc')) {
   const suspState = [0, 0, 0, 0];
   let bounce = 0, bv = 0, wasVy = 0, spin = 0, lean = 0, last = null;
   return {
-    root, label, beam,
+    root, label, beam, fly: auto.fly,
     pose(c, a, dt, t) {
       root.position.set(c.x, c.y, c.z);
       const twirl = c.spin > 0 ? (1.1 - c.spin) * 11.4 : 0;
@@ -140,8 +143,9 @@ export function makeCar(color, name, number, auto = autoOf('rc')) {
         w.sp.rotation.z = spin % 6.283;
       }
 
+      if (air) { air.step(dt, c); body.position.y = 0; body.rotation.set(0, 0, 0); }
       // Turbo flames
-      const boosting = c.boost > 0;
+      const boosting = c.boost > 0 && !air;
       for (const f of flames) { f.visible = boosting; f.scale.set(0.8 + Math.random() * 0.6, 1, 1); }
 
       // Brake lights
@@ -151,7 +155,7 @@ export function makeCar(color, name, number, auto = autoOf('rc')) {
       shield.visible = c.shield > 0; shield.material.uniforms.t.value = t; shield.material.uniforms.k.value = Math.min(1, c.shield);
 
       // Blink when respawning
-      root.visible = !(c.safe > 0 && c.spin <= 0 && c.shield <= 0 && Math.sin(t * 34) > 0.55);
+      root.visible = !(c.safe > 0 && c.spin <= 0 && c.shield <= 0 && !air && Math.sin(t * 34) > 0.86);
       beam.visible = !c.air;
     },
     /** Wgniata blachę od strony (dx, dz) w układzie auta. */

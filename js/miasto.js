@@ -27,14 +27,17 @@ function decode(key, d) {
   const P = k => (d[k] ?? []).map(p => p.map(f)), L = k => (d[k] ?? []).map(f);
   const t = { key, tx, tz, ox, oz, land: P('l'), water: P('w'), green: P('g'), wood: P('f'), asphalt: P('a'), cobble: P('c'), paths: P('p'), walk: P('s'), deck: P('m'), quay: L('q'), rail: L('e'), dash: L('d'), tram: L('t'), train: L('r'),
     zebra: (d.z ?? []).map(([x, z, a, w]) => [x * q + ox, z * q + oz, a, w * q]), names: (d.n ?? []).map(([n, w, l]) => ({ name: ULICE[n], w: w * q, l: f(l) })),
-    builds: (d.b ?? []).map(([h, kind, roof, r, tint, parts]) => ({ tint: tint < 0 ? undefined : tint, parts: parts?.map(p => { const o = []; for (let i = 0; i < p.length; i += 3) o.push([p[i] * q + ox, p[i + 1] * q + oz, p[i + 2] * q]); return o; }), h: h * q, kind, roof: roof ? f(roof) : null, r: f(r) })), trees: [], lamps: [], parked: [] };
+    builds: (d.b ?? []).map(([h, kind, roof, r, tint, parts, orto]) => ({ orto: orto === 1, tint: tint < 0 ? undefined : tint, parts: parts?.map(p => { const o = []; for (let i = 0; i < p.length; i += 3) o.push([p[i] * q + ox, p[i + 1] * q + oz, p[i + 2] * q]); return o; }), h: h * q, kind, roof: roof ? f(roof) : null, r: f(r) })), trees: [], lamps: [], parked: [] };
   for (const b of t.builds) if (isRatusz(b.r)) { b.ratusz = true; b.r = Float64Array.from(RATUSZ.wall); }
   const R = random(tx * 7349 + tz * 91193 + 5), o = f(d.o ?? []);
-  for (let i = 0; i < o.length; i += 2) t.trees.push([o[i], o[i + 1], 0.7 + R() * 0.5]);
-  for (const p of t.wood) { // las: siatka z rozrzutem
+  // Prawdziwe drzewa z pomiaru laserowego. Na skraju miasta pomiar się kończy, tam zostają drzewa ze zdjęć i z map.
+  const real = drzewa?.get(key) ?? [], edge = real.length && [-1, 0, 1].some(a => [-1, 0, 1].some(b => !drzewa.get(`${tx + a}_${tz + b}`)?.length)), cells = new Set(real.map(p => Math.floor(p[0] / 14) * 65536 + Math.floor(p[1] / 14)));
+  const old = p => { if (!real.length || (edge && ![-1, 0, 1].some(a => [-1, 0, 1].some(b => cells.has((Math.floor(p[0] / 14) + a) * 65536 + Math.floor(p[1] / 14) + b))))) t.trees.push(p); }; t.trees.push(...real);
+  for (let i = 0; i < o.length; i += 2) old([o[i], o[i + 1], 0.7 + R() * 0.5]);
+  if (!real.length || edge) for (const p of t.wood) { // las: siatka z rozrzutem
     const b = box(p[0]);
     const pine = Math.sin(b[0] * 0.013) + Math.cos(b[2] * 0.017) > -0.4 ? 0.65 : 0.2; // w okolicy Bydgoszczy przeważa sosna
-    for (let x = b[0] + 3; x < b[1]; x += 11) for (let z = b[2] + 3; z < b[3]; z += 11) { const a = x + (R() - 0.5) * 8, c = z + (R() - 0.5) * 8, s = 0.75 + R() * 0.55, k = R() < pine ? 2 : 1; if (inPoly(p, a, c)) t.trees.push([a, c, s, k]); }
+    for (let x = b[0] + 3; x < b[1]; x += 11) for (let z = b[2] + 3; z < b[3]; z += 11) { const a = x + (R() - 0.5) * 8, c = z + (R() - 0.5) * 8, s = 0.75 + R() * 0.55, k = R() < pine ? 2 : 1; if (inPoly(p, a, c)) old([a, c, s, k]); }
   }
   for (const s of t.names) for (let i = 0, run = 0; i + 3 < s.l.length; i += 2) {
     const ax = s.l[i], az = s.l[i + 1], dx = s.l[i + 2] - ax, dz = s.l[i + 3] - az, len = Math.hypot(dx, dz), a = Math.atan2(dz, dx), nx = -dz / len, nz = dx / len;
@@ -42,21 +45,23 @@ function decode(key, d) {
     for (; run < len; run += 12) {
       const n = Math.round((ax + dx * run / len + az) / 12), x = ax + dx * run / len, z = az + dz * run / len, open = (e, u) => { const X = x + nx * e, Z = z + nz * e; return !inPolys(t.asphalt, X, Z) && !inPolys(t.cobble, X, Z) && !inPolys(t.water, X, Z) ? u.push([X, Z, a, R()]) : 0; };
       if (n % 5 === 0) open(s.w / 2 + 1.6, t.lamps);
-      else if (s.w < 15 && run > 24 && run < len - 24 && R() < 0.42) open(-s.w / 2 - 0.9, t.parked);
     }
     run -= len;
   }
   const mine = (x, z) => x >= ox && x < ox + TILE && z >= oz && z < oz + TILE;
   t.spans = things.spans.filter(s => mine(s.ax, s.az)); t.steps = things.steps.filter(s => mine(s.l[0], s.l[1])); t.ramps = things.ramps.filter(r => mine(r.x, r.z));
   for (const s of t.spans) if (s.name) t.names.push({ name: s.name, w: s.w, l: [s.ax, s.az, s.bx, s.bz] });
+  t.place = (place_?.[key] ?? []).map(p => p.map(r => Float64Array.from(r, (v, i) => v / 5 + (i % 2 ? oz : ox))));
+  t.stalls = (parking?.[key] ?? []).filter(p => inPolys(t.place, p[0], p[1])); // tu malujemy linie miejsc
+  t.parked = (parking?.[`${tx}_${tz}`] ?? []).map(p => [...p]); // zaparkowane tylko tam, gdzie wolno (tools/parkingi.py)
   if (t.ramps.length) t.parked = t.parked.filter(p => t.ramps.every(r => Math.hypot(p[0] - r.x - Math.cos(r.a) * 20, p[1] - r.z - Math.sin(r.a) * 20) > 46));
   // Siatka przeszkód: ściany jako odcinki, pnie i auta jako koła
   const grid = t.grid = new Map(), put = (x, z, v) => { const k = Math.floor(x / CELL) * 65536 + Math.floor(z / CELL); grid.has(k) ? grid.get(k).push(v) : grid.set(k, [v]); };
-  t.trees.forEach(p => put(p[0], p[1], [p[0], p[1], 0.7])); t.lamps.forEach(p => put(p[0], p[1], Object.assign([p[0], p[1], 0.35], { kind: 'lamp', p }))); // `kind`: to da się rozbić
+  t.trees.forEach(p => put(p[0], p[1], Object.assign([p[0], p[1], 0.7], { h: 18 * (p[4] ?? p[2]) }))); t.lamps.forEach(p => put(p[0], p[1], Object.assign([p[0], p[1], 0.35], { kind: 'lamp', p }))); // `kind`: to da się rozbić
   t.parked.forEach(p => { const all = []; for (const e of [-2.7, 0, 2.7]) { const x = p[0] + Math.cos(p[2]) * e, z = p[1] + Math.sin(p[2]) * e; const o = Object.assign([x, z, 1.8], { kind: 'parked', p, all }); all.push(o); put(x, z, o); } });
   extra(key).forEach(p => put(p[0], p[1], p));
-  const wall = (ax, az, bx, bz) => { const n = Math.ceil(Math.hypot(bx - ax, bz - az) / CELL * 2), seen = new Set(), v = [ax, az, bx, bz]; for (let i = 0; i <= n; i++) { const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n, k = `${Math.floor(x / CELL)}:${Math.floor(z / CELL)}`; if (!seen.has(k)) { seen.add(k); put(x, z, v); } } };
-  for (const b of t.builds) { b.box = box(b.r); for (let i = 0, j = b.r.length - 2; i < b.r.length; j = i, i += 2) wall(b.r[j], b.r[j + 1], b.r[i], b.r[i + 1]); }
+  const wall = (ax, az, bx, bz, h = 2.4) => { const n = Math.ceil(Math.hypot(bx - ax, bz - az) / CELL * 2), seen = new Set(), v = Object.assign([ax, az, bx, bz], { h }); for (let i = 0; i <= n; i++) { const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n, k = `${Math.floor(x / CELL)}:${Math.floor(z / CELL)}`; if (!seen.has(k)) { seen.add(k); put(x, z, v); } } };
+  for (const b of t.builds) { b.box = box(b.r); for (let i = 0, j = b.r.length - 2; i < b.r.length; j = i, i += 2) wall(b.r[j], b.r[j + 1], b.r[i], b.r[i + 1], b.h + 1); }
   for (const l of t.rail) for (let i = 0; i + 3 < l.length; i += 2) wall(l[i], l[i + 1], l[i + 2], l[i + 3]);
   return t;
 }
@@ -74,6 +79,19 @@ let extra = () => [];
 export const setExtra = f => { extra = f; };
 const things = { spans: [], steps: [], ramps: [] }, spanGrid = new Map(), rampGrid = new Map();
 const cellKey = (x, z) => Math.floor(x / 80) * 65536 + Math.floor(z / 80), store = (m, k, v) => { const l = m.get(k); if (!l) m.set(k, [v]); else if (!l.includes(v)) l.push(v); };
+let drzewa = null;
+/** Drzewa z GUGiK (tools/drzewa.py): [x, z, szerokość, rodzaj, wysokość]; rodzaj: 1 liściaste, 2 sosna, 3 świerk, 4 brzoza, 5 dąb, 6 olsza. */
+export async function loadDrzewa(read = () => fetch(new URL('../miasto/drzewa.bin', import.meta.url), { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(`Drzewa: ${r.status}`); return r.arrayBuffer(); })) {
+  if (drzewa) return; const b = new DataView(await read()), n = b.getUint32(0, true), m = new Map(); let at = 4 + n * 8;
+  for (let i = 0; i < n; i++) {
+    const tx = b.getInt16(4 + i * 8, true), tz = b.getInt16(6 + i * 8, true), k = b.getUint32(8 + i * 8, true), l = []; m.set(`${tx}_${tz}`, l);
+    for (let j = 0; j < k; j++, at += 6) { const h = b.getUint8(at + 4) * 0.4, c = b.getUint8(at + 5), r = Math.max(h * 0.13, Math.min(h * 0.3, (c >> 4) || h * 0.17)); l.push([tx * TILE + b.getUint16(at, true) / 60, tz * TILE + b.getUint16(at + 2, true) / 60, Math.max(0.45, r / 4.6), (c & 15) + 1, h / 17.5]); }
+  }
+  drzewa = m;
+}
+let parking = null, place_ = null;
+export const loadPlace = async (read = () => fetch(new URL('../miasto/place.json', import.meta.url), { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(`Place: ${r.status}`); return r.json(); })) => { place_ ??= await read(); };
+export async function loadParkingi(read = () => fetch(new URL('../miasto/parkingi.json', import.meta.url), { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(`Parkingi: ${r.status}`); return r.json(); })) { parking ??= await read(); }
 export const RAMP = { len: 15, h: 2.1, half: 3.1 };
 export async function loadThings(read = () => fetch(new URL('../miasto/obiekty.json', import.meta.url), { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(`Obiekty: ${r.status}`); return r.json(); })) {
   if (things.spans.length) return; const d = await read();
@@ -120,15 +138,28 @@ export function loadTile(tx, tz, read = k => fetch(new URL(`../miasto/${k}.json`
 }
 export const forget = key => { if (!tiles.get(key)?.then) tiles.delete(key); };
 
-/** Najgłębsze zetknięcie koła z przeszkodą: kierunek wypchnięcia i głębokość. */
-export function touch(x, z, r) {
+/** Wysokość przeszkód nad ziemią: niższe można przeskoczyć albo przelecieć. */
+const WZROST = { lamp: 13, sign: 6, light: 7, parked: 2.6, fence: 3, hedge: 2.4, rail: 1.4, bench: 1.6, bin: 1.6, bells: 3, bikes: 1.8, rack: 1.8, charger: 3.4, vend: 3.7, post: 2.6, clock: 8.5, bollard: 1.6, board: 10, column: 7.5, gate: 2.2, stop: 5 };
+/** Dach budynku w punkcie (wysokość bezwzględna) albo null. */
+export function roof(x, z) {
+  let top = null; const seen = new Set();
+  for (const [a, b] of [[0, 0], [150, 0], [-150, 0], [0, 150], [0, -150]]) { const t = tileAt(x + a, z + b); if (!t || seen.has(t)) continue; seen.add(t);
+    for (const q of t.builds) {
+      if (x <= q.box[0] || x >= q.box[1] || z <= q.box[2] || z >= q.box[3] || !inRing(q.r, x, z)) continue; if (q.base === undefined) { let s = 0; for (let i = 0; i < q.r.length; i += 2) s += height(q.r[i], q.r[i + 1]); q.base = s / (q.r.length / 2); } let y = q.parts ? 0 : q.h;
+      for (const p of q.parts ?? []) { let c = false, nx = 0, ny = 0, nz = 0; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const a = p[j], b = p[i]; if (b[1] > z !== a[1] > z && x < (a[0] - b[0]) * (z - b[1]) / (a[1] - b[1]) + b[0]) c = !c; nx += (a[2] - b[2]) * (a[1] + b[1]); ny += (a[1] - b[1]) * (a[0] + b[0]); nz += (a[0] - b[0]) * (a[2] + b[2]); } if (c && Math.abs(ny) > 0.2) y = Math.max(y, p[0][2] - (nx * (x - p[0][0]) + nz * (z - p[0][1])) / ny); }
+      top = Math.max(top ?? -1e9, q.base + Math.min(q.h + 14, y || q.h));
+    } }
+  return top;
+}
+/** Najgłębsze zetknięcie koła z przeszkodą: kierunek wypchnięcia i głębokość. `up` to wysokość nad ziemią. */
+export function touch(x, z, r, up = 0) {
   let best = null;
   const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
   // Budynek należy do jednego kafla, ale może wystawać na sąsiedni, więc przy granicy pytamy też sąsiadów
   const near = new Set(); for (const e of [-160, 0, 160]) for (const f of [-160, 0, 160]) { const t = tileAt(x + e, z + f); if (t) near.add(t); }
   for (const t of near) for (let i = cx - 1; i <= cx + 1; i++) for (let j = cz - 1; j <= cz + 1; j++) {
     for (const o of t.grid.get(i * 65536 + j) ?? []) {
-      if (o.gone) continue;
+      if (o.gone || (up > 1.2 && up > (o.h ?? WZROST[o.kind] ?? 4.5))) continue;
       let px = o[0], pz = o[1], rr = r;
       if (o.length === 4) { const dx = o[2] - px, dz = o[3] - pz, u = Math.max(0, Math.min(1, ((x - px) * dx + (z - pz) * dz) / (dx * dx + dz * dz || 1))); px += dx * u; pz += dz * u; } else rr += o[2];
       const dx = x - px, dz = z - pz, d = Math.hypot(dx, dz), deep = rr - d;
@@ -138,6 +169,17 @@ export function touch(x, z, r) {
   return best;
 }
 export const inBuilding = (x, z) => { for (const [a, b] of [[0, 0], [60, 0], [-60, 0], [0, 60], [0, -60]]) { const t = tileAt(x + a, z + b); if (t?.builds.some(q => x > q.box[0] && x < q.box[1] && z > q.box[2] && z < q.box[3] && inRing(q.r, x, z))) return true; } return false; };
+/** Czy na odcinku drogi auta stoi ściana (`h` mają tylko ściany budynków). Zwraca ułamek drogi do ściany albo null. */
+export function wallOn(ax, az, bx, bz, up = 0) {
+  let best = null; const near = new Set(); for (const e of [-160, 0, 160]) for (const f of [-160, 0, 160]) { const t = tileAt(bx + e, bz + f); if (t) near.add(t); } const cx = Math.floor(bx / CELL), cz = Math.floor(bz / CELL), dx = bx - ax, dz = bz - az;
+  for (const t of near) for (let i = cx - 1; i <= cx + 1; i++) for (let j = cz - 1; j <= cz + 1; j++) for (const o of t.grid.get(i * 65536 + j) ?? []) {
+    if (o.length !== 4 || o.kind || o.gone || (up > 1.2 && up > (o.h ?? 4.5))) continue; const ex = o[2] - o[0], ez = o[3] - o[1], k = dx * ez - dz * ex; if (Math.abs(k) < 1e-9) continue;
+    const u = ((o[0] - ax) * ez - (o[1] - az) * ex) / k, v = ((o[0] - ax) * dz - (o[1] - az) * dx) / k; if (u >= 0 && u <= 1 && v >= 0 && v <= 1 && (best === null || u < best)) best = u;
+  }
+  return best;
+}
+/** Najbliższe miejsce poza budynkiem albo null. */
+export function wayOut(x, z) { for (let r = 2; r < 60; r += 2) for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, X = x + Math.cos(a) * r, Z = z + Math.sin(a) * r; if (!inBuilding(X, Z) && !touch(X, Z, 1.9) && !inWater(X, Z)) return [X, Z]; } return null; }
 export const inWater = (x, z) => { const t = tileAt(x, z); return !!t && inPolys(t.water, x, z) && !inPolys(t.deck, x, z); };
 let field = null;
 /** Lotnisko sięga poza kafle miasta: w tym prostokącie też wolno jeździć. */

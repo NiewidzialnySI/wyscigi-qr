@@ -74,3 +74,39 @@ test('ściana na granicy kafli zatrzymuje auto', async () => { // ratusz leży w
   await around(-150, -20);
   assert.ok(touch(-139.7, -44.3, 0.95), 'skrzydło ratusza po drugiej stronie granicy kafla');
 });
+
+/* ---------- nowe: drift, skocznia, latanie, ulice, płoty ---------- */
+const solo = async (la, lo, spec) => { const [x, z] = place(la, lo); await around(x, z); const s = street(x, z), w = createWorld(FREE, Infinity, seeded(5)); w.cars.push(createCar(FREE, 0, null, s)); w.cars[0].spec = spec; return w; };
+test('drift: skręt z gazem i hamulcem ustawia auto bokiem i nie zatrzymuje go', async () => {
+  const { AUTA } = await import('../js/auta.js'), w = createWorld(FREE, Infinity, seeded(1)); w.cars.push(createCar(FREE, 0, null, { x: 0.5, z: 0.5, a: 0 })); const c = w.cars[0]; c.spec = AUTA[0].spec; c.vx = 55;
+  let slip = 0; drive(w, { gas: true, brake: true, steer: 0.8 }, 0.4, q => { slip = Math.max(slip, q.slip); }); drive(w, { gas: true, steer: 0.8 }, 0.8, q => { slip = Math.max(slip, q.slip); });
+  assert.ok(slip > 12, `poślizg ${slip}`); assert.ok(Math.hypot(c.vx, c.vz) > 28, `prędkość ${Math.hypot(c.vx, c.vz)}`);
+});
+test('dron wznosi się, zawisa i opada, a samolot utrzymuje się w powietrzu', async () => {
+  const { AUTA } = await import('../js/auta.js'), { launch } = await import('../js/sim.js');
+  let w = await solo(53.1219, 18.0002, AUTA.find(a => a.id === 'dron').spec), c = drive(w, { use: true }, 3); assert.ok(c.hop > 40, `wysokość ${c.hop}`);
+  const y = c.y; drive(w, {}, 2); assert.ok(Math.abs(c.y - y) < 12); drive(w, { brake: true }, 8); assert.ok(!c.air, `nad ziemią ${c.hop}`);
+  w = await solo(53.1219, 18.0002, AUTA.find(a => a.id === 'samolot').spec); launch(w.cars[0]); c = drive(w, { gas: true, use: true }, 4); assert.ok(c.hop > 90 && c.speed > 90, `${c.hop} ${c.speed}`);
+});
+test('ulica: znajduje mimo literówki i braku polskich znaków', async () => {
+  const { readFileSync } = await import('node:fs'), { findUlica, loadUlice } = await import('../js/teleport.js'); await loadUlice(async () => JSON.parse(readFileSync(new URL('../miasto/ulice.json', import.meta.url))));
+  for (const [q, n] of [['ul. fordonska', 'Fordońska'], ['gdanska', 'Gdańska'], ['jagielonska', 'Jagiellońska']]) assert.equal(findUlica(q)?.name, n); assert.equal(findUlica('xyzzy'), null);
+});
+test('obiekty: płot ma początek i koniec, a wysokie auto przelatuje nad ławką', async () => {
+  const { readFileSync } = await import('node:fs'), m = await import('../js/meble-dane.js'), d = JSON.parse(readFileSync(new URL('../miasto/meble.json', import.meta.url))); await m.loadMeble(async () => d);
+  let fence = 0; for (const k of Object.keys(d).slice(0, 60)) for (const o of m.mebleWalls(k)) { assert.ok(o.every(Number.isFinite), k); if (o.kind === 'fence') { fence++; assert.ok(Math.hypot(o[2] - o[0], o[3] - o[1]) < 10); } } assert.ok(fence > 100);
+});
+test('ściany: rozpędzone auto nigdy nie kończy w budynku', async () => {
+  const { AUTA } = await import('../js/auta.js'), { inBuilding, roof } = await import('../js/miasto.js'), [x, z] = place(53.1219, 18.0002); await around(x, z); const r = seeded(9); let runs = 0;
+  for (let k = 0; k < 60; k++) { const s = street(x + (r() - 0.5) * 500, z + (r() - 0.5) * 500); if (!s || inBuilding(s.x, s.z)) continue; runs++; const w = createWorld(FREE, Infinity, seeded(k)); w.cars.push(createCar(FREE, 0, null, { ...s, a: r() * 6.28 })); const c = w.cars[0]; c.spec = AUTA[0].spec; c.vx = Math.cos(c.a) * 130; c.vz = Math.sin(c.a) * 130;
+    drive(w, { gas: true, steer: r() - 0.5 }, 2.5, q => { if (inBuilding(q.x, q.z)) assert.ok(q.y > roof(q.x, q.z) - 1.7, `w ścianie ${q.x},${q.z}`); }); }
+  assert.ok(runs > 30);
+});
+test('parkowanie: żadne auto nie stoi w budynku ani w wodzie, a prawdziwe drzewa rosną poza budynkami', async () => {
+  const m = await import('../js/miasto.js'), b = readFileSync(new URL('../miasto/drzewa.bin', import.meta.url)); await m.loadParkingi(async () => read('parkingi')); await m.loadPlace(async () => read('place')); await m.loadDrzewa(async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
+  let cars = 0, trees = 0; for (const [i, j] of [[8, -1], [4, 2], [-4, -13], [-5, -3]]) { const t = await loadTile(i, j, async k => read(k)); for (const [x, z, a] of t.parked) { cars++; for (const e of [-3, 0, 3]) assert.ok(!m.inBuilding(x + Math.cos(a) * e, z + Math.sin(a) * e), `auto ${x},${z}`); assert.ok(!inWater(x, z)); } for (const p of t.trees) { trees++; assert.ok(p.every(Number.isFinite)); } }
+  assert.ok(cars > 500 && trees > 3000, `${cars} aut, ${trees} drzew`);
+});
+test('Unilever: wysoki magazyn, zbiorniki i kolizje z naczepami', async () => {
+  const m = await import('../js/miasto.js'), t = await loadTile(-5, -3, async k => read(k)), d = read('unilever'); assert.ok(t.builds.some(b => b.orto && b.h > 60)); assert.equal(d.tank.length, 4); const own = d.tank.filter(p => Math.floor(p[0] / 1000) === -5); assert.ok(own.length && own.every(p => m.inBuilding(p[0], p[1]))); assert.ok(d.roof.length > 50);
+});

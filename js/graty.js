@@ -15,6 +15,7 @@ const flat = async name => {
   src.traverse(o => { if (!o.isMesh) return; const g = o.geometry.clone().applyMatrix4(o.matrixWorld); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k); list.push(g); mat ??= o.material; });
   return { geo: mergeGeometries(list).rotateY(Math.PI / 2), mat };
 };
+const LEKKIE = new Set(['bench', 'bin', 'fence', 'bollard', 'sign', 'bikes', 'rack', 'gate', 'post', 'charger', 'vend', 'hedge']);
 const zero = new THREE.Matrix4().makeScale(0, 0, 0);
 
 /** Auta z ulicy: po jednej siatce instancji na rodzaj, więc kilkadziesiąt aut kosztuje kilkanaście wywołań. */
@@ -33,7 +34,7 @@ export function makeTraffic(scene, carMat) {
       for (const c of cars) {
         const l = sets.get(c.kind); if (!l || l[0].count >= MAX) continue; const d = 2.4, up = c.air ? 0 : Math.atan((height(c.x + Math.cos(c.a) * d, c.z + Math.sin(c.a) * d) - height(c.x - Math.cos(c.a) * d, c.z - Math.sin(c.a) * d)) / (2 * d)), dent = c.dent ?? 0, f = l[0].userData.fit ?? [1, 1, 1];
         Q.setFromEuler(E.set(c.tilt + dent * 0.03, -c.a, c.on?.[0].br ? 0 : up, 'YZX')); M.compose(V.set(c.x, c.y, c.z), Q, S.set(f[0] * (1 - dent * 0.12), f[1] * (1 - dent * 0.08), f[2])); // zgniecione auto jest krótsze
-        const i = l[0].count; l.forEach((m, j) => { m.setMatrixAt(i, M); m.count = i + 1; if (!j) { C.set(c.kind.file ? '#fff' : c.kind.police ? '#d9dde2' : LAKIERY[c.tint]); if (dent) C.multiplyScalar(1 - dent * 0.45); m.setColorAt(i, C); } });
+        const i = l[0].count; l.forEach((m, j) => { m.setMatrixAt(i, M); m.count = i + 1; if (!j) { C.set(c.kind.file ? '#fff' : c.kind.police ? '#d9dde2' : LAKIERY[c.tint]); if (c.burnt) C.set('#1d1a18'); else if (dent) C.multiplyScalar(1 - dent * 0.45); m.setColorAt(i, C); } });
         if (c.brake && !c.wreck) for (const e of [-1, 1]) if (lit < MAX) { M.compose(V.set(c.x - Math.cos(c.a) * (c.kind.len / 2 + 0.05) - Math.sin(c.a) * e * 1.35, c.y + (c.kind.body === 'suv' ? 1.75 : 1.5), c.z - Math.sin(c.a) * (c.kind.len / 2 + 0.05) + Math.cos(c.a) * e * 1.35), Q, S.set(1, 1, 1)); stop.setMatrixAt(lit++, M); }
       }
       stop.count = lit; stop.instanceMatrix.needsUpdate = true;
@@ -64,7 +65,7 @@ export function makeProps(scene) {
           s.setIndex(idx); s.translate(q.cx - e.x, -y, q.cz - e.z); own.push(s); const m = new THREE.Mesh(s, q.mat); m.castShadow = true; g.add(m); q.geo.attributes.position.array.fill(0, q.from * 3, (q.from + q.n) * 3); q.geo.attributes.position.needsUpdate = true;
         }
       }
-      if (e.kind === 'parked') return; const v = Math.hypot(e.vx, e.vz) || 1; scene.add(g); falling.push({ g, own, axis: new THREE.Vector3(e.vz / v, 0, -e.vx / v), t: 0.12, w: Math.min(4, 0.8 + v * 0.05), vx: e.vx * 0.55, vz: e.vz * 0.55, life: 40 });
+      if (e.kind === 'parked' || !g.children.length) return; const v = Math.hypot(e.vx, e.vz) || 1; scene.add(g); falling.push({ g, own, axis: new THREE.Vector3(e.vz / v, 0, -e.vx / v), t: 0.12, w: Math.min(4, 0.8 + v * 0.05), vx: e.vx * 0.55, vz: e.vz * 0.55, life: 40, ...(LEKKIE.has(e.kind) ? { fly: 0.01, vy: 5 + Math.min(11, v * 0.13), vx: e.vx * 0.8, vz: e.vz * 0.8, w: 3 + Math.random() * 5 + v * 0.04 } : {}) });
       if (falling.length > 40) { const o = falling.shift(); scene.remove(o.g); o.own.forEach(s => s.dispose()); }
     },
     /** Odłamki lecące z miejsca zderzenia. */
@@ -74,7 +75,11 @@ export function makeProps(scene) {
     },
     update(dt) {
       for (const o of falling) {
-        o.life -= dt; if (o.t < 1.53) { o.w += Math.sin(o.t) * 7 * dt; o.t += o.w * dt; if (o.t >= 1.53) { o.t = 1.53; if (o.w > 1.2) { o.t = 1.529; o.w *= -0.22; } } } o.g.quaternion.setFromAxisAngle(o.axis, Math.max(0.1, o.t));
+        o.life -= dt;
+        if (o.fly) { // lekkie rzeczy lecą w powietrze i koziołkują
+          o.vy -= 26 * dt; o.fly += o.vy * dt; o.t += o.w * dt; const p = o.g.position; p.x += o.vx * dt; p.z += o.vz * dt; if (o.fly <= 0) { if (o.vy < -9) { o.fly = 0.01; o.vy *= -0.3; o.vx *= 0.6; o.vz *= 0.6; o.w *= 0.7; } else { o.fly = 0; o.t = 1.53 + Math.PI * Math.round((o.t - 1.53) / Math.PI); } } p.y = height(p.x, p.z) + 0.12 + o.fly; o.g.quaternion.setFromAxisAngle(o.axis, o.t); continue;
+        }
+        if (o.t < 1.53) { o.w += Math.sin(o.t) * 7 * dt; o.t += o.w * dt; if (o.t >= 1.53) { o.t = 1.53; if (o.w > 1.2) { o.t = 1.529; o.w *= -0.22; } } } o.g.quaternion.setFromAxisAngle(o.axis, Math.max(0.1, o.t));
         const k = Math.max(0, 1 - 2.2 * dt); o.vx *= k; o.vz *= k; o.g.position.x += o.vx * dt; o.g.position.z += o.vz * dt; o.g.position.y = height(o.g.position.x, o.g.position.z) + 0.12 - Math.max(0, 1 - o.life) * 1.5;
       }
       for (const o of bits) {

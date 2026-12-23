@@ -6,6 +6,10 @@ import { facades } from './elewacje.js';
 import { RATUSZ_GRID, RATUSZ_SIZE, buildRatusz, drawRatusz } from './ratusz.js';
 import { signKit, signTile } from './pojazdy.js';
 import { shopKit, shopTile } from './sklepy.js';
+import { mebleKit, mebleTile } from './meble.js';
+import { przystanki, sciezki, wewnetrzne } from './meble-dane.js';
+import { linie } from './jezdnia.js';
+import { naZdjeciu, plac, unileverTile } from './unilever.js';
 
 const R = rng(77), tile = (w, h, f) => canvasTex(w, h, f, { repeat: [1, 1] });
 const over = (g, w, h, seed, k, mode = 'overlay') => { g.globalAlpha = k; g.globalCompositeOperation = mode; g.drawImage(noiseCanvas(512, seed, 7, 1.7), 0, 0, w, h); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; };
@@ -126,7 +130,7 @@ export function cityKit(std, dusk) {
   };
   const mats = {
     ...Object.fromEntries(Object.entries(FACADE).map(([k, f]) => [k, wall(k, 512, 512, f, { roughness: k === 'biuro' ? 0.35 : 0.85 })])),
-    ratusz: townHall(), sklepy: wall('s', 2048, 256, shops, { roughness: 0.6 }), gladki: std({ vertexColors: true }), dachowka: std({ map: photo('dachowka'), normalMap: photo('dachowka_n', false), vertexColors: true, side: THREE.DoubleSide }), papa: std({ vertexColors: true, roughness: 0.95 }),
+    ratusz: townHall(), sklepy: wall('s', 2048, 256, shops, { roughness: 0.6 }), gladki: std({ vertexColors: true }), dachowka: std({ map: photo('dachowka'), normalMap: photo('dachowka_n', false), vertexColors: true, side: THREE.DoubleSide }), papa: std({ vertexColors: true, roughness: 0.95 }), unilever: std({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }),
   };
   for (const m of Object.values(mats)) m.shadowSide = THREE.DoubleSide;
   const water = std({ color: '#34514a', roughness: 0.16, metalness: 0.3, bumpMap: detail.clone(), bumpScale: 0.7 }); water.bumpMap.needsUpdate = true;
@@ -139,12 +143,14 @@ export function cityKit(std, dusk) {
   const trunk = merge([limb(V3(0, -0.4, 0), V3(0.1, 3.4, 0), 0.5, 0.36), limb(V3(0.1, 3.3, 0), V3(-0.1, 9.5, 0.1), 0.36, 0.16), ...clumps.slice(0, 7).map((c, i) => limb(V3(0, 3.2 + i * 0.75, 0), c, 0.2, 0.05))]);
   // Sosna: wysoki pień i piętra gałęzi dopiero u góry
   const pine = leafy(Array.from({ length: 46 }, (_, i) => { const y = i / 45, a = i * 2.4, d = (1 - y * 0.75) * (0.5 + rr() * 0.6) * 2.5, k = (1 - y * 0.45) * (2.6 + rr()); return new THREE.PlaneGeometry(k * 1.3, k).rotateX(-1.2 + rr() * 0.8).rotateY(-a + 1.57 + (rr() - 0.5)).translate(Math.cos(a) * d, 9.6 + y * 8.6, Math.sin(a) * d); }), V3(0, 12, 0), v => Math.max(0.48, Math.min(0.95, 0.42 + Math.hypot(v.x, v.z) * 0.2 + v.y * 0.05)));
+  // Świerk: gęste piętra gałęzi od samej ziemi po czubek
+  const spruce = leafy(Array.from({ length: 60 }, (_, i) => { const y = i / 59, a = i * 2.4, d = (1 - y) * (0.5 + rr() * 0.5) * 3.3, k = 1.1 + (1 - y) * 2.6; return new THREE.PlaneGeometry(k * 1.2, k).rotateX(-1.05 + rr() * 0.5).rotateY(-a + 1.57 + (rr() - 0.5) * 0.6).translate(Math.cos(a) * d, 1.6 + y * 16, Math.sin(a) * d); }), V3(0, 7, 0), v => Math.max(0.45, Math.min(0.95, 0.42 + Math.hypot(v.x, v.z) * 0.17 + v.y * 0.02)));
   const cross = merge([0, Math.PI / 2].map(a => { const g = new THREE.PlaneGeometry(10, 19).translate(0, 9.3, 0).rotateY(a), n = g.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, n.getX(i) * 0.4, 0.85, n.getZ(i) * 0.4); return g; }));
   const upright = m => { m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);'); }; m.customProgramCacheKey = () => 'plansza'; return m; };
   const far = pin => upright(std({ color: '#bccb9c', side: THREE.DoubleSide, alphaTest: 0.4, roughness: 0.95, map: canvasTex(128, 256, g => { // 10 × 19 jednostek na 128 × 256 punktów
     g.strokeStyle = '#6b5a48'; g.lineCap = 'round'; const line = (x, y, u, v, w) => { g.lineWidth = w; g.beginPath(); g.moveTo(x, y); g.lineTo(u, v); g.stroke(); }; line(64, 256, 64, pin ? 20 : 120, pin ? 5 : 8);
     if (!pin) for (const [u, v] of [[34, 120], [92, 112], [48, 90], [80, 80]]) line(64, 205, u, v, 3);
-    const blobs = pin ? Array.from({ length: 10 }, (_, i) => [64 + (i % 2 ? 1 : -1) * (30 - i * 2.4) * (0.4 + R() * 0.6), 118 - i * 11.5, 21 - i * 1.3, 9]) : [[32, 140, 23, 19], [96, 136, 24, 20], [62, 128, 26, 24], [26, 108, 18, 18], [101, 102, 19, 18], [44, 88, 23, 20], [82, 82, 23, 20], [62, 60, 21, 17], [64, 102, 27, 24]];
+    const blobs = pin === 2 ? Array.from({ length: 19 }, (_, i) => [64 + (i % 2 ? 1 : -1) * (20 - i) * 0.9, 232 - i * 12, 34 - i * 1.65, 10]) : pin ? Array.from({ length: 10 }, (_, i) => [64 + (i % 2 ? 1 : -1) * (30 - i * 2.4) * (0.4 + R() * 0.6), 118 - i * 11.5, 21 - i * 1.3, 9]) : [[32, 140, 23, 19], [96, 136, 24, 20], [62, 128, 26, 24], [26, 108, 18, 18], [101, 102, 19, 18], [44, 88, 23, 20], [82, 82, 23, 20], [62, 60, 21, 17], [64, 102, 27, 24]];
     for (const [bx, by, rx, ry] of blobs) for (let i = 0; i < 150; i++) { const a = R() * 6.283, d = Math.sqrt(R()) * 1.12, x = bx + Math.cos(a) * d * rx, y = by + Math.sin(a) * d * ry, v = (105 + R() * 75) * (1.12 - (y - 40) / 260 - Math.max(0, Math.sin(a) * d) * 0.28); g.fillStyle = `rgb(${v},${v},${v * 0.86})`; g.beginPath(); g.ellipse(x, y, pin ? 5 : 3.4, pin ? 1.4 : 2, a, 0, 7); g.fill(); }
   }) }));
   const sprig = pin => canvasTex(256, 256, g => { // gałązka: cienkie patyki, na nich liście albo igły
@@ -158,14 +164,14 @@ export function cityKit(std, dusk) {
     #endif`); }; m.customProgramCacheKey = () => 'lisc'; return m; };
   const barkTex = tile(128, 256, g => { g.fillStyle = '#8a7a68'; g.fillRect(0, 0, 128, 256); for (let i = 0; i < 420; i++) { const v = 50 + R() * 100; g.fillStyle = `rgba(${v},${v * 0.88},${v * 0.74},.5)`; g.fillRect(R() * 128, R() * 256, 1 + R() * 4, 12 + R() * 40); } });
   return {
-    G, mats, water, detail, flat: { land: flat(G.yard[1], 0), plaza: flat(G.walk[1], 0, { color: '#cfc6b8' }), lawn: flat(G.grass[1], 0, { color: '#b9e88c' }), green: flat(G.grass[1], 1, { color: '#b9e88c' }), path: flat(G.path[1], 2), forest: flat(G.grass[1], 1.5, { color: '#8a9a62' }), walk: flat(G.walk[1], 3, bump('walk')), curb: flat(null, 4, { color: '#b9b5ac' }), cobble: flat(G.cobble[1], 5, bump('cobble')), asphalt: flat(G.asphalt[1], 6, bump('asphalt')), gravel: flat(G.gravel[1], 6), paint: flat(null, 7, { color: '#dedbd0' }), steel: flat(null, 8, { color: '#8d8f94', metalness: 0.8, roughness: 0.35 }) },
+    G, mats, water, detail, flat: { land: flat(G.yard[1], 0), plaza: flat(G.walk[1], 0, { color: '#cfc6b8' }), lawn: flat(G.grass[1], 0, { color: '#b9e88c' }), green: flat(G.grass[1], 1, { color: '#b9e88c' }), path: flat(G.path[1], 2), forest: flat(G.grass[1], 1.5, { color: '#8a9a62' }), walk: flat(G.walk[1], 3, bump('walk')), curb: flat(null, 4, { color: '#b9b5ac' }), cobble: flat(G.cobble[1], 5, bump('cobble')), asphalt: flat(G.asphalt[1], 6, bump('asphalt')), gravel: flat(G.gravel[1], 6), paint: flat(null, 7, { color: '#dedbd0' }), yellow: flat(null, 7, { color: '#d9a92a' }), concrete: flat(null, 0.5, { color: '#b3ab9b', roughness: 0.95, bumpMap: detail, bumpScale: 0.6 }), lot: flat(G.asphalt[1], 5.6, { color: '#d6d2c8' }), servEdge: flat(null, 6.2, { color: '#4a4947' }), serv: flat(G.asphalt[1], 6.4, { color: '#c9c4b8' }), cycleEdge: flat(null, 6.2, { color: '#b9b5ac' }), cycle: flat(G.asphalt[1], 6.4, { color: '#c9705c' }), steel: flat(null, 8, { color: '#8d8f94', metalness: 0.8, roughness: 0.35 }) },
     road: std({ map: G.asphalt[1], normalMap: G.asphalt[2] }), stone: std({ color: '#b3aea4', side: THREE.DoubleSide }), kerb: std({ color: '#a9a69e', roughness: 0.9, side: THREE.DoubleSide, flatShading: true }), tread: box(1, 0.5, 1, 0, -0.25, 0), pillar: new THREE.CylinderGeometry(1, 1, 1, 12).translate(0, 0.5, 0),
     ramp: std({ side: THREE.DoubleSide, roughness: 0.6, map: canvasTex(128, 128, g => { g.fillStyle = '#23252e'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#ffc531'; for (const y of [-64, 0, 64, 128]) { g.beginPath(); g.moveTo(0, y + 45); g.lineTo(64, y); g.lineTo(128, y + 45); g.lineTo(128, y + 75); g.lineTo(64, y + 30); g.lineTo(0, y + 75); g.fill(); } }, { repeat: [1, 1] }) }),
-    quay: std({ map: G.walk[1], color: '#b5aa9c', side: THREE.DoubleSide }), crown, trunk, leaf: live(leaf), bark: std({ map: barkTex, color: '#b5a594', roughness: 0.95 }), pine, mast: new THREE.CylinderGeometry(0.22, 0.42, 15, 6).translate(0, 7.4, 0), needle: live(needle), cross, farLeaf: far(false), farPine: far(true),
+    quay: std({ map: G.walk[1], color: '#b5aa9c', side: THREE.DoubleSide }), crown, trunk, leaf: live(leaf), bark: std({ map: barkTex, color: '#b5a594', roughness: 0.95 }), pine, mast: new THREE.CylinderGeometry(0.22, 0.42, 15, 6).translate(0, 7.4, 0), needle: live(needle), cross, farLeaf: far(false), farPine: far(true), spruce, farSpruce: far(2), birch: std({ roughness: 0.9, map: tile(128, 256, g => { g.fillStyle = '#e4e0d6'; g.fillRect(0, 0, 128, 256); for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(40,36,32,${0.3 + R() * 0.6})`; g.fillRect(R() * 128, R() * 256, 6 + R() * 26, 1 + R() * 5); } }) }),
     lamp: merge([new THREE.CylinderGeometry(0.13, 0.22, 13, 7).translate(0, 6.5, 0), box(0.16, 0.16, 3, 0, 13, 1.4)]), head: box(0.5, 0.2, 1.3, 0, 12.95, 2.7), pole: std({ color: '#4a4e55', metalness: 0.6, roughness: 0.45 }),
     fence: std({ color: '#565c64', metalness: 0.4, roughness: 0.5, side: THREE.DoubleSide }), glow: dusk ? new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 4.2, 2.4) }) : std({ color: '#dfe2e4', roughness: 0.3 }),
     pool: dusk && new THREE.MeshBasicMaterial({ map: canvasTex(128, 128, g => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, '#fff'); r.addColorStop(0.45, '#666'); r.addColorStop(1, '#000'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); }), color: new THREE.Color('#ffb870').multiplyScalar(0.42), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -10, polygonOffsetUnits: -40 }),
-    signs: signKit(std), shops: shopKit(std), std,
+    signs: signKit(std), shops: shopKit(std), meble: mebleKit(std), std,
     poolGeo: new THREE.PlaneGeometry(30, 30).rotateX(-Math.PI / 2).translate(0, 0.03, 3),
   };
 }
@@ -252,12 +258,20 @@ export function* buildTile(t, kit, { many, mat4, parked, clear, props }) {
     const m = mesh(v, idx, kit.quay, { uv }); if (m) m.renderOrder = -18;
   }
   yield;
+  if (plac() && t.builds.some(b => b.orto)) { let r = pairs(plac()).map(p => [p.x, p.y]); for (const [i, s, v] of [[0, 1, t.ox], [0, -1, t.ox + TILE], [1, 1, t.oz], [1, -1, t.oz + TILE]]) { const o = []; r.forEach((p, j) => { const q = r[(j + 1) % r.length], a = (p[i] - v) * s, c = (q[i] - v) * s; if (a >= 0) o.push(p); if (a * c < 0) { const f = a / (a - c); o.push([p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f]); } }); r = o; } if (r.length > 2) surface([[r.flat()]], F.concrete, -17.5, S('asphalt')); }
   surface(t.green, F.green, -17, S('grass')); surface(t.wood, F.forest, -16.5, S('grass')); surface(t.paths, F.path, -16, S('path')); surface(t.walk, F.walk, -15, S('walk'));
   yield;
   const edge = r => { const o = []; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) { const on = (a, b, s) => Math.abs(a - s) < 0.3 && Math.abs(b - s) < 0.3; if (on(r[i], r[j], t.ox) || on(r[i], r[j], t.ox + TILE) || on(r[i + 1], r[j + 1], t.oz) || on(r[i + 1], r[j + 1], t.oz + TILE)) continue; o.push([r[j], r[j + 1], r[i], r[i + 1]]); } return o; };
-  kerb(t.asphalt.flat().flatMap(edge)); surface(t.cobble, F.cobble, -13, S('cobble')); surface(t.asphalt, F.asphalt, -12, S('asphalt'));
+  kerb(t.asphalt.flat().flatMap(edge)); surface(t.cobble, F.cobble, -13, S('cobble')); surface(t.place, F.lot, -12.5, S('asphalt')); surface(t.asphalt, F.asphalt, -12, S('asphalt'));
   yield;
-  ribbon(t.train, 0, 6, F.gravel, -11.5); ribbon(t.dash, 0, 0.26, F.paint, -11, 4);
+  { const q = []; for (const [x, z, a] of t.stalls) { const c = Math.cos(a), s = Math.sin(a), P = (u, v) => [x + c * u - s * v, z + s * u + c * v]; for (const e of [-2.5, 2.5]) q.push([P(-4.6, e - 0.11), P(4.6, e - 0.11), P(4.6, e + 0.11), P(-4.6, e + 0.11)]); } ground(q, F.paint, -11.2); }
+  ribbon(t.train, 0, 6, F.gravel, -11.5); 
+  // Drogi w firmach i na parkingach: osobna, jaśniejsza nawierzchnia z ciemnym brzegiem, więc nie zlewają się w jedną plamę
+  { const w = wewnetrzne(t.key), c = sciezki(t.key); ribbon(w, 0, 7.6, F.servEdge, -11.9); ribbon(w, 0, 6.8, F.serv, -11.8); ribbon(c, 0, 5, F.cycleEdge, -11.7); ribbon(c, 0, 4.5, F.cycle, -11.6); ribbon(c, 0, 0.16, F.paint, -11.5, 2.4); }
+  yield;
+  { const l = linie(t.tx, t.tz); if (l) ground(l, F.paint, -11); else ribbon(t.dash, 0, 0.26, F.paint, -11, 4); }
+  { const q = []; for (const [x, z, a] of przystanki(t.key)) { const c = Math.cos(a), s = Math.sin(a), P = (u, v) => [x + c * u - s * v, z + s * u + c * v]; for (let i = 0; i < 10; i++) { const v = i * 3 - 15, e = i % 2 ? 0.9 : -0.9; q.push([P(e, v), P(-e, v + 3), P(-e + 0.3, v + 3), P(e + 0.3, v)]); } } ground(q, F.yellow, -10.95); }
+  yield;
   { const q = []; for (const [x, z, a, w] of t.zebra) for (let e = -w / 2 + 0.7; e < w / 2 - 0.5; e += 2) { const c = Math.cos(a), s = Math.sin(a); q.push([[-2.4, e], [2.4, e], [2.4, e + 1], [-2.4, e + 1]].map(([p, r]) => [x + c * p - s * r, z + s * p + c * r])); } ground(q, F.paint, -11); }
   for (const o of [-1.45, 1.45]) { ribbon(t.tram, o, 0.15, F.steel, -10.9); ribbon(t.train, o, 0.22, F.steel, -10.9); }
   // Barierki na mostach
@@ -280,8 +294,8 @@ export function* buildTile(t, kit, { many, mat4, parked, clear, props }) {
       let nx = 0, ny = 0, nz = 0; p.forEach((a, i) => { const c = p[(i + 1) % p.length]; nx += (a[2] - c[2]) * (a[1] + c[1]); ny += (a[1] - c[1]) * (a[0] + c[0]); nz += (a[0] - c[0]) * (a[2] + c[2]); });
       const l = Math.hypot(nx, ny, nz); if (l < 0.5) continue; if (ny < 0) { nx = -nx; ny = -ny; nz = -nz; } if (ny / l < 0.05) continue;
       const pts = p.map(a => new THREE.Vector2(a[0], a[1])), y = p.map(a => a[2]); if (THREE.ShapeUtils.isClockWise(pts)) { pts.reverse(); y.reverse(); }
-      const steep = ny / l < 0.985, k = steep && (warm || b.ratusz) ? 'dachowka' : 'papa', q = bk(k), m = q.v.length / 3, h = Math.hypot(nx, nz) || 1, ux = nx / h, uz = nz / h; C.copy(real); if (b.ratusz) C.set('#5b4a40'); if (k === 'dachowka') C.multiplyScalar(1.25);
-      pts.forEach((a, i) => { q.v.push(a.x - cx, base + y[i], a.y - cz); q.uv.push((-a.x * uz + a.y * ux) / 5, -(a.x * ux + a.y * uz) / 5 * l / ny); q.c.push(C.r, C.g, C.b); });
+      const steep = ny / l < 0.985, k = b.orto ? 'unilever' : steep && (warm || b.ratusz) ? 'dachowka' : 'papa', q = bk(k), m = q.v.length / 3, h = Math.hypot(nx, nz) || 1, ux = nx / h, uz = nz / h; C.copy(real); if (b.orto) C.set('#fff'); if (b.ratusz) C.set('#5b4a40'); if (k === 'dachowka') C.multiplyScalar(1.25);
+      pts.forEach((a, i) => { q.v.push(a.x - cx, base + y[i], a.y - cz); if (b.orto) q.uv.push(...naZdjeciu(a.x, a.y)); else q.uv.push((-a.x * uz + a.y * ux) / 5, -(a.x * ux + a.y * uz) / 5 * l / ny); q.c.push(C.r, C.g, C.b); });
       for (const [e, f, g] of THREE.ShapeUtils.triangulateShape(pts, [])) q.i.push(m + e, m + g, m + f);
       if (steep && kind < 3 && l > 80 && (!top || l > top[3])) { const e = p.reduce((s, a) => [s[0] + a[0] / p.length, s[1] + a[1] / p.length, s[2] + a[2] / p.length], [0, 0, 0]); top = [...e, l]; }
       for (let i = 0; i < pts.length; i++) {
@@ -299,7 +313,7 @@ export function* buildTile(t, kit, { many, mat4, parked, clear, props }) {
   for (const b of t.builds) {
     if (++count % 60 === 0) yield;
     const pts = pairs(b.r); if (THREE.ShapeUtils.isClockWise(pts)) pts.reverse();
-    const seed = Math.abs(Math.round(b.r[0] * 7 + b.r[1] * 13)), kind = b.kind, key = KIND[kind], tint = new THREE.Color(TINT[kind][seed % TINT[kind].length]);
+    const seed = Math.abs(Math.round(b.r[0] * 7 + b.r[1] * 13)), kind = b.kind, key = KIND[kind], tint = new THREE.Color(b.orto && kind !== 1 ? '#e9ebec' : TINT[kind][seed % TINT[kind].length]);
     // Budynek stoi na średniej wysokości gruntu, a cokół schodzi do najniższego rogu
     let low = 1e9, base = 0; for (const p of pts) { const y = height(p.x, p.y); low = Math.min(low, y); base += y / pts.length; } const h = base + b.h;
     const shop = kind === 0 && b.h > 13 && Math.hypot(b.r[0] - 150, b.r[1] + 700) < 1500 ? 7.6 : 0, gf = base + shop, floors = Math.max(1, Math.round((b.h - shop) / FLOOR[kind])), n = pts.length;
@@ -331,8 +345,8 @@ for (const f of [1, -1]) quad('gladki', at(L / 2 * e, -D / 2 * f, h), at(L / 2 *
         q.forEach((v, i) => { const z = q[(i + 1) % 4]; quad('gladki', [z[0], y, z[1]], [v[0], y, v[1]], [p[0], y + w * 2.1, p[2]], [p[0], y + w * 2.1, p[2]], Z8, C.set('#5d8a78')); });
       }
     } else {
-      const q = bk('papa'), m = q.v.length / 3; C.set(kind === 6 ? '#b9bcbc' : kind === 3 ? '#a4a7a6' : ['#6d6964', '#7c7771', '#5f5c59'][seed % 3]); if (real) C.copy(real);
-      for (const p of pts) { q.v.push(p.x - cx, h + 0.1, p.y - cz); q.uv.push(0, 0); q.c.push(C.r, C.g, C.b); }
+      const q = bk(b.orto ? 'unilever' : 'papa'), m = q.v.length / 3; C.set(kind === 6 ? '#b9bcbc' : kind === 3 ? '#a4a7a6' : ['#6d6964', '#7c7771', '#5f5c59'][seed % 3]); if (real) C.copy(real); if (b.orto) C.set('#fff');
+      for (const p of pts) { q.v.push(p.x - cx, h + 0.1, p.y - cz); q.uv.push(...(b.orto ? naZdjeciu(p.x, p.y) : [0, 0])); q.c.push(C.r, C.g, C.b); }
       for (const [x, y, z] of THREE.ShapeUtils.triangulateShape(pts, [])) q.i.push(m + x, m + z, m + y);
       if (kind === 1 && b.h > 20 && b.box[1] - b.box[0] > 14) block('gladki', (b.r[0] + b.r[4]) / 2, (b.r[1] + b.r[5]) / 2, 0, 4, 4, h, h + 4, C.set('#c9c4b9'));
     }
@@ -379,20 +393,24 @@ for (const f of [1, -1]) quad('gladki', at(L / 2 * e, -D / 2 * f, h), at(L / 2 *
     g.position.set(-cx, 0, -cz);
     const lit = t.lamps.filter(here), la = lit.map(p => mat4(p[0], height(p[0], p[1]), p[1], -p[2] + Math.PI));
     props?.inst(many(kit.lamp, kit.pole, la, o), lit); props?.inst(many(kit.head, kit.glow, la, { ...o, cast: false }), lit); if (kit.pool) props?.inst(many(kit.poolGeo, kit.pool, la, { ...o, cast: false, receive: false }), lit, 1, true);
-    parked(t.parked.filter(here), o);
+    for (const c of parked(t.parked.filter(here), o)) { root.add(c); cells.push(c); }
     g.userData.at = [x0 + TILE / 4, z0 + TILE / 4, TILE / 4]; root.add(g); cells.push(g);
     yield;
   }
   yield* signTile(t.key, root, cx, cz, kit.signs, { many, mat4, clear, props }); yield;
   facades(t, root, cx, cz, kit.std);
-  yield* shopTile(t.key, root, cx, cz, kit.shops, kit.std, { many, mat4, clear }); yield;
+  yield* shopTile(t.key, root, cx, cz, kit.shops, kit.std, t, kit.mats.sklepy, { many, mat4, clear }); yield;
+  yield* unileverTile(t, root, cx, cz, kit.std, kit.mats.unilever); yield;
+  yield* mebleTile(t.key, t, root, cx, cz, kit.meble, { many, mat4, clear, props }, cells);
   /* drzewa w kratkach 5 × 5: z bliska pełne korony i pnie, z daleka lekkie plansze */
   const W = TILE / 5, bins = Array.from({ length: 25 }, () => []);
   for (const p of t.trees) if (clear(p[0], p[1])) bins[Math.min(4, Math.floor((p[0] - t.ox) / W)) * 5 + Math.min(4, Math.floor((p[1] - t.oz) / W))]?.push(p);
   for (let k = 0; k < 25; k++) {
     if (!bins[k].length) continue; const g = new THREE.Group(), near = new THREE.Group(), far = new THREE.Group(); g.position.set(-cx, 0, -cz); g.add(near, far);
-    const put = (list, crown, leaf, trunk, flat, cols) => { const m = list.map((p, i) => mat4(p[0], height(p[0], p[1]), p[1], i * 1.7, [p[2], p[2] * (0.88 + (i % 5) * 0.08), p[2]])); many(crown, leaf, m, { parent: near, colors: cols }); many(trunk, kit.bark, m, { parent: near }); many(kit.cross, flat, m, { parent: far, cast: false, receive: false, colors: cols }); };
-    put(bins[k].filter(p => p[3] !== 2), kit.crown, kit.leaf, kit.trunk, kit.farLeaf, ['#66903c', '#739a45', '#547f38', '#83a04a', '#5f8a45']); put(bins[k].filter(p => p[3] === 2), kit.pine, kit.needle, kit.mast, kit.farPine, ['#4d6f3c', '#567a42', '#456538', '#5f8048']);
+    const put = (list, crown, leaf, trunk, flat, cols, bark = kit.bark) => { const m = list.map((p, i) => mat4(p[0], height(p[0], p[1]), p[1], i * 1.7, [p[2], p[4] ?? p[2] * (0.88 + (i % 5) * 0.08), p[2]])); many(crown, leaf, m, { parent: near, colors: cols }); many(trunk, bark, m, { parent: near }); many(kit.cross, flat, m, { parent: far, cast: false, receive: false, colors: cols }); };
+    const kind = (...n) => bins[k].filter(p => n.includes(p[3] ?? 1));
+    put(kind(3), kit.spruce, kit.needle, kit.mast, kit.farSpruce, ['#3f6140', '#47694a', '#38583a']); put(kind(4), kit.crown, kit.leaf, kit.trunk, kit.farLeaf, ['#8fb452', '#9abb5c', '#86aa4c'], kit.birch); put(kind(5), kit.crown, kit.leaf, kit.trunk, kit.farLeaf, ['#4f7a34', '#587f3a', '#47702f']);
+    put(kind(1, 6), kit.crown, kit.leaf, kit.trunk, kit.farLeaf, ['#66903c', '#739a45', '#547f38', '#83a04a', '#5f8a45']); put(kind(2), kit.pine, kit.needle, kit.mast, kit.farPine, ['#4d6f3c', '#567a42', '#456538', '#5f8048']);
     near.visible = false; g.userData = { at: [t.ox + (Math.floor(k / 5) + 0.5) * W, t.oz + (k % 5 + 0.5) * W, W / 2], near, far }; root.add(g); cells.push(g); if (k % 5 === 4) yield;
   }
   root.userData.cells = cells; root.updateMatrixWorld(true); root.traverse(q => { q.matrixAutoUpdate = false; });

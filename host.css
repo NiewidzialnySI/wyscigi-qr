@@ -82,3 +82,13 @@ body[data-phase=results] #quit, body[data-phase=lobby] #quit { display: none; }
 #plantools button { padding: 9px 15px; background: #15161ce0; color: #fff; font-size: 17px; }
 .chips small { color: #c3c0b6; }
 .tl .pos:empty + .of { font-size: calc(var(--u) * 3.4); }
+
+#ulicaform { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 4px; }
+#ulicaform label, #ulicaform p { flex: 1 1 100%; } #ulicaform p:empty { display: none; }
+#ulicaform input#ulica { position: static; opacity: 1; flex: 1 1 140px; min-width: 0; } #ulicaform button { padding: 8px 14px; font-size: inherit; }
+:is(#ulica, #cel) { font: inherit; padding: 8px 11px; border-radius: 8px; border: 2px solid #4a4d5a; background: #15161c; color: var(--paper); }
+#ulicabox { position: fixed; z-index: 6; top: 18%; left: 50%; transform: translateX(-50%); width: min(480px, 90vw); padding: 18px; border-radius: 12px; background: #15161cf0; color: var(--paper); display: flex; flex-wrap: wrap; gap: 10px; font-size: 20px; }
+#ulicabox[hidden] { display: none; } #ulicabox :is(label, p) { flex: 1 1 100%; } #ulicabox input { flex: 1; min-width: 0; } #ulicabox p:empty { display: none; }
+#jedz { position: fixed; top: 10px; left: calc(50% + 80px); padding: 8px 16px; background: #15161cb0; color: var(--paper); font-size: 16px; opacity: .55; }
+#jedz:hover, #jedz:focus-visible { opacity: 1; }
+body[data-phase=results] #jedz, body[data-phase=lobby] #jedz { display: none; }

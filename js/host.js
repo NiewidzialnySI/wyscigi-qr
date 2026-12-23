@@ -4,11 +4,15 @@ import * as plan from './plan.js';
 import { loadZnaki, signCircles } from './pojazdy.js';
 import { loadRuch } from './ruch.js';
 import { atFuel, loadSklepy, shopWalls } from './sklepy.js';
+import { loadMeble, mebleWalls } from './meble-dane.js';
 import { ZNAKI, drawPin } from './znaki.js';
-import { MIEJSCA, height, inBuilding, loadTerrain, loadThings, place, street, setExtra, tileAt } from './miasto.js';
+import { MIEJSCA, height, inBuilding, loadDrzewa, loadParkingi, loadPlace, loadTerrain, loadThings, place, street, setExtra, tileAt } from './miasto.js';
 import { AUTA, auto, nextAuto } from './auta.js';
 import { createTraffic, loadDrogi } from './ulica.js';
-import { POWERS, STEP, createCar, createWorld, lapOf, rank, step } from './sim.js';
+import { nasluchuj } from './lacze.js';
+import { POWERS, STEP, createCar, createWorld, lapOf, launch, moveTo, rank, step } from './sim.js';
+import { loadUnilever } from './unilever.js';
+import { findUlica, loadUlice } from './teleport.js';
 import { buildWorld } from './world3d.js';
 import { makeCar, makeParticles, makeShots, makeSkids } from './fx.js';
 import { createView, layout } from './view.js';
@@ -29,14 +33,15 @@ let ready = false, sim, stage, racers = []; // racers: { car, model, name, color
 
 function newCode() {
   const abc = 'abcdefghjkmnpqrstuvwxyz23456789';
-  return Array.from(crypto.getRandomValues(new Uint32Array(6)), v => abc[v % abc.length]).join('');
+  return Array.from(crypto.getRandomValues(new Uint32Array(12)), v => abc[v % abc.length]).join('');
 }
 
-function openRoom(code = sessionStorage.room || newCode()) {
+let relayFor = '', relayStop = null;
+function openRoom(code = (sessionStorage.room?.length === 12 && sessionStorage.room) || newCode()) {
   let ready = false;
   const me = new Peer(PREFIX + code);
   me.on('open', () => {
-    ready = true;
+    ready = true; if (relayFor !== code) { relayFor = code; relayStop?.(); nasluchuj(code, accept).then(f => { relayStop = f; }, e => console.warn(e)); } // telefony z innych sieci
     sessionStorage.room = code; // po odświeżeniu strony kod QR zostaje ten sam
     const url = new URL(`pad.html#${code}`, location.href).href, qr = qrcode(0, 'M');
     qr.addData(url); qr.make();
@@ -83,6 +88,7 @@ function accept(conn) {
         player.input = { steer: Number(msg.s) || 0, gas: !!msg.g, brake: !!msg.b, use: !!msg.u };
       } else if (msg.t === 'start') start();
       else if (msg.t === 'auto') { swapCar(player, msg.k); sendState(player); }
+      else if (msg.t === 'ulica') teleport(player, String(msg.n ?? '').slice(0, 60));
       else if (msg.t === 'bye') conn.close();
     }
   });
@@ -93,15 +99,16 @@ function accept(conn) {
 /* ---------- gracze przy komputerze: klawiatura i pady ---------- */
 
 const KEYS = [{ left: 'KeyA', right: 'KeyD', gas: 'KeyW', brake: 'KeyS', use: 'Space' }, { left: 'ArrowLeft', right: 'ArrowRight', gas: 'ArrowUp', brake: 'ArrowDown', use: 'Enter' }];
+const typing = e => e.target?.matches?.('input[type=text], input[type=search]');
 const down = new Set(), playing = () => phase === 'race' || phase === 'count';
 const gameKeys = new Set(KEYS.flatMap(k => Object.values(k)));
 for (const ev of ['keydown', 'keyup']) addEventListener(ev, e => {
-  if (!gameKeys.has(e.code) || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (typing(e) || !gameKeys.has(e.code) || e.ctrlKey || e.altKey || e.metaKey) return;
   if (ev === 'keyup') down.delete(e.code);
   if (!playing() || ![...players.values()].some(p => p.local)) return;
   e.preventDefault(); if (ev === 'keydown') down.add(e.code);
 });
-addEventListener('keydown', e => { if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || !['KeyC', 'Slash'].includes(e.code)) return; const p = players.get(e.code === 'Slash' && players.has('klawisze-1') ? 'klawisze-1' : 'klawisze-0'); if (p && playing()) swapCar(p); });
+addEventListener('keydown', e => { if (typing(e) || e.repeat || e.ctrlKey || e.altKey || e.metaKey || !['KeyC', 'Slash'].includes(e.code)) return; const p = players.get(e.code === 'Slash' && players.has('klawisze-1') ? 'klawisze-1' : 'klawisze-0'); if (p && playing()) swapCar(p); });
 addEventListener('blur', () => down.clear());
 function addLocal(id, name, extra) {
   const slot = COLORS.findIndex((_, i) => ![...players.values()].some(p => p.slot === i)); if (slot < 0 || players.has(id)) return;
@@ -133,6 +140,8 @@ function readLocal(dt) {
   }
 }
 
+const flying = p => (sim?.track.free && auto(p.auto).fly) || null;
+const say = (p, text, time = 2.4) => { if (p) p.say = { text, until: clock + time }; };
 const isAway = p => performance.now() - p.seen > AWAY_MS;
 const present = () => [...players.values()].filter(p => !isAway(p));
 const order = () => rank(sim.cars).map(c => racers.find(r => r.car === c));
@@ -143,7 +152,7 @@ function sendState(p, list = order()) {
   p.conn.send({
     t: 'st', n: ++seq, phase, color: p.color, name: p.name, laps: sim.laps, count: Math.ceil(countdown),
     waiting: phase !== 'lobby' && !c, pos: list.indexOf(p.racer) + 1, of: list.length, lap: c ? lapOf(sim, c) : 0,
-    time: c?.finish ?? null, power: c?.power ?? null, powerName: POWERS[c?.power] ?? null, hit: !!c && c.spin > 0, jam: !!c && c.jam > 0, free: !!sim.track.free, auto: auto(p.auto).id, street: c?.street ?? '',
+    time: c?.finish ?? null, power: flying(p) ? 'turbo' : c?.power ?? null, powerName: flying(p) ? 'W górę' : POWERS[c?.power] ?? null, fly: flying(p), msg: p.say?.until > clock ? p.say.text : '', hit: !!c && c.spin > 0, jam: !!c && c.jam > 0, free: !!sim.track.free, auto: auto(p.auto).id, street: c?.street ?? '',
   });
 }
 
@@ -151,10 +160,28 @@ function sendState(p, list = order()) {
 
 const view = createView($('view'));
 /** Miejsca startu w jeździe swobodnej: jedno za drugim na najbliższej ulicy. */
-const startPlace = () => place(...MIEJSCA[+picked('place')].slice(1));
+let startAt = null; // ulica wpisana przed startem
+const startPlace = () => startAt ? [startAt.x, startAt.z] : place(...MIEJSCA[+picked('place')].slice(1));
 function parkAt(i) {
-  const [x, z] = startPlace(), s = street(x, z) ?? { x, z, a: 0 }, d = 7 * i, side = i % 2 ? 1.7 : -1.7;
+  const [x, z] = startPlace(), s = (startAt ? named(startAt) : null) ?? street(x, z) ?? { x, z, a: 0 }, d = 7 * i, side = i % 2 ? 1.7 : -1.7;
   return { x: s.x - Math.cos(s.a) * d - Math.sin(s.a) * side, z: s.z - Math.sin(s.a) * d + Math.cos(s.a) * side, a: s.a };
+}
+/** Punkt na ulicy o podanej nazwie, najbliżej jej środka. */
+function named(u) {
+  let best = null, far = 1e9; for (const s of tileAt(u.x, u.z)?.names ?? []) if (s.name === u.name) for (let i = 0; i + 3 < s.l.length; i += 2) { const x = (s.l[i] + s.l[i + 2]) / 2, z = (s.l[i + 1] + s.l[i + 3]) / 2, d = Math.hypot(x - u.x, z - u.z); if (d < far) { far = d; best = { name: s.name, x, z, a: Math.atan2(s.l[i + 3] - s.l[i + 1], s.l[i + 2] - s.l[i]) }; } }
+  return best;
+}
+let going = null; // cel przenosin: miasto wokół niego już się wczytuje
+async function teleport(p, text) {
+  try { await loadUlice(); } catch { say(p, 'Nie udało się wczytać ulic'); return 'Nie udało się wczytać listy ulic.'; }
+  const u = findUlica(text); if (!u) { say(p, 'Nie ma takiej ulicy'); return 'Nie znam takiej ulicy w Bydgoszczy.'; }
+  if (!sim.track.free) return 'Przenoszenie działa w jeździe swobodnej.';
+  if (!playing()) { startAt = u; await loadTrack(trackIx); return ''; }
+  if (!p?.racer) return 'Najpierw dołącz do jazdy.';
+  const mine = going = { x: u.x, z: u.z }, r = p.racer; say(p, `Przenoszę: ${u.name}…`, 20);
+  try { await stage.world.ready([[u.x, u.z]], 330); } catch (e) { console.warn(e); }
+  if (going === mine) going = null; if (p.racer !== r || !playing()) return '';
+  const s = named(u) ?? street(u.x, u.z) ?? u; moveTo(r.car, s); r.prev = { x: r.car.x, y: r.car.y, z: r.car.z, a: r.car.a }; p.cam = null; say(p, u.name, 3); return '';
 }
 let loading = 0;
 async function loadTrack(ix) {
@@ -173,7 +200,7 @@ async function loadTrack(ix) {
 }
 
 function addRacer(car, player, slot, name) {
-  const kind = player ? auto(player.auto) : auto(['szybkie', 'sedan', 'hatchback', 'suv', 'kombi', 'rc'][slot % 6]); car.spec = kind.spec; car.mass = kind.mass; const model = makeCar(COLORS[slot], name, slot + 1, kind);
+  let kind = player ? auto(player.auto) : auto(['szybkie', 'sedan', 'hatchback', 'suv', 'kombi', 'rc'][slot % 6]); if (kind.fly && !sim.track.free) kind = auto('szybkie'); car.spec = kind.spec; car.mass = kind.mass; if (player && sim.track.free) launch(car); const model = makeCar(COLORS[slot], name, slot + 1, kind);
   model.beam.visible = false; model.night = !!stage.world.theme.dusk; stage.scene.add(model.root); sim.cars.push(car);
   const r = { car, model, name, color: COLORS[slot], player, prev: { x: car.x, y: car.y, z: car.z, a: car.a } };
   if (player) { player.racer = r; player.input = {}; player.cam = null; }
@@ -200,12 +227,12 @@ function joinRide(player) {
 }
 /** Nowy model auta gracza, od razu bez wgnieceń. */
 function remodel(r) {
-  const kind = auto(r.player.auto); stage.scene.remove(r.model.root); r.model.dispose(); r.car.spec = kind.spec; r.car.mass = kind.mass; r.car.dmg = 0; r.model = makeCar(r.color, r.name, r.player.slot + 1, kind); r.model.beam.visible = false; r.model.night = !!stage.world.theme.dusk; stage.scene.add(r.model.root);
+  const kind = auto(r.player.auto); stage.scene.remove(r.model.root); r.model.dispose(); r.car.spec = kind.spec; r.car.mass = kind.mass; r.car.dmg = 0; r.model = makeCar(r.color, r.name, r.player.slot + 1, kind); r.model.beam.visible = false; r.model.night = !!stage.world.theme.dusk; stage.scene.add(r.model.root); r.car.pitch = r.car.roll = 0; r.car.fuse = 0;
 }
 /** Zmiana auta na następne albo na wskazane. W jeździe swobodnej działa od razu. */
 function swapCar(p, id = nextAuto(p.auto)) {
   if (sim.track.free || !playing()) p.auto = auto(id).id; const r = p.racer; if (p.keys === 0) document.querySelector(`[name=auto][value="${p.auto}"]`).checked = true;
-  if (r && sim.track.free && playing()) remodel(r);
+  if (r && sim.track.free && playing()) { const was = r.car.spec?.fly; remodel(r); if (r.car.spec?.fly === 'samolot' && was !== 'samolot') { const y = r.car.y; launch(r.car); r.car.y = Math.max(r.car.y, y); } if (p.cam) p.cam.back = 14; say(p, r.car.spec?.fly ? 'Gaz: do przodu, moc: w górę, hamulec: w dół' : auto(p.auto).name, r.car.spec?.fly ? 5 : 1.5); }
 }
 const demo = () => setGrid([], 5, Infinity);
 
@@ -249,13 +276,17 @@ function handleEvents() {
     const r = racers.find(q => q.car.slot === e.slot && e.type !== 'fizzle'), loud = phase === 'race' && (r?.player || ['boom', 'emp'].includes(e.type));
     if (loud) (audio.sfx[e.type === 'use' ? e.power : e.type === 'pad' ? 'turbo' : e.type === 'wall' ? 'bump' : e.type])?.(e.power);
     const cam = r?.player?.cam, X = stage.world.props;
-    if (e.type === 'smash') X?.fell(e);
+    if (e.type === 'smash') { X?.fell(e); if (['stop', 'vend', 'charger', 'board', 'clock'].includes(e.kind)) P.burst(e.x, e.y + 2.4, e.z, 40, { color: '#d6ecf2', jitter: 11, vy: 5, vx: (e.vx ?? 0) * 0.4, vz: (e.vz ?? 0) * 0.4, g: 34, life: 1, size: 0.16, grow: 0.03, alpha: 0.95 }); if (e.kind === 'hedge') P.burst(e.x, e.y + 1.4, e.z, 26, { color: '#5f7d3c', jitter: 8, vy: 6, g: 18, life: 1.1, size: 0.24, grow: 0.12, alpha: 0.95 }); }
+    if (e.type === 'drift') { say(r?.player, `Drift ${e.power.toFixed(1).replace('.', ',')} s`); audio.sfx.turbo?.(); }
+    if (e.type === 'land' && e.time > 0.9 && !r?.car.spec?.fly) say(r?.player, `Skok ${Math.round(e.far)} m`);
+    if (e.type === 'nowe' && r?.player) { remodel(r); say(r.player, 'Nowe auto'); }
     if (e.type === 'horn' || (e.type === 'crash' && e.slot === undefined) || (e.type === 'smash' && e.slot === undefined)) { const d = Math.min(...views.map(p => Math.hypot(p.racer.car.x - e.x, p.racer.car.z - e.z))); if (d < 90) audio.sfx[e.type](e.power); }
     if (e.type === 'dent' && r) { const c = r.car, dx = -(e.nx * Math.cos(c.a) + e.nz * Math.sin(c.a)), dz = -(-e.nx * Math.sin(c.a) + e.nz * Math.cos(c.a)); r.model.dent(dx, dz, e.power); X?.debris(e.x - e.nx, e.y, e.z - e.nz, c.vx, c.vz, e.power > 34 ? ['bumper', 'small', 'plate', 'bolt'] : e.power > 20 ? ['small', 'bolt', 'nut'] : ['bolt'], 0.9); }
     if (e.type === 'crash') { P.burst(e.x, e.y + 0.9, e.z, 16 + Math.min(30, e.power), { color: '#ffd9a0', power: 5, add: 1, jitter: 16, vy: 7, g: 34, life: 0.6, size: 0.16, grow: 0.04 }); P.burst(e.x, e.y + 1.4, e.z, 14, { color: '#cfe4ea', jitter: 12, vy: 6, g: 34, life: 0.8, size: 0.14, grow: 0.02, alpha: 0.9 }); if (e.power > 16) X?.debris(e.x, e.y, e.z, 0, 0, e.power > 40 ? ['door', 'bumper', 'tire', 'plate', 'small'] : ['bumper', 'small'], 1.9); if (cam) cam.shake = Math.min(1.3, 0.3 + e.power * 0.014); }
     if (e.type === 'smash') { P.burst(e.x, e.y + 0.8, e.z, 14, { color: '#ffd27a', power: 4, add: 1, jitter: 13, vy: 5, g: 30, life: 0.5, size: 0.15, grow: 0.04 }); if (cam) cam.shake = 0.4; }
     if (e.type === 'boom' || e.type === 'fizzle') {
       const k = e.type === 'boom' ? 1 : 0.4;
+      if (k === 1 && sim.track.free) { X?.debris(e.x, e.y + 1, e.z, 0, 0, ['door', 'bumper', 'tire', 'tire', 'plate', 'plate', 'small', 'small', 'bolt'], 1.9); P.burst(e.x, e.y + 1.5, e.z, 26, { color: '#ff6a1a', power: 5, add: 1, jitter: 11, vy: 9, life: 0.9, size: 2, grow: 7, drag: 2.4 }); P.burst(e.x, e.y + 3, e.z, 34, { color: '#1d1a19', jitter: 8, vy: 9, life: 3.4, size: 2.4, grow: 10, alpha: 0.6, drag: 1.2 }); for (let i = 0; i < 48; i++) { const a = i / 48 * 6.283; P.spawn(e.x, e.y + 0.4, e.z, { color: '#c9bfae', vx: Math.cos(a) * 44, vz: Math.sin(a) * 44, vy: 1, life: 0.8, size: 1, grow: 4, alpha: 0.3, drag: 2.6 }); } for (const p of views) { const d = Math.hypot(p.racer.car.x - e.x, p.racer.car.z - e.z); if (p.cam && d < 90) p.cam.shake = Math.max(p.cam.shake, 1.5 * (1 - d / 90)); } }
       P.burst(e.x, e.y + 0.6, e.z, 34 * k, { color: '#ff8a2a', power: 4, add: 1, jitter: 15, life: 0.55, size: 0.7, grow: 2.6, drag: 3 });
       P.burst(e.x, e.y + 0.6, e.z, 26 * k, { color: '#2b2624', jitter: 7, vy: 5, life: 1.5, size: 1.4, grow: 5, alpha: 0.55, drag: 2 });
       P.burst(e.x, e.y + 0.6, e.z, 40 * k, { color: '#ffd9a0', power: 5, add: 1, jitter: 26, vy: 9, g: 38, life: 0.9, size: 0.18, grow: 0.05, drag: 0.6 });
@@ -270,8 +301,15 @@ function handleEvents() {
   }
 }
 
+function fire(x, y, z, vx = 0, vz = 0, k = 1) {
+  const P = stage.parts; P.spawn(x, y, z, { color: Math.random() < 0.5 ? '#ff7a1a' : '#ffb03a', power: 4, add: 1, vx: vx * 0.7, vz: vz * 0.7, jitter: 1.4 * k, vy: 5 * k, life: 0.5, size: 1.1 * k, grow: 0.3, drag: 1 });
+  if (Math.random() < 0.4) P.spawn(x, y + 1.2, z, { color: '#1d1a19', vx: vx * 0.4, vz: vz * 0.4, jitter: 1.4, vy: 6, life: 2, size: 1 * k, grow: 4.5 * k, alpha: 0.5, drag: 0.8 });
+}
 function trail(r) {
   const c = r.car, P = stage.parts, cs = Math.cos(c.a), sn = Math.sin(c.a), bx = c.x - cs * 1.5, bz = c.z - sn * 1.5;
+  if (c.fuse > 0) fire(c.x + cs * 1.1, c.y + 1, c.z + sn * 1.1, c.vx, c.vz, 0.8);
+  if (c.drift && !c.air) for (const s of [-0.8, 0.8]) P.spawn(bx - sn * s, c.y + 0.3, bz + cs * s, { color: '#e4e1e4', jitter: 1.8, vy: 1.8, vx: c.vx * 0.2, vz: c.vz * 0.2, life: 1.3, size: 0.7, grow: 4, alpha: 0.24, drag: 1.4 });
+  if (c.spec?.fly) return;
   if (!c.air && Math.abs(c.speed) > 8) {
     if (c.slip > 8 || c.spin > 0) { stage.skid(c); if (Math.random() < 0.6) P.spawn(bx, c.y + 0.3, bz, { color: '#d9d6dc', jitter: 1.6, vy: 1.6, life: 0.9, size: 0.6, grow: 2.8, alpha: 0.26, drag: 1.5 }); }
   }
@@ -308,15 +346,16 @@ function chase(p, pos, dt) {
   if (c.spin <= 0) k.a += wrap(want - k.a) * alpha(7, dt);
   k.y += (pos.y - k.y) * alpha(c.air ? 7 : 16, dt);
   const ahead = height(pos.x + Math.cos(k.a) * 14, pos.z + Math.sin(k.a) * 14) - height(pos.x, pos.z); k.tilt = (k.tilt ?? 0) + ((c.deck || c.air ? 0 : ahead) * 0.38 - (k.tilt ?? 0)) * alpha(5, dt);
-  k.back += ((phase === 'count' ? 6.6 + countdown * 1.6 : 7.4 + v * 0.018 + (c.boost > 0 ? 1.4 : 0)) - k.back) * alpha(4, dt);
+  const fly = c.spec?.fly;
+  k.back += ((fly ? (fly === 'samolot' ? 14 : 8.5) + v * 0.02 : phase === 'count' ? 6.6 + countdown * 1.6 : 7.4 + v * 0.018 + (c.boost > 0 ? 1.4 : 0) + Math.min(5, (c.hop ?? 0) * 0.35)) - k.back) * alpha(4, dt);
   k.fov += (62 + Math.min(1, v / 80) * 16 + (c.boost > 0 ? 9 : 0) - k.fov) * alpha(5, dt);
   k.shake = Math.max(0, k.shake - dt * 2.2);
-  if (sim.track.free) for (let d = 1.5; d < k.back; d += 1.2) if (inBuilding(pos.x - Math.cos(k.a) * (d + 0.8), pos.z - Math.sin(k.a) * (d + 0.8))) { k.back = Math.max(2.4, d); break; } // kamera nie wjeżdża w ściany
+  if (sim.track.free && (c.hop ?? 0) < 14) for (let d = 1.5; d < k.back; d += 1.2) if (inBuilding(pos.x - Math.cos(k.a) * (d + 0.8), pos.z - Math.sin(k.a) * (d + 0.8))) { k.back = Math.max(2.4, d); break; } // kamera nie wjeżdża w ściany
   if (sim.traffic) for (let d = 3; d < k.back + 1; d += 1.2) if (sim.traffic.contact(pos.x - Math.cos(k.a) * d, pos.y + 1, pos.z - Math.sin(k.a) * d, 0.8)) { k.back = Math.max(3, d - 1); break; } // ani w auto stojące z tyłu
   const s = k.shake * k.shake * 0.7, j = () => (Math.random() - 0.5) * s;
   const x = pos.x - Math.cos(k.a) * k.back, z = pos.z - Math.sin(k.a) * k.back;
-  k.cam.position.set(x + j(), Math.max(k.y + 3.1, stage.world.terrain(x, z) + 2.3) + j(), z + j());
-  k.cam.fov = k.fov; k.cam.lookAt(pos.x + Math.cos(k.a) * 6, k.y + 1.3 + k.tilt, pos.z + Math.sin(k.a) * 6);
+  k.cam.position.set(x + j(), Math.max(k.y + (fly === 'samolot' ? 4.6 : 3.1), stage.world.terrain(x, z) + 2.3) + j(), z + j());
+  k.cam.fov = k.fov; k.cam.lookAt(pos.x + Math.cos(k.a) * 6, k.y + (fly === 'samolot' ? 2.4 : 1.3) + k.tilt, pos.z + Math.sin(k.a) * 6);
   return k.cam;
 }
 
@@ -353,18 +392,18 @@ function buildHud() {
     const tl = el('div', 'tl'), bl = el('div', 'bl'); tl.append(p.hud.pos, p.hud.of); bl.append(p.hud.name, p.hud.lap);
     cell.append(tl, bl, p.hud.power, p.hud.speed, p.hud.msg); hud.append(cell);
   }
-  const n = views.length; $('map').hidden = !n || !!sim.track.free; $('quit').hidden = !n; $('map').dataset.place = n === 1 ? 'corner' : n === 2 ? 'bottom' : n === 3 || n === 5 ? 'cell' : 'none';
+  const n = views.length; $('map').hidden = !n || !!sim.track.free; $('quit').hidden = !n; $('jedz').hidden = !n || !sim.track.free; $('ulicabox').hidden = true; $('map').dataset.place = n === 1 ? 'corner' : n === 2 ? 'bottom' : n === 3 || n === 5 ? 'cell' : 'none';
 }
 
 function drawHud(list) {
   for (const p of views) {
     const h = p.hud, c = p.racer.car;
-    if (sim.track.free) { set(h.lap, c.street || 'Bydgoszcz'); set(h.of, c.dmg > 0.04 ? `Uszkodzenia ${Math.round(c.dmg * 100)}%` : ''); drawMini(h.mini, c); }
+    if (sim.track.free) { set(h.lap, c.street || 'Bydgoszcz'); set(h.of, c.spec?.fly ? `Wysokość ${Math.max(0, Math.round((c.hop ?? 0) / 2))} m` : c.dmg > 0.04 ? `Uszkodzenia ${Math.round(c.dmg * 100)}%` : ''); drawMini(h.mini, c); }
     else { set(h.pos, list.indexOf(p.racer) + 1); set(h.of, `/${list.length}`); set(h.lap, `Okrążenie ${lapOf(sim, c)}/${sim.laps}`); }
     set(h.power, POWERS[c.power] ?? ''); h.power.dataset.p = c.power ?? '';
     set(h.speed, `${Math.round(Math.abs(c.speed) * 1.8)} km/h`);
-    set(h.msg, isAway(p) ? 'Rozłączony' : phase === 'count' ? Math.min(3, Math.ceil(countdown)) : sim.time < 0.9 ? 'Start!' : c.finish !== null ? `Meta! ${list.indexOf(p.racer) + 1}. miejsce` : c.jam > 0 ? 'Zakłócenia' : '');
-    h.msg.classList.toggle('small', c.finish !== null || isAway(p) || (c.jam > 0 && phase === 'race'));
+    set(h.msg, isAway(p) ? 'Rozłączony' : phase === 'count' ? Math.min(3, Math.ceil(countdown)) : sim.time < 0.9 ? 'Start!' : c.finish !== null ? `Meta! ${list.indexOf(p.racer) + 1}. miejsce` : c.jam > 0 ? 'Zakłócenia' : c.fuse > 0 ? 'Auto się pali!' : p.say?.until > clock ? p.say.text : '');
+    h.msg.classList.toggle('small', c.finish !== null || isAway(p) || c.fuse > 0 || p.say?.until > clock || (c.jam > 0 && phase === 'race'));
     h.cell.classList.toggle('jam', c.jam > 0);
   }
 }
@@ -419,12 +458,19 @@ for (const [i, t] of TRACKS.entries()) {
   inp.addEventListener('change', () => loadTrack(i));
 }
 AUTA.forEach((a, i) => { const l = el('label', ''), inp = document.createElement('input'); Object.assign(inp, { type: 'radio', name: 'auto', value: a.id, checked: !i }); const s = el('span', '', a.name); s.append(el('small', '', ` ${a.kmh}`)); l.append(inp, s); $('auta').append(l); });
-MIEJSCA.forEach(([name], i) => { const l = el('label', ''), inp = document.createElement('input'); Object.assign(inp, { type: 'radio', name: 'place', value: i, checked: !i }); l.append(inp, el('span', '', name)); $('places').append(l); inp.addEventListener('change', () => loadTrack(trackIx)); });
+MIEJSCA.forEach(([name], i) => { const l = el('label', ''), inp = document.createElement('input'); Object.assign(inp, { type: 'radio', name: 'place', value: i, checked: !i }); l.append(inp, el('span', '', name)); $('places').append(l); inp.addEventListener('change', () => { startAt = null; $('ulica').value = ''; loadTrack(trackIx); }); });
 $('quit').addEventListener('click', () => { if (ready) sim.track.free ? loadTrack(trackIx) : toLobby(); });
 $('go').addEventListener('click', start);
+// Wpisywanie ulicy: przed startem w panelu, w trakcie jazdy klawiszem T
+const fillUlice = () => loadUlice().then(l => { if (!$('ulice').children.length) $('ulice').append(...l.map(n => new Option('', n))); }).catch(e => console.warn(e));
+const openUlica = () => { fillUlice(); down.clear(); $('ulicabox').hidden = false; $('ulicaerr').textContent = ''; $('cel').value = ''; $('cel').focus(); };
+$('jedz').addEventListener('click', openUlica); $('ulica').addEventListener('focus', fillUlice);
+$('ulicaform').addEventListener('submit', async e => { e.preventDefault(); const why = await teleport(null, $('ulica').value); $('ulicawynik').textContent = why || (startAt ? `Start: ${startAt.name}` : ''); });
+$('ulicabox').addEventListener('submit', async e => { e.preventDefault(); const p = players.get('klawisze-0') ?? views[0], u = $('cel').value; $('ulicaerr').textContent = 'Szukam…'; const why = await teleport(p, u); $('ulicaerr').textContent = why; if (!why) { $('ulicabox').hidden = true; $('cel').blur(); } });
+$('ulicabox').addEventListener('keydown', e => { if (e.code === 'Escape') { $('ulicabox').hidden = true; $('cel').blur(); } });
 const showPlan = () => plan.toggle(() => (playing() ? racers : []).map(r => ({ x: r.car.x, z: r.car.z, a: r.car.a, color: r.color, player: r.player })));
 $('mapa').addEventListener('click', showPlan);
-addEventListener('keydown', e => { if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey) showPlan(); else if (e.code === 'Escape' && plan.isOpen()) plan.toggle(null, false); });
+addEventListener('keydown', e => { if (typing(e)) return; if (e.code === 'KeyT' && !e.repeat && !e.ctrlKey && !e.metaKey && playing() && sim.track.free) { e.preventDefault(); openUlica(); } else if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey) showPlan(); else if (e.code === 'Escape' && plan.isOpen()) plan.toggle(null, false); });
 for (const i of document.querySelectorAll('[name=keyboard]')) i.addEventListener('change', () => setKeyboard(+i.value));
 $('sound').addEventListener('click', () => { audio.unlock(); audio.setMuted(!audio.muted); $('sound').textContent = audio.muted ? 'Włącz dźwięk' : 'Wycisz'; });
 $('full').addEventListener('click', () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}));
@@ -440,7 +486,7 @@ function frame(now) {
   if (raw < 250) { const i = stage.world.info(); view.adapt(raw, i.gotowe < i.kafle); }
   while (acc >= STEP) { tick(STEP); acc -= STEP; }
   const f = acc / STEP, mix = (a, b) => a + (b - a) * f, list = order();
-  for (const c of sim.traffic?.cars ?? []) if (c.wreck && c.dent > 0.45 && Math.random() < 0.12) stage.parts.spawn(c.x + Math.cos(c.a) * 2.8, c.y + 2, c.z + Math.sin(c.a) * 2.8, { color: '#4a4645', jitter: 1.5, vy: 4, life: 2, size: 0.9, grow: 3.4, alpha: 0.4, drag: 1 });
+  for (const c of sim.traffic?.cars ?? []) if (c.fuse > 0 && Math.random() < 0.7) fire(c.x + Math.cos(c.a) * 2.4, c.y + 1.8, c.z + Math.sin(c.a) * 2.4, c.vx, c.vz, 1.3); else if (c.wreck && c.dent > 0.45 && Math.random() < 0.12) stage.parts.spawn(c.x + Math.cos(c.a) * 2.8, c.y + 2, c.z + Math.sin(c.a) * 2.8, { color: '#4a4645', jitter: 1.5, vy: 4, life: 2, size: 0.9, grow: 3.4, alpha: 0.4, drag: 1 });
   for (const r of racers) { // rysujemy między krokami fizyki, żeby ruch był gładki na każdym monitorze
     const c = r.car, q = r.prev; r.pos = { x: mix(q.x, c.x), y: mix(q.y, c.y), z: mix(q.z, c.z) };
     if (Math.hypot(c.x - q.x, c.z - q.z) > 6) r.pos = c;
@@ -450,6 +496,7 @@ function frame(now) {
     if (r.player && (phase === 'race' || phase === 'count')) audio.engine(r.player.id, c, true, 1 / Math.sqrt(views.length));
   }
   const spots = (views.length ? views.map(p => p.racer.car) : [order()[Math.min(1, racers.length - 1)].car]).map(c => [c.x, c.z]);
+  if (going) spots.push([going.x, going.z]);
   stage.world.update(clock, sim, spots); stage.shots.update(sim.shots); stage.parts.update(dt);
   const cams = views.length ? views.map(p => chase(p, p.racer.pos, dt)) : [cinematic(clock)];
   view.render(stage.scene, cams, stage.world.theme.exposure, (i, h) => {
@@ -461,8 +508,8 @@ function frame(now) {
 }
 
 try {
-  await Promise.all([loadTerrain(), loadThings(), ...[loadZnaki, loadRuch, loadSklepy, loadDrogi].map(f => f().catch(e => console.warn(e)))]); // bez dodatków miasto i tak działa
-  setExtra(k => [...signCircles(k), ...shopWalls(k)]); await loadTrack(trackIx); requestAnimationFrame(frame);
+  await Promise.all([loadTerrain(), loadThings(), ...[loadZnaki, loadRuch, loadSklepy, loadMeble, loadParkingi, loadPlace, loadDrzewa, loadUnilever, loadDrogi].map(f => f().catch(e => console.warn(e)))]); // bez dodatków miasto i tak działa
+  setExtra(k => [...signCircles(k), ...shopWalls(k), ...mebleWalls(k)]); await loadTrack(trackIx); requestAnimationFrame(frame);
 } catch (e) { console.error(e); $('loading').textContent = 'Nie udało się uruchomić grafiki 3D. Włącz akcelerację sprzętową (WebGL 2) w przeglądarce.'; }
 openRoom();
 window.gra = { view, scena: () => stage.scene, sim: () => sim, gracze: () => racers, swiat: () => stage.world, info: () => ({ ...view.info(), ...stage.world.info(), phase, tor: sim.track.id, auta: racers.map(r => [r.name, +r.car.progress.toFixed(0), +r.car.speed.toFixed(0)]) }), kamera: c => { debugCam = c; } };

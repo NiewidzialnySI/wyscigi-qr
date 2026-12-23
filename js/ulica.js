@@ -106,6 +106,8 @@ export function createTraffic(rng = Math.random, count = 40) {
     for (const e of [c.kind.len / 3, 0, -c.kind.len / 3]) { const q = touch(c.x + Math.cos(c.a) * e, c.z + Math.sin(c.a) * e, 1.8); if (!q) continue; if (q.o.kind && smash(q.o, c)) continue; c.x += q.nx * q.deep; c.z += q.nz * q.deep; const n = c.vx * q.nx + c.vz * q.nz; if (n < 0) { c.vx -= q.nx * n * 1.3; c.vz -= q.nz * n * 1.3; c.w += (q.nx * -Math.sin(c.a) + q.nz * Math.cos(c.a)) * Math.sign(e) * -n * 0.05; } }
     c.v = Math.hypot(c.vx, c.vz);
   }
+  /** Mocno rozbite auto najpierw się pali, a potem wybucha. */
+  const burn = (c, dt) => { if (c.fuse > 0 && (c.fuse -= dt) <= 0) { c.burnt = true; c.dent = 1; c.vy = 10; c.y += 0.4; c.air = true; c.w = (rng() - 0.5) * 6; events.push({ type: 'boom', x: c.x, y: c.y, z: c.z }); } };
   const wreck = c => { if (!c.wreck) { c.wreck = true; c.age = 0; c.dent = 0; } };
   return {
     cars, events,
@@ -113,7 +115,7 @@ export function createTraffic(rng = Math.random, count = 40) {
     loosen(x, z, a, tint, kind = RODZAJE[0]) { const c = { id: ++id, kind, tint, x, z, y: height(x, z), a, v: 0, vx: 0, vz: 0, vy: 0, w: 0, tilt: 0, shift: 0, path: [], stops: [] }; wreck(c); cars.push(c); return c; },
     wreck,
     /** Uderzenie pędem (px, pz) w punkcie (x, z): auto traci panowanie. */
-    shove(c, x, z, px, pz) { wreck(c); c.vx += px / c.kind.m; c.vz += pz / c.kind.m; const t = (x - c.x) * pz - (z - c.z) * px; c.w = Math.max(-5, Math.min(5, c.w + t / (c.kind.m * 14))); const p = Math.hypot(px, pz); c.dent = Math.min(1, c.dent + p * 0.012); if (p > 45) { c.vy = Math.min(9, p * 0.09); c.air = true; c.y += 0.35; } },
+    shove(c, x, z, px, pz) { wreck(c); c.vx += px / c.kind.m; c.vz += pz / c.kind.m; const t = (x - c.x) * pz - (z - c.z) * px; c.w = Math.max(-5, Math.min(5, c.w + t / (c.kind.m * 14))); const p = Math.hypot(px, pz); c.dent = Math.min(1, c.dent + p * 0.012); if (!c.fuse && !c.burnt && c.dent > 0.85 && p > 40) c.fuse = 2 + rng() * 2.5; if (p > 45) { c.vy = Math.min(9, p * 0.09); c.air = true; c.y += 0.35; } },
     /** Zetknięcie koła gracza z najbliższym autem. */
     contact(x, y, z, r) {
       let best = null;
@@ -130,7 +132,7 @@ export function createTraffic(rng = Math.random, count = 40) {
       if (run < max) { const first = tick < 3; for (let i = 0; i < (first ? 900 : 5) && (!first || cars.length < max); i++) spawn(pts, first ? 70 : NEAR); }
       for (const c of cars) {
         c.nerve ??= 0.82 + rng() * 0.25;
-        if (c.wreck) slide(c, dt, smash); else if (!drive(c, dt, now, players)) c.dead = true;
+        if (c.wreck) { slide(c, dt, smash); burn(c, dt); } else if (!drive(c, dt, now, players)) c.dead = true;
         const far = Math.min(...pts.map(p => Math.hypot(p[0] - c.x, p[1] - c.z))); if (far > GONE || outside(c.x, c.z) || (c.wreck && c.age > 45 && far > 140) || (!c.wreck && c.wait > 40 && far > NEAR)) c.dead = true;
         const big = (tick + c.id) % 3 ? null : strike(c.x, c.y + 1, c.z, 1.3); if (big) { if (far > 130) c.dead = true; else { const vn = (c.vx - big.vx) * big.nx + (c.vz - big.vz) * big.nz; c.x += big.nx * big.deep; c.z += big.nz * big.deep; if (vn < -2) this.shove(c, c.x - big.nx * 2, c.z - big.nz * 2, -big.nx * vn * 1.3 * c.kind.m, -big.nz * vn * 1.3 * c.kind.m); } }
       }

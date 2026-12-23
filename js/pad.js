@@ -1,5 +1,7 @@
 import { AUTA } from './auta.js';
 import { tiltSteer } from './tilt.js';
+import { polacz } from './lacze.js';
+import { loadUlice } from './teleport.js';
 
 const $ = id => document.getElementById(id);
 const code = location.hash.slice(1).toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -71,26 +73,29 @@ async function keepAwake() {
 
 /* ---------- połączenie ---------- */
 
+let relayStop = null, relayTimer = 0, relayOnly = false; // gdy raz zadziałał tylko pośrednik, przy ponownym łączeniu zaczynamy od niego
 function connect() {
   connecting = true;
   const mine = ++attempt;
   const old = peer;
   conn = null; stateSeq = -1; lastState = performance.now();
-  old?.destroy();
+  old?.destroy(); relayStop?.(); relayStop = null; clearTimeout(relayTimer);
+  const hello = () => ({ t: 'hello', id, name: $('name').value });
+  relayTimer = setTimeout(() => { if (mine !== attempt || conn) return; info('Łączę przez internet…'); polacz(code, hello, c => { if (mine !== attempt || conn) return c.close(); conn = c; connecting = false; relayOnly = true; lastState = performance.now(); c.on('close', () => { if (conn === c) conn = null; }); }, msg => { if (mine === attempt && conn?.posrednik) receive(msg); }).then(f => { if (mine === attempt && (!conn || conn.posrednik)) relayStop = f; else f(); }, e => console.warn(e)); }, relayOnly ? 0 : 3500);
   const p = peer = new Peer();
   p.on('open', () => {
     if (mine !== attempt) return;
     const c = p.connect(`wyscigi-qr-${code}`, { serialization: 'json', reliable: false });
     c.on('open', () => {
-      if (mine !== attempt) return;
-      conn = c; connecting = false; lastState = performance.now();
-      c.send({ t: 'hello', id, name: $('name').value });
+      if (mine !== attempt || conn) return c.close();
+      relayStop?.(); relayStop = null; clearTimeout(relayTimer); relayOnly = false; conn = c; connecting = false; lastState = performance.now();
+      c.send(hello());
     });
-    c.on('data', msg => { if (mine === attempt) receive(msg); });
+    c.on('data', msg => { if (mine === attempt && conn === c) receive(msg); });
   });
   p.on('error', e => {
-    if (mine !== attempt) return;
-    console.warn('peer', e.type);
+    if (mine !== attempt || conn) return;
+    console.warn('peer', e.type); if (connecting && performance.now() - lastState < 11000) return; // pośrednik jeszcze próbuje
     info(e.type === 'peer-unavailable' ? 'Nie ma takiego pokoju. Zeskanuj kod jeszcze raz.' : 'Brak połączenia, próbuję ponownie…');
     connecting = false; lastState = performance.now() - 1000;
   });
@@ -114,6 +119,7 @@ function receive(msg) {
   else if (msg.jam && !before?.jam) navigator.vibrate?.([40, 40, 40, 40, 40]);
   else if (msg.power && !before?.power) navigator.vibrate?.(45);
   $('use').textContent = msg.powerName ?? 'Moc'; $('use').dataset.p = msg.power ?? ''; $('use').classList.toggle('empty', !msg.power);
+  { const t = msg.fly ? 'W dół' : 'Hamulec'; if ($('brake').textContent !== t) $('brake').textContent = t; }
   if (msg.phase === 'race') note = '';
   document.documentElement.style.setProperty('--me', msg.color);
   $('who').textContent = msg.name;
@@ -134,10 +140,11 @@ function paint() {
   const s = state;
   if (!s || s.full) return;
   $('auto').hidden = !s.free && s.phase !== 'lobby'; if (s.auto && document.activeElement !== $('auto')) $('auto').value = s.auto;
+  $('gdzie').hidden = !(s.free && s.phase === 'race' && !s.waiting);
   $('start').hidden = !(s.phase === 'lobby' || s.phase === 'results');
   $('start').textContent = s.phase === 'results' ? 'Jeszcze raz' : 'Start';
   if (note && s.phase !== 'race') return info(note);
-  if (s.free && s.phase === 'race' && !s.waiting) return info(s.street || 'Bydgoszcz');
+  if (s.free && s.phase === 'race' && !s.waiting) return info(s.msg || s.street || 'Bydgoszcz');
   if (s.waiting) return info(s.phase === 'results' ? 'Możesz zacząć nowy wyścig' : 'Wyścig trwa, zagrasz w następnym');
   if (s.phase === 'lobby') return info('Gotowe');
   if (s.phase === 'count') return info(`Start za ${s.count}`);
@@ -148,6 +155,9 @@ function paint() {
 }
 $('auto').append(...AUTA.map(a => new Option(`${a.name}, ${a.kmh} km/h`, a.id)));
 $('auto').addEventListener('change', () => { conn?.open && conn.send({ t: 'auto', k: $('auto').value }); $('auto').blur(); });
+$('gdzie').addEventListener('click', () => { $('ulicabox').hidden = false; $('cel').value = ''; $('cel').focus(); loadUlice().then(l => { if (!$('ulice').children.length) $('ulice').append(...l.map(n => new Option('', n))); }).catch(e => console.warn(e)); });
+$('ulicabox').addEventListener('submit', e => { e.preventDefault(); const n = $('cel').value.trim(); if (n && conn?.open) conn.send({ t: 'ulica', n }); $('ulicabox').hidden = true; $('cel').blur(); });
+$('zamknij').addEventListener('click', () => { $('ulicabox').hidden = true; $('cel').blur(); });
 $('start').addEventListener('click', () => { note = ''; conn?.open && conn.send({ t: 'start' }); });
 
 /* ---------- sterowanie ---------- */
@@ -180,7 +190,7 @@ for (const key of ['gas', 'brake', 'use']) {
 // Strzałki i spacja (moc), żeby dało się grać także z komputera
 const keys = new Set();
 const onKey = down => e => {
-  if (document.body.dataset.view !== 'pad' || !(e.key.startsWith('Arrow') || e.key === ' ')) return;
+  if (document.body.dataset.view !== 'pad' || !$('ulicabox').hidden || !(e.key.startsWith('Arrow') || e.key === ' ')) return;
   e.preventDefault();
   down ? keys.add(e.key) : keys.delete(e.key);
   input.gas = keys.has('ArrowUp'); input.brake = keys.has('ArrowDown'); input.use = keys.has(' ');

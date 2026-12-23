@@ -8,13 +8,17 @@ Wyścigi zdalnie sterowanych aut w 3D na dużym ekranie, w których telefon jest
 
 Można też grać bez telefonu: WASD i spacja, strzałki i Enter (dwie osoby na jednej klawiaturze) albo pad. W jeździe swobodnej C (drugi gracz: /, pad: Y) zmienia auto; na telefonie wybiera się je z listy. W wyścigach auta różnią się tylko wyglądem.
 
-W jeździe swobodnej można rozbić latarnie, znaki, światła i inne auta. Uszkodzone auto jest wolniejsze. Naprawia je postój na stacji paliw albo zmiana auta.
+W jeździe swobodnej można rozbić latarnie, znaki, światła i inne auta. Uszkodzone auto jest wolniejsze. Naprawia je postój na stacji paliw albo zmiana auta. Całkiem rozbite zapala się i wybucha.
+
+- Drift: gaz i hamulec naraz podczas skrętu.
+- Samolot i dron są na liście pojazdów w jeździe swobodnej.
+- T albo przycisk „Przenieś na ulicę” (na telefonie „Ulica”) przenosi na wpisaną ulicę.
 
 ## Jak to działa
 
 Strona jest w całości statyczna (GitHub Pages). Telefony łączą się z dużym ekranem przez WebRTC, a fizykę liczy duży ekran. Do nawiązania połączenia służy publiczny serwer [PeerJS](https://peerjs.com).
 
-Najlepiej, gdy wszystkie urządzenia są w tej samej sieci Wi-Fi.
+Gdy telefon i ekran są w różnych sieciach i nie mogą połączyć się bezpośrednio, dane idą przez publiczny serwer MQTT (EMQX albo HiveMQ). Są zaszyfrowane (AES-GCM) kluczem z kodu pokoju, który jest tylko w kodzie QR. Najszybciej działa wspólna sieć Wi-Fi.
 
 ## Praca lokalna
 
@@ -29,12 +33,22 @@ Lokalnie pilota otwiera się kliknięciem w kod QR. Na komputerze działają str
 
 Miasto powstało z danych © autorów [OpenStreetMap](https://www.openstreetmap.org/copyright), licencja ODbL. `python tools/bydgoszcz.py KATALOG_Z_JSON .` (wymaga pakietu shapely) zamienia wycinki z Overpass API na kafle 500 × 500 m w katalogu `miasto` oraz `js/miasto-dane.js`. Gra wczytuje tylko kafle w pobliżu aut.
 
-Wysokości terenu, piętra, bryły i dachy budynków oraz kolory pochodzą z danych [GUGiK](https://www.geoportal.gov.pl) (NMT, BDOT10k, modele LoD2, ortofotomapa). Kolejność skryptów w `tools`: `bydgoszcz.py`, `teren.py`, `obiekty.py`, `bryly.py`, `plan.py`, `ruch.py`, `sklepy.py`, `drogi.py`; opis argumentów jest na początku każdego pliku.
+Wysokości terenu, piętra, bryły i dachy budynków oraz kolory pochodzą z danych [GUGiK](https://www.geoportal.gov.pl) (NMT, BDOT10k, modele LoD2, ortofotomapa). Kolejność skryptów w `tools`: `bydgoszcz.py`, `teren.py`, `obiekty.py`, `bryly.py`, `plan.py`, `ruch.py`, `sklepy.py`, `drogi.py`, `meble.py`, `ulice.py`, `parkingi.py`, `place.py`, `drzewa3d.py`, `drzewa.py`, `unilever.py`; opis argumentów jest na początku każdego pliku.
+
+## Zieleń i parkowanie
+
+- Położenie, wysokość i szerokość drzew: [modele 3D drzew GUGiK](https://www.geoportal.gov.pl/pl/dane/modele-3d-drzew/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), uproszczone. Gdzie ich brakuje, drzewa pochodzą z OpenStreetMap i ortofotomapy.
+- Gatunki w lasach: [Bank Danych o Lasach](https://www.bdl.lasy.gov.pl), Lasy Państwowe. Poza lasami państwowymi gatunek jest umowny.
+- Zaparkowane auta stoją na parkingach z OpenStreetMap albo przy krawężniku z odstępami według art. 46–49 Prawa o ruchu drogowym (skrzyżowania, przejścia, przystanki, tory). Zakazy ze znaków, których nie ma w danych, mogą być pominięte.
+
+## Zakład Unilever
+
+`python tools/unilever.py` odtwarza zakład przy Kraszewskiego 20: obrysy z OpenStreetMap, wysokości z NMPT, a dachy ze zdjęcia lotniczego [GUGiK](https://www.geoportal.gov.pl). Wygląd ścian i miejsce napisu są umowne. Nazwa jest znakiem towarowym właściciela; gra nie jest z nim związana.
 
 ## Ruch, znaki i sklepy
 
 - Tramwaje jadą według rozkładu ZDMiKP (CC0), a pociągi według rozkładu PKP PLK, oba ze strony [mkuran.pl/gtfs](https://mkuran.pl/gtfs/). Między 22:45 a 5:00 gra pokazuje godziny o 12 późniejsze, żeby coś jeździło.
-- Znaki, światła, sklepy, stacje paliw i paczkomaty pochodzą z OpenStreetMap. Część znaków wynika z danych o ulicy (np. ograniczenie prędkości stoi tam, gdzie zmienia się na mapie), więc ich dokładne miejsce może się różnić.
+- Znaki, światła, sklepy, stacje paliw i paczkomaty pochodzą z OpenStreetMap, część firm także z [Overture Maps](https://overturemaps.org) (CDLA-Permissive-2.0, Apache-2.0, CC0). Część znaków wynika z danych o ulicy (np. ograniczenie prędkości stoi tam, gdzie zmienia się na mapie), więc ich dokładne miejsce może się różnić.
 - Auta miejskie jeżdżą po ulicach z OpenStreetMap: prawą stroną, zgodnie z kierunkami i ograniczeniami prędkości, i stają na czerwonym. Natężenie ruchu jest umowne.
 - Loty są umowne: samoloty co kilka minut lądują i startują na prawdziwym pasie, bez rozkładu.
 

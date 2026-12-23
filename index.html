@@ -21,7 +21,8 @@
   </section>
   <ol id="board" aria-label="Gracze"></ol>
   <fieldset id="tracks"><legend>Gdzie jedziemy</legend></fieldset>
-  <fieldset id="places" hidden><legend>Miejsce startu</legend></fieldset>
+  <fieldset id="places" hidden><legend>Miejsce startu</legend>
+    <form id="ulicaform"><label for="ulica">Albo wpisz ulicę</label><input id="ulica" type="text" list="ulice" autocomplete="off" placeholder="np. Gdańska"><button>Ustaw</button><p id="ulicawynik" role="status"></p></form></fieldset>
   <fieldset class="row race"><legend>Okrążenia</legend>
     <label><input type="radio" name="laps" value="1"><span>1</span></label>
     <label><input type="radio" name="laps" value="2" checked><span>2</span></label>
@@ -39,12 +40,15 @@
     <label><input type="radio" name="keyboard" value="2"><span>2</span></label>
   </fieldset>
   <fieldset id="auta" class="chips"><legend>Auto na klawiaturze (km/h w jeździe swobodnej)</legend></fieldset>
-  <p id="keys">WASD + spacja, strzałki + Enter. Spacja i Enter używają mocy. C (drugi gracz: /) zmienia auto w jeździe swobodnej, a postój na stacji paliw je naprawia. M pokazuje mapę miasta. Pad dołącza po wciśnięciu przycisku.</p>
+  <p id="keys">WASD + spacja, strzałki + Enter. Spacja i Enter używają mocy. C (drugi gracz: /) zmienia auto w jeździe swobodnej, a postój na stacji paliw je naprawia. M pokazuje mapę miasta, T przenosi na wpisaną ulicę. Drift: skręt, gaz i hamulec naraz. Samolot i dron: gaz do przodu, moc w górę, hamulec w dół (tylko jazda swobodna). Pad dołącza po wciśnięciu przycisku.</p>
   <button id="go" disabled>Czekam na graczy</button>
   <div class="tools"><button id="sound" type="button">Wycisz</button><button id="mapa" type="button">Mapa miasta</button><button id="full" type="button">Pełny ekran</button></div>
 </aside>
-<a id="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">Mapa: © autorzy OpenStreetMap, dane GUGiK (geoportal.gov.pl), rozkłady ZDMiKP i PKP PLK</a>
+<a id="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">Mapa: © autorzy OpenStreetMap, Overture Maps, dane i drzewa 3D GUGiK (geoportal.gov.pl, CC BY 4.0), Bank Danych o Lasach, rozkłady ZDMiKP i PKP PLK</a>
 <div id="planbox" role="dialog" aria-label="Mapa Bydgoszczy" hidden><canvas id="plan"></canvas><div id="planlegend"></div><div id="plantools"><button id="planplus" type="button" aria-label="Przybliż">+</button><button id="planminus" type="button" aria-label="Oddal">−</button><button id="planend" type="button">Zamknij (M)</button></div></div>
+<datalist id="ulice"></datalist>
+<form id="ulicabox" hidden><label for="cel">Na jaką ulicę?</label><input id="cel" type="text" list="ulice" autocomplete="off" placeholder="np. Fordońska"><button>Przenieś</button><p id="ulicaerr" role="status"></p></form>
+<button id="jedz" type="button" hidden>Przenieś na ulicę (T)</button>
 <button id="quit" type="button" hidden>Zakończ</button>
 <div id="loading" role="status">Wczytuję Bydgoszcz…</div>
 <script src="vendor/peerjs.min.js"></script>

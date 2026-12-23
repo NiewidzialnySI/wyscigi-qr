@@ -40,3 +40,10 @@ header { grid-area: head; display: flex; align-items: center; gap: 12px; min-hei
 body[data-mode=touch] #gauge { display: none; }
 body[data-mode=touch] #steer { display: block; }
 body[data-mode=touch] #pad { grid-template: "head head head head" auto "steer steer brake use" minmax(0, 2fr) "steer steer gas gas" minmax(0, 3fr) / 1fr 1fr 1fr 1fr; }
+
+#gdzie { padding: 10px 14px; font-size: 17px; background: #3b3d49; color: var(--paper); }
+#ulicabox { position: fixed; inset: 0; z-index: 5; background: var(--ink); padding: 16px; display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-content: start; font-size: 18px; }
+#ulicabox label { grid-column: 1 / -1; }
+#ulicabox input { font: inherit; font-size: 22px; padding: 12px; min-width: 0; border-radius: 8px; border: 2px solid var(--paper); background: transparent; color: inherit; }
+#ulicabox button { font-size: 18px; padding: 10px 16px; } #zamknij { background: #3b3d49; color: var(--paper); }
+@media (max-width: 480px) { #ulicabox { grid-template-columns: 1fr 1fr; } #ulicabox input { grid-column: 1 / -1; } }
