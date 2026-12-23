@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { FONT, box, canvasTex, merge } from './models.js';
 
 const lerp = (p, v) => { if (v <= p[0][0]) return p[0][1]; for (let i = 1; i < p.length; i++) if (v <= p[i][0]) { const [a, b] = p[i - 1], [c, d] = p[i], u = (v - a) / (c - a); return b + (d - b) * u; } return p.at(-1)[1]; };
-const Y0 = 0.42, FRONT = 0.2; // spód pudła; część obrazka przypadająca na czoło
+export const Y0 = 0.42, FRONT = 0.2; // spód pudła; część obrazka przypadająca na czoło
 /* nose: cofnięcie czoła na danej wysokości, side: zwężenie burty ku górze, tip: szerokość czoła, deep: głębokość zaokrąglenia */
 const KSZTALT = {
   swing: { nose: [[0, 0.3], [0.06, 0.06], [0.18, 0], [0.22, 0.12], [0.32, 0.24], [0.6, 0.72], [0.8, 1.35], [0.92, 2.2], [1, 3.4]], side: [[0, 0.95], [0.1, 1], [0.72, 0.985], [0.86, 0.93], [0.95, 0.8], [1, 0.56]], deep: 2.5, pow: 2.6 },
@@ -14,7 +14,7 @@ const KSZTALT = {
 const LEV = [0, 0.05, 0.1, 0.18, 0.22, 0.3, 0.36, 0.44, 0.54, 0.64, 0.74, 0.82, 0.88, 0.93, 0.97, 1];
 
 /** Punkt pudła. u: 0–0,5 prawa burta od tyłu, środek czoła w 0,5, dalej lewa burta; v: wysokość 0–1. */
-function skinAt(S, len, w, h, cab) {
+export function skinAt(S, len, w, h, cab) {
   return (u, v, off = 0) => {
     const n = lerp(S.side, v) * w / 2, s = u < 0.5 ? 1 : -1, q = Math.min(u, 1 - u) * 2, y = Y0 + v * (h - Y0);
     if (!cab) return [-len / 2 + len * q, y, s * (n + off)];
@@ -24,7 +24,7 @@ function skinAt(S, len, w, h, cab) {
   };
 }
 const geometry = (v, uv, idx) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g; };
-function shell(P, cab) {
+export function shell(P, cab) {
   const v = [], uv = [], idx = [], f = FRONT / 2, us = cab ? [0, 0.1, 0.2, 0.3, 0.5 - f, ...Array.from({ length: 17 }, (_, i) => 0.5 - f + f * 2 * (i + 1) / 18), 0.5 + f, 0.7, 0.8, 0.9, 1] : null, M = LEV.length;
   const sheet = list => { const n = v.length / 3; for (const u of list) for (const b of LEV) { v.push(...P(Math.min(0.99999, u), b)); uv.push(u, b); } for (let i = 0; i + 1 < list.length; i++) for (let j = 0; j + 1 < M; j++) { const a = n + i * M + j, e = a + M; idx.push(a, e, a + 1, e, e + 1, a + 1); } };
   if (cab) sheet(us); else { sheet([0, 0.25, 0.499999]); sheet([0.5, 0.75, 1]); }
@@ -35,19 +35,19 @@ function shell(P, cab) {
   return geometry(v, uv, idx);
 }
 /** Płat przylegający do pudła: wyświetlacz, lampy, numer. */
-function patch(P, u0, u1, v0, v1, off = 0.035, nu = 8, nv = 2) {
+export function patch(P, u0, u1, v0, v1, off = 0.035, nu = 8, nv = 2) {
   const v = [], uv = [], idx = []; for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) { v.push(...P(u0 + (u1 - u0) * i / nu, v0 + (v1 - v0) * j / nv, off)); uv.push(i / nu, j / nv); }
   for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const a = i * (nv + 1) + j, e = a + nv + 1; idx.push(a, e, a + 1, e, e + 1, a + 1); } return geometry(v, uv, idx);
 }
 
 /** Okrągły płat na pudle: reflektor. */
-function disc(P, u, v, ru, rv, off = 0.045) {
+export function disc(P, u, v, ru, rv, off = 0.045) {
   const p = [...P(u, v, off)], uv = [0.5, 0.5], idx = []; for (let i = 0; i <= 12; i++) { const a = i / 12 * Math.PI * 2; p.push(...P(u + Math.cos(a) * ru, v + Math.sin(a) * rv, off)); uv.push(0.5, 0.5); if (i) idx.push(0, i, i + 1); } return geometry(p, uv, idx);
 }
 
 /* ---------- malowanie ---------- */
 const BLUE = '#1c4fae', RED = '#c3202e', WHITE = '#f1f2f2', INK = '#0f1318', CREAM = '#ead9ae';
-function crest(g, x, y, s) { // herb miasta: czerwony mur z trzema wieżami
+export function crest(g, x, y, s) { // herb miasta: czerwony mur z trzema wieżami
   g.fillStyle = '#fff'; g.beginPath(); g.moveTo(x - s, y - s); g.lineTo(x + s, y - s); g.lineTo(x + s, y + s * 0.4); g.quadraticCurveTo(x + s, y + s * 1.3, x, y + s * 1.5); g.quadraticCurveTo(x - s, y + s * 1.3, x - s, y + s * 0.4); g.fill();
   g.fillStyle = '#c8202c'; g.fillRect(x - s * 0.75, y, s * 1.5, s * 0.8); for (const [d, t] of [[-0.55, -0.5], [0, -0.8], [0.55, -0.5]]) g.fillRect(x + (d - 0.17) * s, y + t * s, s * 0.34, s * (0.9 - t)); g.fillStyle = '#1c2a44'; g.fillRect(x - s * 0.18, y + s * 0.3, s * 0.36, s * 0.5);
 }
@@ -99,7 +99,7 @@ function paint(type, { cab, doors, bogie, no, flip }) {
 }
 
 /* ---------- osprzęt ---------- */
-const bar = (a, b, r = 0.07) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), g = new THREE.CylinderGeometry(r, r, d.length(), 6); return g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())).translate((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2); };
+export const bar = (a, b, r = 0.07) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), g = new THREE.CylinderGeometry(r, r, d.length(), 6); return g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())).translate((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2); };
 const panto = h => merge([box(2.4, 0.18, 1.5, 0, h + 0.3, 0), ...[-0.45, 0.45].map(z => bar([1, h + 0.4, z], [-1.5, h + 2.3, z * 0.5], 0.08)), bar([-1.5, h + 2.3, 0], [0.9, h + 4.2, 0], 0.07), bar([-1.5, h + 2.2, 0.35], [0.8, h + 4.1, 0.6], 0.035), bar([-1.5, h + 2.2, -0.35], [0.8, h + 4.1, -0.6], 0.035), ...[0.65, 1.15].flatMap(x => [bar([x, h + 4.3, -1.2], [x, h + 4.3, 1.2], 0.05), bar([x, h + 4.3, 1.2], [x, h + 4, 1.75], 0.045), bar([x, h + 4.3, -1.2], [x, h + 4, -1.75], 0.045)])]);
 const pod = (l, w, h, x, y) => { const s = new THREE.Shape(); s.moveTo(-w / 2, 0); s.lineTo(-w / 2 + 0.12, h * 0.75); s.quadraticCurveTo(-w / 2 + 0.2, h, -w / 2 + 0.55, h); s.lineTo(w / 2 - 0.55, h); s.quadraticCurveTo(w / 2 - 0.2, h, w / 2 - 0.12, h * 0.75); s.lineTo(w / 2, 0); return new THREE.ExtrudeGeometry(s, { depth: l, bevelEnabled: false, curveSegments: 4 }).rotateY(Math.PI / 2).translate(x - l / 2, y, 0); };
 const wheels = (xs, w) => merge(xs.flatMap(x => [box(4.4, 0.5, w * 0.62, x, 0.62, 0), ...[-1, 1].flatMap(e => [-1.75, 1.75].map(d => new THREE.CylinderGeometry(0.6, 0.6, 0.26, 16).rotateX(Math.PI / 2).translate(x + d, 0.6, e * 1.45)))]));
@@ -114,7 +114,7 @@ const NUMERY = { swing: s => 101 + s % 22, swing3: s => 171 + s % 2, tramicus: s
 
 /** Buduje cały tramwaj: korzeń i człony w kolejności od przodu. */
 export function makeTram(q, { std, memo, geo, mats, dark, mesh }) {
-  const { K, r } = q, type = K.typ, look = type === 'swing3' ? 'swing' : type, S = KSZTALT[look], root = new THREE.Group(), n = K.cars.length, no = NUMERY[type](Math.round(q.t0 / 60)), glow = (k, c, i) => memo(mats, k, () => std({ color: c, emissive: c, emissiveIntensity: i, roughness: 0.3 }));
+  const { K, r } = q, type = K.typ, look = type === 'swing3' ? 'swing' : type, S = KSZTALT[look], root = new THREE.Group(), n = K.cars.length, no = NUMERY[type](Math.round(q.t0 / 60)), leds = [], glow = (k, c, i) => memo(mats, k, () => std({ color: c, emissive: c, emissiveIntensity: i, roughness: 0.3 }));
   const board = (key, w, h, f) => memo(mats, key, () => new THREE.MeshBasicMaterial({ toneMapped: false, map: canvasTex(w, h, f) }));
   const led = () => board(`nr${r.line}|${r.head}`, 512, 96, g => { g.fillStyle = '#07080a'; g.fillRect(0, 0, 512, 96); g.fillStyle = '#ffa31a'; g.textBaseline = 'middle'; g.font = `700 72px ${FONT}`; g.fillText(r.line, 12, 52); g.font = `700 50px ${FONT}`; g.fillText(r.head.toUpperCase(), 104, 52, 396); });
   const white = memo(mats, 'tdach', () => std({ color: '#dfe2e4', roughness: 0.5 })), grey = memo(mats, 'tszary', () => std({ color: '#6d7276', roughness: 0.6, metalness: 0.3 }));
@@ -124,7 +124,7 @@ export function makeTram(q, { std, memo, geo, mats, dark, mesh }) {
     mesh(g, memo(mats, `t${type}${len}${front ? 'p' : 't'}${spec.key ?? ''}`, () => std({ map: paint(look, { cab: front ? 1 : -1, doors: spec.doors, bogie: spec.bogie, no: spec.no, flip }), roughness: 0.24, metalness: 0.05, envMapIntensity: 1.3 })), h);
     const at = { swing: [[0.044, 0.262], [0.056, 0.264], [0.068, 0.267]], tramicus: [[0.045, 0.285], [0.058, 0.29], [0.071, 0.295]], konstal: [[0.056, 0.29]] }[look], big = look === 'konstal' ? 1.7 : 1;
     mesh(memo(geo, `l${id}`, () => merge([1, -1].flatMap(k => at.map(([u, v]) => disc(P, 0.5 + k * u, v, 0.0052 * big, 0.021 * big))))), front ? glow('tprzod', '#fff1cf', 1.7) : glow('ttyl', '#d5141c', 1.3), h, false);
-    if (front || look !== 'konstal') mesh(memo(geo, `w${id}`, () => patch(P, 0.5 - 0.054, 0.5 + 0.054, ...(look === 'swing' ? [0.735, 0.815] : look === 'tramicus' ? [0.735, 0.815] : [0.825, 0.91]), 0.05, 10, 2)), led(), h, false);
+    if (front || look !== 'konstal') leds.push(mesh(memo(geo, `w${id}`, () => patch(P, 0.5 - 0.054, 0.5 + 0.054, ...(look === 'swing' ? [0.735, 0.815] : look === 'tramicus' ? [0.735, 0.815] : [0.825, 0.91]), 0.05, 10, 2)), led(), h, false));
     if (front) mesh(memo(geo, `m${id}`, () => { const Q = P(0.5 - FRONT / 2, 0.62), z = K.w / 2; return merge([1, -1].flatMap(s => [bar([Q[0] - 0.2, K.h * 0.76, s * (z - 0.15)], [Q[0] + 0.7, K.h * 0.72, s * (z + 0.5)], 0.05), box(0.22, 1, 0.5, Q[0] + 0.7, K.h * 0.62, s * (z + 0.55))])); }), dark, h);
     return h;
   };
@@ -144,5 +144,5 @@ export function makeTram(q, { std, memo, geo, mats, dark, mesh }) {
     if (i < n - 1) { const m = -len / 2 - K.gap / 2; mesh(memo(geo, 'tmiech', () => merge(Array.from({ length: 6 }, (_, k) => { const e = k % 2 * 0.1, a = K.w / 2 * 0.95 - e, t = K.h - 0.12 - e, s = new THREE.Shape([[-a, Y0 + 0.25], [a, Y0 + 0.25], [a, K.h * 0.76], [a * 0.92, K.h * 0.88], [a * 0.72, t - 0.1], [a * 0.5, t], [-a * 0.5, t], [-a * 0.72, t - 0.1], [-a * 0.92, K.h * 0.88], [-a, K.h * 0.76]].map(p => new THREE.Vector2(...p))); return new THREE.ExtrudeGeometry(s, { depth: 0.13, bevelEnabled: false }).rotateY(Math.PI / 2).translate((k - 2.5) * 0.24 - 0.065, 0, 0); }))), dark, o).position.x = m; }
     return o;
   });
-  return { root, parts };
+  return { root, parts, label() { for (const m of leds) m.material = led(); } };
 }

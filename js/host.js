@@ -593,7 +593,7 @@ function frame(now) {
   const spots = (views.length ? views.map(p => p.racer.car) : [order()[Math.min(1, racers.length - 1)].car]).map(c => [c.x, c.z]);
   if (going) spots.push([going.x, going.z]);
   stage.world.update(clock, sim, spots); stage.shots.update(sim.shots); stage.parts.update(dt);
-  const cams = views.length ? views.map(p => chase(p, p.racer.pos, dt)) : [cinematic(clock)];
+  const cams = views.length && !debugCam ? views.map(p => chase(p, p.racer.pos, dt)) : [cinematic(clock)];
   view.render(stage.scene, cams, stage.world.theme.exposure, (i, h) => {
     stage.world.focus(cams[i]); stage.parts.mat.uniforms.h.value = h;
     racers.forEach(r => { r.model.label.visible = (r.player !== views[i] || !views.length) && cams[i].position.distanceTo(r.model.root.position) > 13; }); // własnego imienia nad autem nie potrzeba

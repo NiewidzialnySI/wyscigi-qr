@@ -226,7 +226,7 @@ export function buildWorld(track, renderer) {
       sky.position.copy(cam.position); sky.updateMatrixWorld();
     },
     update(t, w, pts) {
-      updates.forEach(f => f(t)); stream(pts); label(pts); traffic = ruch?.update(pts); if (w.traffic) street?.update(w.traffic.cars); grass.step(pts.slice(0, 2).map(p => ({ x: p[0], z: p[1] }))); props?.update(Math.min(0.1, Math.max(0, t - was))); was = t;
+      updates.forEach(f => f(t)); stream(pts); label(pts); traffic = ruch?.update(pts, w.now ?? w.time, [...(w.traffic?.cars ?? []).map(c => ({ x: c.x, y: c.y, z: c.z, a: c.a, v: c.v, len: c.kind.len, wreck: c.wreck })), ...w.cars.map(c => ({ x: c.x, y: c.y, z: c.z, a: c.a, v: c.speed ?? 0, len: 4, player: true }))]); if (w.traffic) street?.update(w.traffic.cars); grass.step(pts.slice(0, 2).map(p => ({ x: p[0], z: p[1] }))); props?.update(Math.min(0.1, Math.max(0, t - was))); was = t;
       if (boxes) { w.boxes.forEach((b, i) => boxes.setMatrixAt(i, b.wait > 0 ? zero : mat4(b.x, b.y + 1.9 + Math.sin(t * 2.4 + i) * 0.25, b.z, t * 1.7 + i, 1, 0.5, 0))); boxes.instanceMatrix.needsUpdate = true; }
     },
     props, traffic: () => traffic, info: () => ({ ...ruch?.info(), ...props?.info(), kafle: shown.size, gotowe: [...shown.values()].filter(t => t.root).length }),

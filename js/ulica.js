@@ -1,6 +1,6 @@
 // Ruch uliczny: auta jeżdżą prawą stroną po prawdziwych ulicach, stają na światłach i dają się rozbić. Bez DOM i three.js.
 import { bridge, height, outside, touch } from './miasto.js';
-import { strike } from './ruch.js';
+import { buses, strike } from './ruch.js';
 
 /** Rodzaje aut: plik modelu, częstość, masa, długość i szerokość bryły w jednostkach gry. */
 export const RODZAJE = [
@@ -70,11 +70,11 @@ export function createTraffic(rng = Math.random, count = 40) {
     const e = list[Math.floor(rng() * list.length)]; if (e.len < 24 || rng() > e.w / 18) return;
     const dir = e.one || rng() < 0.5 ? 1 : -1, c = { id: ++id, kind: pick(), tint: Math.floor(rng() * 8), lane: Math.floor(rng() * lanes(e)), path: [], stops: [], v: e.v * 0.6, y: 0, a: 0, shift: 0, wait: 0, bold: 0, hot: 0, wreck: false, vx: 0, vz: 0, vy: 0, w: 0, tilt: 0 };
     add(c, e, dir, lane(e, dir, c.lane)); c.d = c.path[0][2] + rng() * Math.min(e.len * 0.5, 200); place(c, true);
-    if (outside(c.x, c.z) || pts.some(q => Math.hypot(q[0] - c.x, q[1] - c.z) < near) || cars.some(o => Math.hypot(o.x - c.x, o.z - c.z) < 16)) return; cars.push(c);
+    if (outside(c.x, c.z) || pts.some(q => Math.hypot(q[0] - c.x, q[1] - c.z) < near) || cars.some(o => Math.hypot(o.x - c.x, o.z - c.z) < 16) || buses().some(o => Math.hypot(o.x - c.x, o.z - c.z) < 24)) return; cars.push(c);
   }
   /** Jak szybko wolno jechać, żeby zdążyć zahamować na odcinku d. */
   const safe = (d, v = 0) => Math.sqrt(v * v + 2 * 13 * Math.max(0, d));
-  function drive(c, dt, now, players) {
+  function drive(c, dt, now, players, wide) {
     while (c.path.at(-1)[2] - c.d < 90) if (!extend(c)) { if (c.path.at(-1)[2] - c.d < 3) return false; break; }
     let want = c.path[0][3] * c.nerve, end = c.path.at(-1)[2]; for (const p of c.path) { if (p[2] > c.d + 80) break; if (p[2] > c.d) want = Math.min(want, safe(p[2] - c.d, p[3])); }
     if (net.out[c.on[1] > 0 ? c.on[0].b : c.on[0].a].length === 0) want = Math.min(want, safe(end - c.d, 4));
@@ -86,10 +86,10 @@ export function createTraffic(rng = Math.random, count = 40) {
       if (!loose && Math.abs(same) <= 0.6 && (c.bold > 0 || f > 20)) return;
       const ov = loose ? (o.vx * cs + o.vz * sn) : o.v * Math.max(0, same), gap = f - c.kind.len / 2 - (player ? 2 : o.kind.len / 2) - 2.2, v = safe(gap, Math.max(0, ov) * 0.9); if (v < want) { want = v; who = { player, wreck: o.wreck, f }; }
     };
-    for (const o of cars) if (o !== c) see(o, false); for (const p of players) see(p, true);
+    for (const o of cars) if (o !== c) see(o, false); for (const o of wide) see(o, false); for (const p of players) see(p, true);
     if ((tick + c.id) % 6 === 0) { // tramwaj: przepuść przed maską, a jadącemu tym samym torem zjedź na prawo
-      c.rail = 0; for (const f of [8, 15, 24]) if (strike(c.x + cs * f, c.y + 1, c.z + sn * f, 2)) { c.rail = f; break; }
-      c.yield = !!(strike(c.x - cs * 9, c.y + 1, c.z - sn * 9, 2.4) || strike(c.x - cs * 24, c.y + 1, c.z - sn * 24, 2.4) || strike(c.x, c.y + 1, c.z, 3.2));
+      c.rail = 0; for (const f of [8, 15, 24]) if (strike(c.x + cs * f, c.y + 1, c.z + sn * f, 2, true)) { c.rail = f; break; }
+      c.yield = !!(strike(c.x - cs * 9, c.y + 1, c.z - sn * 9, 2.4, true) || strike(c.x - cs * 24, c.y + 1, c.z - sn * 24, 2.4, true) || strike(c.x, c.y + 1, c.z, 3.2, true));
     }
     if (c.rail && !c.yield) want = Math.min(want, safe(c.rail - 8)); c.shift += Math.max(-3 * dt, Math.min(5 * dt, (c.yield ? 4.6 : 0) - c.shift));
     c.v += Math.max(-(want < c.v - 6 ? 26 : 13) * dt, Math.min(6 * dt, want - c.v)); c.v = Math.max(0, c.v); c.brake = want < c.v - 0.5 || c.v < 0.3;
@@ -128,13 +128,13 @@ export function createTraffic(rng = Math.random, count = 40) {
     },
     /** now: ten sam zegar, według którego świecą sygnalizatory. */
     step(dt, now, players, smash = () => false) {
-      if (!net || !players.length) return; tick++; const pts = players.map(p => [p.x, p.z]), max = Math.min(64, count + (pts.length - 1) * 12), run = cars.filter(c => !c.wreck).length;
+      if (!net || !players.length) return; tick++; const wide = buses(); const pts = players.map(p => [p.x, p.z]), max = Math.min(64, count + (pts.length - 1) * 12), run = cars.filter(c => !c.wreck).length;
       if (run < max) { const first = tick < 3; for (let i = 0; i < (first ? 900 : 5) && (!first || cars.length < max); i++) spawn(pts, first ? 70 : NEAR); }
       for (const c of cars) {
         c.nerve ??= 0.82 + rng() * 0.25;
-        if (c.wreck) { slide(c, dt, smash); burn(c, dt); } else if (!drive(c, dt, now, players)) c.dead = true;
+        if (c.wreck) { slide(c, dt, smash); burn(c, dt); } else if (!drive(c, dt, now, players, wide)) c.dead = true;
         const far = Math.min(...pts.map(p => Math.hypot(p[0] - c.x, p[1] - c.z))); if (far > GONE || outside(c.x, c.z) || (c.wreck && c.age > 45 && far > 140) || (!c.wreck && c.wait > 40 && far > NEAR)) c.dead = true;
-        const big = (tick + c.id) % 3 ? null : strike(c.x, c.y + 1, c.z, 1.3); if (big) { if (far > 130) c.dead = true; else { const vn = (c.vx - big.vx) * big.nx + (c.vz - big.vz) * big.nz; c.x += big.nx * big.deep; c.z += big.nz * big.deep; if (vn < -2) this.shove(c, c.x - big.nx * 2, c.z - big.nz * 2, -big.nx * vn * 1.3 * c.kind.m, -big.nz * vn * 1.3 * c.kind.m); } }
+        const big = (tick + c.id) % 3 ? null : strike(c.x, c.y + 1, c.z, 1.3, !c.wreck); if (big) { if (far > 130) c.dead = true; else { const vn = (c.vx - big.vx) * big.nx + (c.vz - big.vz) * big.nz; c.x += big.nx * big.deep; c.z += big.nz * big.deep; if (vn < -2) this.shove(c, c.x - big.nx * 2, c.z - big.nz * 2, -big.nx * vn * 1.3 * c.kind.m, -big.nz * vn * 1.3 * c.kind.m); } }
       }
       for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) { // rozbite auto wpada na następne
         const a = cars[i], b = cars[j]; if (!a.wreck && !b.wreck) continue; const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || 0.01; if (d > 5.4 || Math.abs(a.y - b.y) > 3) continue; const nx = dx / d, nz = dz / d, n = (b.vx - a.vx) * nx + (b.vz - a.vz) * nz, h = (5.4 - d) / 2;

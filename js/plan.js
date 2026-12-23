@@ -1,5 +1,6 @@
 // Duży plan Bydgoszczy: prawdziwe miejsca, auta, przesuwanie i powiększanie.
 import { RODZAJE, ZNAKI, drawPin } from './znaki.js';
+import { clock, lineMap } from './ruch.js';
 
 const PLAN = { x: -21200, z: -22200, k: 16 }; // róg obrazka i jednostki na piksel, z tools/plan.py
 const cv = document.getElementById('plan'), g = cv.getContext('2d'), box = document.getElementById('planbox'), img = new Image();
@@ -29,6 +30,9 @@ function draw() {
     const w = g.measureText(m.name).width, at = [[x + 18, y - 23], [x - 18 - w, y - 23], [x - w / 2, y + 11], [x - w / 2, y - 47]].find(([a, b]) => fits([a - 2, b - 9, a + w + 2, b + 9])); if (!at) continue;
     used.push([at[0] - 2, at[1] - 9, at[0] + w + 2, at[1] + 9]); g.strokeStyle = '#fffd'; g.lineWidth = 4; g.strokeText(m.name, ...at); g.fillStyle = '#1b1d25'; g.fillText(m.name, ...at);
   }
+  const now = clock(), big = cam.s > 0.05; g.textAlign = 'center'; g.font = '700 11px Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif'; // autobusy i tramwaje na żywo
+  for (const v of lineMap(now.t, now.day)) { const x = X(v.x), y = Z(v.z); if (x < -20 || y < -20 || x > W + 20 || y > H + 20) continue; g.fillStyle = v.bus ? '#1f3fae' : '#c3202e'; g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.beginPath(); if (!big) g.arc(x, y, 3.5, 0, 7); else g.roundRect(x - 13, y - 8, 26, 16, v.bus ? 4 : 8); g.fill(); g.stroke(); if (big) { g.fillStyle = '#fff'; g.fillText(v.line, x, y + 0.5, 24); } }
+  g.textAlign = 'start';
   for (const c of cars()) { g.save(); g.translate(X(c.x), Z(c.z)); g.rotate(c.a); g.fillStyle = c.color; g.strokeStyle = '#15161c'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(15, 0); g.lineTo(-10, 10); g.lineTo(-5, 0); g.lineTo(-10, -10); g.closePath(); g.fill(); g.stroke(); g.restore(); }
 }
 
@@ -39,3 +43,4 @@ cv.addEventListener('pointermove', e => { if (e.buttons & 1) { cam.x -= e.moveme
 for (const [id, f] of [['planplus', 1.5], ['planminus', 1 / 1.5]]) document.getElementById(id).addEventListener('click', () => zoom(f, cv.clientWidth / 2, cv.clientHeight / 2));
 document.getElementById('planend').addEventListener('click', () => toggle(cars, false));
 for (const [name, color] of Object.values(RODZAJE)) { const e = document.createElement('span'); e.textContent = name; e.style.setProperty('--c', color); document.getElementById('planlegend').append(e); }
+for (const [name, color] of [['Autobusy', '#1f3fae'], ['Tramwaje', '#c3202e']]) { const e = document.createElement('span'); e.textContent = name; e.style.setProperty('--c', color); document.getElementById('planlegend').append(e); }

@@ -1,13 +1,13 @@
-"""Znaki drogowe, światła, tramwaje, pociągi i lotnisko -> miasto/znaki.json, miasto/ruch.json, miasto/lotnisko.json.
-Dane: OpenStreetMap (ODbL), rozkład ZDMiKP (GTFS, CC0) i rozkład kolejowy PKP PLK, oba z mkuran.pl/gtfs.
-Użycie: PAMIEC=zbiór.pickle [TYLKO_ZNAKI=1] python tools/ruch.py RUCH.json ULICE.json TRAMWAJE.zip POCIAGI.zip KATALOG_PROJEKTU  (uruchamiać po tools/obiekty.py)"""
+"""Znaki drogowe, światła, pociągi i lotnisko -> miasto/znaki.json, miasto/ruch.json, miasto/lotnisko.json.
+Dane: OpenStreetMap (ODbL), rozkład kolejowy PKP PLK z mkuran.pl/gtfs. Tramwaje i autobusy przygotowuje tools/linie.py.
+Użycie: PAMIEC=zbiór.pickle [TYLKO_ZNAKI=1] python tools/ruch.py RUCH.json ULICE.json POCIAGI.zip KATALOG_PROJEKTU  (uruchamiać po tools/obiekty.py)"""
 import collections, csv, heapq, io, json, math, os, pickle, re, sys, zipfile
 import numpy as np, shapely
 from shapely.geometry import LineString, Point, Polygon
 from shapely.prepared import prep
 from shapely.strtree import STRtree
 import szczegoly as sz
-RUCH, ULICE, TRAM, KOLEJ, OUT = sys.argv[1:6]; K = 2
+RUCH, ULICE, KOLEJ, OUT = sys.argv[1:5]; K = 2
 E = json.load(open(RUCH, encoding='utf8'))['elements']; U = json.load(open(ULICE, encoding='utf8'))['elements']
 xz = lambda p: ((p['lon'] - sz.LO) * sz.MX * K, -(p['lat'] - sz.LA) * 110950 * K)
 key = lambda p: (round(p[0], 1), round(p[1], 1))
@@ -252,7 +252,6 @@ def route(net, targets, limit):
         stops.append(sum(net.e[i][2] for i in es) - net.e[es[-1]][2] / 2); cur = {es[-1]: 0}
     return es, stops
 raw = [(e['tags'], [xz(p) for p in e['geometry']]) for e in E if e['type'] == 'way' and 'railway' in e['tags'] and e['tags'].get('disused') != 'yes']
-tnet = Net([w for w in raw if w[0]['railway'] == 'tram'], lambda t: 1.3 if t.get('service') else 1)
 rnet = Net([w for w in raw if w[0]['railway'] == 'rail'], lambda t: {'spur': 6, 'yard': 3, 'siding': 1.4, 'crossover': 1.3}.get(t.get('service'), 1))
 paths, index, over = [], {}, []
 def save(net, es, stops):
@@ -260,39 +259,6 @@ def save(net, es, stops):
     if k not in index:
         o = profile(net, es); q = thin(o, stops); index[k] = len(paths); paths.append([R(v) for p in q for v in p])
     return index[k]
-
-# tramwaje: dzień roboczy, sobota, niedziela
-z = zipfile.ZipFile(TRAM); lines = {r['route_id']: (r['route_short_name'], r.get('route_color') or 'cc2222') for r in table(z, 'routes.txt') if r['route_type'] == '0'}
-stop = {r['stop_id']: xz({'lat': float(r['stop_lat']), 'lon': float(r['stop_lon'])}) for r in table(z, 'stops.txt')}
-days = collections.defaultdict(set)
-for r in table(z, 'calendar_dates.txt'):
-    if r['date'] in ('20270113', '20270116', '20270117'): days[r['service_id']].add(('20270113', '20270116', '20270117').index(r['date']))
-trips = {r['trip_id']: (r['route_id'], r['trip_headsign'], days[r['service_id']]) for r in table(z, 'trips.txt') if r['route_id'] in lines and days.get(r['service_id'])}
-seq = collections.defaultdict(list)
-for r in table(z, 'stop_times.txt'):
-    if r['trip_id'] in trips: seq[r['trip_id']].append((int(r['stop_sequence']), r['stop_id'], sec(r['departure_time'])))
-def tram_goal(sid):
-    x, zz = stop[sid]; o = {}
-    for d, i in tnet.near(x, zz, 60):
-        a, b, l, k = tnet.e[i]; right = (x - a[0]) * -(b[1] - a[1]) + (zz - a[1]) * (b[0] - a[0]) > 0; o[i] = d * 4 + (0 if right else 60) + (300 if k > 4 else 0)
-    return o
-goals, runs, memo, bad = {}, [], {}, collections.Counter()
-for tid, q in seq.items():
-    q.sort(); ids = tuple(s for _, s, _ in q)
-    if len(ids) < 2: continue
-    if ids not in memo:
-        for s in ids: goals.setdefault(s, tram_goal(s))
-        memo[ids] = route(tnet, [goals[s] for s in ids], 12000) if all(goals[s] for s in ids) else None
-        if memo[ids]: memo[ids] = (save(tnet, *memo[ids]), [R(v) for v in memo[ids][1]])
-    if not memo[ids]: bad[lines[trips[tid][0]][0]] += 1; continue
-    p, d = memo[ids]; r, head, dd = trips[tid]; t0 = q[0][2]; runs.append((lines[r][0], lines[r][1], head.split(' - ')[0], p, d, [v - t0 for _, _, v in q], t0, sorted(dd)))
-def pack(runs):
-    o = {}
-    for ln, c, head, p, d, t, t0, dd in runs:
-        g = o.setdefault((ln, c, head, p, tuple(d), tuple(t)), [[], [], []])
-        for i in dd: g[i].append(t0)
-    return [[*k[:4], list(k[4]), list(k[5]), [sorted(v) for v in g]] for k, g in o.items()]
-trams = pack(runs); print('tramwaje', len(runs), 'kursów, bez trasy', dict(bad), 'śladów', len(paths), 'wzorów', len(trams), flush=True)
 
 # pociągi: jeden dzień powszedni, sobota, niedziela
 z = zipfile.ZipFile(KOLEJ); cal = collections.defaultdict(set); per = collections.Counter(); D = ('20270113', '20270116', '20270117')
@@ -389,5 +355,5 @@ for e in stand:
         r = air_net.go({i: 0}, goal, 2e4)
         if r: loops.append([e['tags'].get('ref', ''), R(d), [R(v) for v in [*air_net.e[r[0]][0]] + [v for j in r for v in air_net.e[j][1]]]])
 json.dump({'cells': cells, 'runway': [[R(v) for v in RUN[0]], [R(v) for v in RUN[-1]]], 'stands': stands, 'loops': loops, 'terminals': [[R(c.x), R(c.y)] for c in term]}, open(OUT + '/miasto/lotnisko.json', 'w'), separators=(',', ':'))
-json.dump({'paths': paths, 'trams': trams, 'trains': trains, 'over': over}, open(OUT + '/miasto/ruch.json', 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':'))
+json.dump({'paths': paths, 'trains': trains, 'over': over}, open(OUT + '/miasto/ruch.json', 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':'))
 print('tory na mostach', len(over), 'mosty kolejowe', len(decks), 'lotnisko', len(cells), 'pas', RUN[0], RUN[-1], 'stanowiska', len(stands), 'pętle', [(l[0], l[1], len(l[2])) for l in loops])

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { TILE, exists, height } from './miasto.js';
 import { FONT, box, canvasTex, merge } from './models.js';
 import { makeTram } from './tramwaje.js';
+import { makeBus } from './autobusy.js';
 import { SKLAD, airport, clock, planes, railsOver, resetRuch, rolling, setBodies } from './ruch.js';
 
 /* ---------- znaki ---------- */
@@ -138,7 +139,7 @@ export function makeRuch(scene, std, { many, mat4, grass }) {
   const memo = (m, k, f) => { if (!m.has(k)) m.set(k, f()); return m.get(k); };
   const mesh = (g, m, parent, cast = true) => { const o = new THREE.Mesh(g, m); o.castShadow = cast; o.receiveShadow = true; parent.add(o); return o; };
   const build = q => {
-    if (q.r.kind === 'tram') { const m = makeTram(q, { std, memo, geo, mats, dark, mesh }); group.add(m.root); return m; }
+    if (q.c) { const m = (q.bus ? makeBus : makeTram)(q, { std, memo, geo, mats, dark, mesh }); group.add(m.root); return m; }
     const { kind, line } = q.r, K = SKLAD[kind], L = LIVERY[line] ? line : 'PR', root = new THREE.Group(), n = K.cars.length;
     const parts = K.cars.map((len, i) => {
       const o = new THREE.Group(), front = i === 0, back = i === n - 1 && kind !== 'ic', cab = front || back; o.rotation.order = 'YZX';
@@ -184,9 +185,9 @@ export function makeRuch(scene, std, { many, mat4, grass }) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setIndex(idx); g.computeVertexNormals(); const m = mesh(g, std({ color: '#a9adb2', metalness: 0.7, roughness: 0.35 }), group, false); m.frustumCulled = false; }
 
   return {
-    update(pts) {
-      const now = clock(), rail = rolling(now.t, now.day, pts), ids = new Set();
-      for (const q of rail) { ids.add(q.id); let m = live.get(q.id); if (!m) live.set(q.id, m = build(q)); q.cars.forEach((c, i) => { const o = m.parts[i]; o.position.set(c.x, c.y, c.z); o.rotation.set(0, -c.a, c.p); }); }
+    update(pts, t, others) {
+      const now = clock(), rail = rolling(now.t, now.day, pts, t, others), ids = new Set();
+      for (const q of rail) { ids.add(q.id); let m = live.get(q.id); if (!m) live.set(q.id, m = build(q)); if (m.label) { const n = `${q.r.line}|${q.r.head}`; if (m.text !== n) { m.text = n; m.label(q.r.line, q.r.head); } if (m.brake && m.red !== q.brake) m.brake(m.red = q.brake); } q.cars.forEach((c, i) => { const o = m.parts[i]; o.position.set(c.x, c.y, c.z); o.rotation.set(0, -c.a, c.p); }); }
       for (const [id, m] of live) if (!ids.has(id)) { group.remove(m.root); live.delete(id); }
       const close = pts.some(p => Math.hypot(p[0] - mid[0], p[1] - mid[1]) < RL / 2 + 2300); if (close && !ready) lay(); field.visible = close;
       const fly = close ? planes(now.t, pts) : []; jets.forEach(j => { j.visible = false; });

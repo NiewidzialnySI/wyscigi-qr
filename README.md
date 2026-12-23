@@ -33,7 +33,7 @@ Lokalnie pilota otwiera się kliknięciem w kod QR. Na komputerze działają str
 
 Miasto powstało z danych © autorów [OpenStreetMap](https://www.openstreetmap.org/copyright), licencja ODbL. `python tools/bydgoszcz.py KATALOG_Z_JSON .` (wymaga pakietu shapely) zamienia wycinki z Overpass API na kafle 500 × 500 m w katalogu `miasto` oraz `js/miasto-dane.js`. Gra wczytuje tylko kafle w pobliżu aut.
 
-Wysokości terenu, piętra, bryły i dachy budynków oraz kolory pochodzą z danych [GUGiK](https://www.geoportal.gov.pl) (NMT, BDOT10k, modele LoD2, ortofotomapa). Kolejność skryptów w `tools`: `bydgoszcz.py`, `teren.py`, `obiekty.py`, `bryly.py`, `plan.py`, `ruch.py`, `sklepy.py`, `drogi.py`, `meble.py`, `ulice.py`, `parkingi.py`, `place.py`, `drzewa3d.py`, `drzewa.py`, `unilever.py`, `podworka.py`; opis argumentów jest na początku każdego pliku.
+Wysokości terenu, piętra, bryły i dachy budynków oraz kolory pochodzą z danych [GUGiK](https://www.geoportal.gov.pl) (NMT, BDOT10k, modele LoD2, ortofotomapa). Kolejność skryptów w `tools`: `bydgoszcz.py`, `teren.py`, `obiekty.py`, `bryly.py`, `plan.py`, `ruch.py`, `linie.py`, `sklepy.py`, `drogi.py`, `meble.py`, `ulice.py`, `parkingi.py`, `place.py`, `drzewa3d.py`, `drzewa.py`, `unilever.py`, `podworka.py`; opis argumentów jest na początku każdego pliku.
 
 ## Zieleń i parkowanie
 
@@ -51,7 +51,7 @@ Wysokości terenu, piętra, bryły i dachy budynków oraz kolory pochodzą z dan
 
 ## Ruch, znaki i sklepy
 
-- Tramwaje jadą według rozkładu ZDMiKP (CC0), a pociągi według rozkładu PKP PLK, oba ze strony [mkuran.pl/gtfs](https://mkuran.pl/gtfs/). Między 22:45 a 5:00 gra pokazuje godziny o 12 późniejsze, żeby coś jeździło.
+- Autobusy i tramwaje jadą według rozkładu ZDMiKP (CC0): prawdziwe linie, trasy, przystanki i godziny (`tools/linie.py`, `miasto/linie.json`). Stają na przystankach i światłach, hamują przed autami, a na dużej mapie widać je na żywo z numerem linii. Pociągi jadą według rozkładu PKP PLK, oba ze strony [mkuran.pl/gtfs](https://mkuran.pl/gtfs/). Między 22:45 a 5:00 gra pokazuje godziny o 12 późniejsze, żeby coś jeździło.
 - Znaki, światła, sklepy, stacje paliw i paczkomaty pochodzą z OpenStreetMap, część firm także z [Overture Maps](https://overturemaps.org) (CDLA-Permissive-2.0, Apache-2.0, CC0). Część znaków wynika z danych o ulicy (np. ograniczenie prędkości stoi tam, gdzie zmienia się na mapie), więc ich dokładne miejsce może się różnić.
 - Auta miejskie jeżdżą po ulicach z OpenStreetMap: prawą stroną, zgodnie z kierunkami i ograniczeniami prędkości, i stają na czerwonym. Natężenie ruchu jest umowne.
 - Loty są umowne: samoloty co kilka minut lądują i startują na prawdziwym pasie, bez rozkładu.
@@ -71,9 +71,9 @@ Wysokości terenu, piętra, bryły i dachy budynków oraz kolory pochodzą z dan
 
 W katalogu `vendor`: [three.js](https://threejs.org) (MIT), [PeerJS](https://github.com/peers/peerjs) (MIT) i [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT).
 
-## Tramwaje, znaki i szyldy
+## Autobusy, tramwaje, znaki i szyldy
 
-Tramwaje (`js/tramwaje.js`) to modele Pesa Swing, Pesa Tramicus i Konstal 805Na w barwach bydgoskich, narysowane od zera na podstawie zdjęć z [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Trams_in_Bydgoszcz). Rozkład nie podaje typu wagonu, więc przydział do kursów jest umowny.
+Tramwaje (`js/tramwaje.js`) to modele Pesa Swing, Pesa Tramicus i Konstal 805Na w barwach bydgoskich, narysowane od zera na podstawie zdjęć z [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Trams_in_Bydgoszcz). Autobusy (`js/autobusy.js`) to Solaris Urbino i Mercedes Conecto, 12 i 18 m. Rozkład nie podaje typu wozu, więc przydział do kursów jest umowny; barwy przyjęto jednakowe u wszystkich przewoźników.
 
 Znaki (`tools/ruch.py`) stoją przy prawej krawędzi jezdni, poza ulicami, torami i budynkami. Zmienna `TYLKO_ZNAKI=1` przelicza same znaki, a `PAMIEC=plik` zapamiętuje wczytaną mapę.
 
