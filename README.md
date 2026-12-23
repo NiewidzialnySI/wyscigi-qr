@@ -70,3 +70,11 @@ Wysokości terenu, piętra, bryły i dachy budynków oraz kolory pochodzą z dan
 ## Biblioteki
 
 W katalogu `vendor`: [three.js](https://threejs.org) (MIT), [PeerJS](https://github.com/peers/peerjs) (MIT) i [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT).
+
+## Tramwaje, znaki i szyldy
+
+Tramwaje (`js/tramwaje.js`) to modele Pesa Swing, Pesa Tramicus i Konstal 805Na w barwach bydgoskich, narysowane od zera na podstawie zdjęć z [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Trams_in_Bydgoszcz). Rozkład nie podaje typu wagonu, więc przydział do kursów jest umowny.
+
+Znaki (`tools/ruch.py`) stoją przy prawej krawędzi jezdni, poza ulicami, torami i budynkami. Zmienna `TYLKO_ZNAKI=1` przelicza same znaki, a `PAMIEC=plik` zapamiętuje wczytaną mapę.
+
+Szyldy (`js/sklepy.js`) mają nazwy z mapy oraz kolory i krój zbliżone do znanych sieci. W repozytorium nie ma plików z logo. Nazwy są znakami towarowymi właścicieli, a gra nie jest z nimi związana.

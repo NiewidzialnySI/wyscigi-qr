@@ -1,7 +1,8 @@
 """Znaki drogowe, światła, tramwaje, pociągi i lotnisko -> miasto/znaki.json, miasto/ruch.json, miasto/lotnisko.json.
 Dane: OpenStreetMap (ODbL), rozkład ZDMiKP (GTFS, CC0) i rozkład kolejowy PKP PLK, oba z mkuran.pl/gtfs.
-Użycie: python tools/ruch.py RUCH.json ULICE.json TRAMWAJE.zip POCIAGI.zip KATALOG_PROJEKTU  (uruchamiać po tools/obiekty.py)"""
-import collections, csv, heapq, io, json, math, re, sys, zipfile
+Użycie: PAMIEC=zbiór.pickle [TYLKO_ZNAKI=1] python tools/ruch.py RUCH.json ULICE.json TRAMWAJE.zip POCIAGI.zip KATALOG_PROJEKTU  (uruchamiać po tools/obiekty.py)"""
+import collections, csv, heapq, io, json, math, os, pickle, re, sys, zipfile
+import numpy as np, shapely
 from shapely.geometry import LineString, Point, Polygon
 from shapely.prepared import prep
 from shapely.strtree import STRtree
@@ -26,41 +27,66 @@ for e in U:
     t = e['tags']; h = t['highway'].replace('_link', ''); w = 6 if '_link' in t['highway'] else WID[h]
     if h in ('motorway', 'trunk', 'primary', 'secondary', 'tertiary') and t.get('lanes', '').isdigit(): w = max(3.6, int(t['lanes']) * 3.3 + .6)
     p = [xz(q) for q in e['geometry'] if q]
-    if t.get('oneway') == '-1': p.reverse()
-    if len(p) > 1: ways.append((t, h, w * K, p, t.get('oneway') in ('yes', '-1') or t.get('junction') == 'roundabout'))
+    if t.get('oneway') == '-1': p.reverse(); t = {**t, 'odwrocona': 1}
+    if len(p) > 1: ways.append((t, h, w * K, p, t.get('oneway') in ('yes', '-1') or t.get('junction') == 'roundabout' or h == 'motorway'))
 at = collections.defaultdict(list)
 for i, w in enumerate(ways):
     for j, p in enumerate(w[3]): at[key(p)].append((i, j))
 arms = lambda k: sum((j > 0) + (j < len(ways[i][3]) - 1) for i, j in at[k])
-road = STRtree([LineString(w[3]) for w in ways]); signs, lights, count = [], [], collections.Counter()
-def spot(i, j, fwd, back=0.0, extra=3.2):
-    """Miejsce po prawej stronie jezdni przy węźle j ulicy i, cofnięte o back jednostek przed węzeł."""
-    t, h, w, p, one = ways[i]; q = p if fwd else p[::-1]; j = j if fwd else len(p) - 1 - j
-    if j == 0: a, b = q[0], q[1]; x, z = a
-    else:
-        a, b = q[j - 1], q[j]; x, z = b
-        while back > 0 and j > 0:
-            a, b = q[j - 1], q[j]; L = math.dist(a, b)
-            if L >= back: x, z = b[0] + (a[0] - b[0]) * back / L, b[1] + (a[1] - b[1]) * back / L; break
-            back -= L; j -= 1; x, z = a
-    d = math.atan2(b[1] - a[1], b[0] - a[0])
-    for e in (extra, extra + 2.5, extra + 5):
-        X, Z = x - math.sin(d) * (w / 2 + e), z + math.cos(d) * (w / 2 + e)
-        if inside(X, Z) and all(road.geometries[k].distance(Point(X, Z)) > ways[k][2] / 2 + .8 for k in road.query(Point(X, Z).buffer(24))): return X, Z, d
-def put(code, s):
-    if not s: return
+road = STRtree([LineString(w[3]) for w in ways]); signs, lights, count, lost = [], [], collections.Counter(), collections.Counter()
+# Wszystko, na czym znak nie może stać: jezdnie i drogi wewnętrzne, chodniki, tory, budynki, woda
+MAP = pickle.load(open(os.environ['PAMIEC'], 'rb')); two = lambda g: [(x * K, y * K) for x, y, *_ in g.coords]; flat = lambda G: [Polygon(two(q.exterior)) for g in G for q in getattr(g, 'geoms', [g]) if q.geom_type == 'Polygon']
+RD = [(h, w * K, LineString(two(l))) for h, w, c, l, _ in MAP[4] if l.length > .5]
+def band(test): v = [(l, w) for h, w, l in RD if test(h, w)]; return STRtree(shapely.buffer(np.array([l for l, _ in v]), np.array([w / 2 for _, w in v]), quad_segs=3))
+CAR, WALK = band(lambda h, w: w > 5 and h != 'track'), band(lambda h, w: w <= 5 and h not in ('steps', 'track')); HOUSE, WET = STRtree(flat(g for g, _ in MAP[3])), STRtree(flat(MAP[0]))
+RAIL = STRtree([LineString(two(l)) for _, l in MAP[5]] or [Point(9e9, 0)]); TRAMS = [LineString(two(l)) for tram, l in MAP[5] if tram]; TT = STRtree(TRAMS or [Point(9e9, 0)])
+near = lambda t, P, r: len(t.query(P, predicate='dwithin', distance=r)) > 0
+def clear(X, Z, walk=True):
+    P = Point(X, Z); return inside(X, Z) and near(CAR, P, 24) and not near(CAR, P, .85) and not near(RAIL, P, 3.4) and not near(HOUSE, P, 1) and not near(WET, P, .5) and not (walk and near(WALK, P, .5))
+EDGE = 1.75 # środek słupka 0,9 m od krawędzi jezdni
+def line(i, fwd): p = ways[i][3]; return p if fwd else p[::-1]
+def spot(i, j, fwd, back=0.0, ahead=False, slide=24):
+    """Pierwsze wolne miejsce po prawej stronie jezdni: najpierw przy krawędzi, przesuwane wzdłuż własnej ulicy, dopiero potem dalej od jezdni."""
+    w = ways[i][2]; q = line(i, fwd); j = j if fwd else len(q) - 1 - j; L = LineString(q); s0 = L.project(Point(q[j])) if 0 < j < len(q) - 1 else (0 if j == 0 else L.length)
+    s0 = max(0, min(L.length, s0 + (back if ahead else -back)))
+    for walk in (True, False):
+        for e in (EDGE, EDGE + 1, EDGE + 2.4, EDGE + 4):
+            for m in range(0, int(slide) + 1, 2):
+                s = s0 + (m if ahead else -m)
+                if not 0 <= s <= L.length: break
+                A, B = L.interpolate(max(0, s - 1.5)), L.interpolate(min(L.length, s + 1.5)); d = math.atan2(B.y - A.y, B.x - A.x); c = L.interpolate(s); X, Z = c.x - math.sin(d) * (w / 2 + e), c.y + math.cos(d) * (w / 2 + e)
+                if clear(X, Z, walk): return X, Z, d
+def put(code, s, room=4):
+    if not s: lost[code.split('[')[0]] += 1; return
     for o in signs:
-        if (o[0] - s[0]) ** 2 + (o[1] - s[1]) ** 2 < 25:
-            if math.cos(o[2] - s[2]) > .5:
-                if code not in o[3] and len(o[3]) < 3: o[3].append(code); count[code] += 1
-                return
+        g = math.hypot(o[0] - s[0], o[1] - s[1])
+        if g < 12 and math.cos(o[2] - s[2]) > .5:
+            if code in o[3]: return # ten sam znak już tu stoi
+            if g < room and len(o[3]) < 3: o[3].append(code); count[code] += 1; return
     signs.append([*s, [code]]); count[code] += 1
-sides = lambda t: {'forward': [True], 'backward': [False]}.get(t.get('direction') or t.get('traffic_signals:direction'), None)
+def sides(t, i):
+    f = {'forward': [True], 'backward': [False]}.get(t.get('direction') or t.get('traffic_signals:direction')); return [not f[0]] if f and ways[i][0].get('odwrocona') else f
 def on(e, cls=None): return [(i, j) for i, j in at.get(key(xz(e)), []) if cls is None or ways[i][1] in cls]
+def ahead(i, j, fwd, most=160):
+    """Odległość do najbliższego skrzyżowania w danym kierunku."""
+    d, seen = 0, 0
+    while d < most and seen < 40:
+        p = ways[i][3]; n = j + (1 if fwd else -1)
+        if not 0 <= n < len(p):
+            o = [(a, b) for a, b in at[key(p[j])] if a != i]
+            if len(o) != 1: return d if len(o) > 1 else 999
+            i, j = o[0]; fwd = j == 0; seen += 1; continue
+        d += math.dist(p[j], p[n]); j = n
+        if arms(key(p[j])) > 2: return d
+    return 999
+def toward(i, j):
+    """Kierunek jazdy, dla którego skrzyżowanie jest tuż przed autem."""
+    if ways[i][4]: return [True]
+    a, b = ahead(i, j, True), ahead(i, j, False); return [True, False] if a == b else [a < b]
 exact = 0
 rail = collections.defaultdict(set)
 for e in E:
-    if e['type'] == 'way' and 'railway' in e['tags']:
+    if e['type'] == 'way' and 'railway' in e['tags'] and e['tags'].get('service') != 'yard':
         for p in e['geometry']: rail[key(xz(p))].add(e['tags']['railway'])
 for e in E:
     t = e.get('tags', {})
@@ -70,42 +96,56 @@ for e in E:
         for c in re.split('[;,]', k):
             c = c.replace('PL:', ''); c = f"B-33[{t.get('maxspeed', '50')}]" if c == 'maxspeed' else c
             for i, j in on(e)[:1]:
-                for f in sides(t) or [True]: put(c, spot(i, j, f)); exact += 1
+                for f in sides(t, i) or [True]: put(c, spot(i, j, f)); exact += 1
     if k == 'city_limit':
         for i, j in on(e)[:1]:
             p = ways[i][3]; a, b = p[max(0, j - 1)], p[min(len(p) - 1, j + 1)]; inw = math.hypot(*b) < math.hypot(*a)
             for f in ([True] if ways[i][4] else [True, False]): put(('E-17a:' if f == inw else 'E-18a:') + 'BYDGOSZCZ', spot(i, j, f)) if 'Bydgoszcz' in t.get('name', '') else put('E-17a:' + t.get('name', '').upper(), spot(i, j, not inw if not ways[i][4] else True)); exact += 1
     if t.get('highway') in ('give_way', 'stop'):
         for i, j in on(e)[:1]:
-            n = len(ways[i][3]); f = sides(t) or [j * 2 >= n]
-            for q in f: put('A-7' if t['highway'] == 'give_way' else 'B-20', spot(i, j, q)); exact += 1
-    if t.get('highway') in ('bus_stop',) or t.get('railway') == 'tram_stop':
-        x, z = xz(e); near = min(((road.geometries[k].distance(Point(x, z)), k) for k in road.query(Point(x, z).buffer(50))), default=None)
-        if near and inside(x, z):
-            l = road.geometries[near[1]]; s = l.project(Point(x, z)); a, b = l.interpolate(max(0, s - 2)), l.interpolate(min(l.length, s + 2)); d = math.atan2(b.y - a.y, b.x - a.x)
-            if (x - a.x) * -math.sin(d) + (z - a.y) * math.cos(d) < 0 and not ways[near[1]][4]: d += math.pi
-            r = l.interpolate(s); m = max(near[0], ways[near[1]][2] / 2 + 3); g = math.atan2(z - r.y, x - r.x) if near[0] > .5 else d + math.pi / 2
-            put('D-17' if t.get('railway') else 'D-15', (r.x + math.cos(g) * m, r.y + math.sin(g) * m, d)); exact += 1
-    if t.get('railway') == 'level_crossing':
+            for q in (sides(t, i) or toward(i, j))[:1]: put('A-7' if t['highway'] == 'give_way' else 'B-20', spot(i, j, q)); exact += 1
+    if t.get('highway') == 'bus_stop': # słupek w zmierzonym miejscu, a gdy tam jezdnia: na skraju po prawej
+        x, z = xz(e); P = Point(x, z); best = min(((road.geometries[k].distance(P), k) for k in road.query(P.buffer(50))), default=None)
+        if best and inside(x, z):
+            i = best[1]; l = road.geometries[i]; s = l.project(P); a, b = l.interpolate(max(0, s - 2)), l.interpolate(min(l.length, s + 2)); d = math.atan2(b.y - a.y, b.x - a.x); r = l.interpolate(s); v = (x - r.x) * -math.sin(d) + (z - r.y) * math.cos(d)
+            if not ways[i][4] and v < -.5: d += math.pi; v = -v
+            side = 1 if v >= -.5 else -1; q = None
+            for e_ in [abs(v)] * (abs(v) > ways[i][2] / 2 + 1.4) + [ways[i][2] / 2 + EDGE + k for k in range(0, 13)]:
+                X, Z = r.x - math.sin(d) * e_ * side, r.y + math.cos(d) * e_ * side
+                if clear(X, Z, False): q = X, Z, d; break
+            put('D-15', q); exact += 1
+    if t.get('railway') == 'tram_stop' and TRAMS: # węzeł leży na torze: znak stoi obok, po stronie peronu
+        x, z = xz(e); P = Point(x, z); i = int(TT.nearest(P)); l = TRAMS[i]; s = l.project(P); a, b = l.interpolate(max(0, s - 2)), l.interpolate(min(l.length, s + 2)); d = math.atan2(b.y - a.y, b.x - a.x); q = None
+        if l.distance(P) < 6:
+            other = [(o - x) * -math.sin(d) + (u - z) * math.cos(d) for k in TT.query(P.buffer(16)) for g in [TRAMS[k].interpolate(TRAMS[k].project(P))] for o, u in [(g.x, g.y)] if 3 < math.hypot(o - x, u - z) < 16]
+            if other and min(other, key=abs) > 0: d += math.pi # drugi tor zostaje po lewej
+            for k in range(0, 26):
+                X, Z = x - math.sin(d) * (3.6 + k), z + math.cos(d) * (3.6 + k)
+                if clear(X, Z, False): q = X, Z, d; break
+        put('D-17', q); exact += 1
+    if t.get('railway') == 'level_crossing': # tylko tam, gdzie mapa potwierdza czynny tor
         kinds = rail.get(key(xz(e)), set())
-        for i, j in on(e)[:1]:
+        for i, j in on(e)[:1] if kinds else []:
             for f in ([True] if ways[i][4] else [True, False]):
-                if 'tram' in kinds: put('A-21', spot(i, j, f, 30))
-                else: put('G-3', spot(i, j, f, 12)); put('A-10' if t.get('crossing:barrier', 'no') == 'no' else 'A-9', spot(i, j, f, 70))
+                if 'rail' not in kinds: put('A-21', spot(i, j, f, 40))
+                else: put('G-3', spot(i, j, f, 10)); put('A-10' if t.get('crossing:barrier', 'no') == 'no' else 'A-9', spot(i, j, f, 100))
     if t.get('highway') == 'traffic_signals':
         k = key(xz(e)); a = arms(k)
         for i, j in on(e):
             n = len(ways[i][3])
             if a > 2: fs = [(f, 14) for f in (True, False) if (j > 0 if f else j < n - 1 and not ways[i][4])]
-            else: fs = [(f, 3) for f in (sides(t) or [True, False]) if f or not ways[i][4]]
+            else: fs = [(f, 3) for f in (sides(t, i) or ([True, False] if 'crossing' in t.get('traffic_signals', '') else toward(i, j))) if f or not ways[i][4]]
             for f, back in fs:
-                s = spot(i, j, f, back, 2.4)
+                s = spot(i, j, f, back, slide=10)
                 if s and all(math.dist(s[:2], o[:2]) > 5 for o in lights): lights.append(s)
             if a <= 2: break
-for e in U: # przejścia dla pieszych zaznaczone na mapie
-    if e['type'] == 'node' and e['tags'].get('crossing') not in ('unmarked', 'no', 'uncontrolled;unmarked') and e['tags'].get('crossing:markings') != 'no':
-        for i, j in on(e)[:1]:
-            for f in ([True] if ways[i][4] else [True, False]): put('D-6', spot(i, j, f, 5))
+MARK = ('marked', 'zebra', 'uncontrolled', 'traffic_signals', 'zebra;marked')
+for e in U: # przejścia, które mapa opisuje jako wymalowane
+    if e['type'] != 'node': continue
+    t = e['tags']; m = t.get('crossing:markings', '')
+    if t.get('crossing') == 'unmarked' or m == 'no' or not (t.get('crossing') in MARK or m): continue
+    for i, j in on(e)[:1]:
+        for f in ([True] if ways[i][4] else [True, False]): put('D-6', spot(i, j, f, 5))
 speed = lambda t: int(t['maxspeed']) if t.get('maxspeed', '').isdigit() else None
 rnd = {key(p) for w in ways if w[0].get('junction') == 'roundabout' for p in w[3]}
 for i, (t, h, w, p, one) in enumerate(ways):
@@ -119,14 +159,16 @@ for i, (t, h, w, p, one) in enumerate(ways):
             same = [b for b in before if b[0].get('name') == t.get('name')]; old = {speed(b[0]) or 50 for b in same or before}
             if v not in old:
                 zone = 'zone30' in (t.get('source:maxspeed', '') + t.get('maxspeed:type', '') + t.get('zone:traffic', '') + t.get('zone:maxspeed', '')) or t.get('zone:maxspeed') == '30'
-                put('B-43' if zone and v == 30 else 'D-40' if h == 'living_street' else f'B-33[{v}]', spot(i, s, f, 0) if n > 1 else None)
-        if h == 'living_street' and before and all(b[1] != h for b in before): put('D-40', spot(i, s, f))
+                put('B-43' if zone and v == 30 else 'D-40' if h == 'living_street' else f'B-33[{v}]', spot(i, s, f, 0 if len(at[ks]) == 2 else 6, True))
+        if h == 'living_street' and before and all(b[1] != h for b in before): put('D-40', spot(i, s, f, 4, True))
     if one and h in ('tertiary', 'residential', 'unclassified', 'living_street') and '_link' not in t['highway']:
-        nm = t.get('name'); chain = lambda k: any(q != i and ways[q][4] and ways[q][0].get('name') == nm for q, _ in at[k])
-        if len(at[key(p[0])]) > 1 and not chain(key(p[0])): put('D-3', spot(i, 0, True))
-        if len(at[key(p[-1])]) > 1 and not chain(key(p[-1])): put('B-2', spot(i, n - 1, False))
+        nm = t.get('name'); chain = lambda k: any(q != i and ways[q][0].get('name') == nm for q, _ in at[k]) # ta sama ulica biegnie dalej: to nie wlot
+        if len(at[key(p[0])]) > 1 and not chain(key(p[0])): put('D-3', spot(i, 0, True, 4, True))
+        if len(at[key(p[-1])]) > 1 and not chain(key(p[-1])): put('B-2', spot(i, n - 1, False, 4, True))
+signs = [s for s in signs if all((s[0] - o[0]) ** 2 + (s[1] - o[1]) ** 2 > 1.4 for o in lights)]
 json.dump({'signs': [[R(x), R(z), round(a, 2), c] for x, z, a, c in signs], 'lights': [[R(x), R(z), round(a, 2)] for x, z, a in lights]}, open(OUT + '/miasto/znaki.json', 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':'))
-print('znaki', len(signs), 'wprost z mapy', exact, 'światła', len(lights), count.most_common(40), flush=True)
+print('znaki', len(signs), 'wprost z mapy', exact, 'światła', len(lights), 'bez miejsca', lost.most_common(12), count.most_common(40), flush=True)
+if os.environ.get('TYLKO_ZNAKI'): sys.exit()
 
 # ---------- tory ----------
 class Net:

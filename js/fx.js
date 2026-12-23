@@ -1,7 +1,7 @@
 // Autka, pociski, cząsteczki i ślady opon.
 import * as THREE from 'three';
 import { auto as autoOf } from './auta.js';
-import { nadwozie } from './nadwozia.js';
+import { carMaterial, nadwozie, wholeCar } from './nadwozia.js';
 import { dentBody, model } from './graty.js';
 import { latacz } from './lataj.js';
 import { box, canvasTex, carParts, FONT, merge } from './models.js';
@@ -58,15 +58,14 @@ export function makeCar(color, name, number, auto = autoOf('rc')) {
   // Wybrany model zamiast auta RC: szczegółowy (Eric Chadwick / DGG, CC BY 4.0) albo z Kenney Car Kit (CC0)
   // Odblask słońca na lakierze ma błyszczeć, a nie zalewać pół auta poświatą
   const calm = m => { if (m.userData.calm) return; m.userData.calm = true; m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'if (dot(totalEmissiveRadiance, vec3(1.)) < .01) outgoingLight = min(outgoingLight, vec3(1.3));\n #include <opaque_fragment>'); }; m.customProgramCacheKey = () => 'lakier'; m.needsUpdate = true; };
-  let rims = null, gone = false; const own = [];
+  let rims = null, gone = false, lakier = null; const own = [];
   if (auto.body) { // zwykłe auto z miasta w skali gracza, w jego kolorze
-    [...body.children, ...wheels.map(w => w.st)].forEach(o => { if (!flames.includes(o)) o.visible = false; }); const N = nadwozie(auto.body), k = 0.42, m = new THREE.Group(), glass = std({ color: '#0b0f13', roughness: 0.05, metalness: 0.3, envMapIntensity: 1.6, side: THREE.DoubleSide }), white = auto.id === 'policja' || auto.id === 'karetka';
-    const mats = { paint: new THREE.MeshPhysicalMaterial({ color: auto.id === 'policja' ? '#c9ced4' : auto.id === 'karetka' ? '#f2f2ee' : color, roughness: 0.32, metalness: 0.15, clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 1.4, side: THREE.DoubleSide }), glass, dark: std({ color: '#16171a', roughness: 0.7, side: THREE.DoubleSide }), head: std({ color: '#e6edf1', emissive: '#fff5e0', emissiveIntensity: 0.5, roughness: 0.08, side: THREE.DoubleSide }), tail: tailMat, plate: std({ color: '#e9e9e4', side: THREE.DoubleSide }) }; tailMat.side = THREE.DoubleSide; tailMat.color.set('#6a0608'); tailMat.emissive.set('#5a0202');
-    Object.values(mats).forEach(calm); for (const [q, t] of Object.entries(mats)) mesh(N[q], t, m); m.scale.setScalar(k); m.position.y = -0.05; body.add(m); const S = N.spec;
+    [...body.children, ...wheels.map(w => w.st)].forEach(o => { if (!flames.includes(o)) o.visible = false; }); const N = nadwozie(auto.body), k = 0.42, m = new THREE.Group(), white = auto.id === 'policja' || auto.id === 'karetka';
+    lakier = carMaterial(auto.id === 'policja' ? '#c9ced4' : auto.id === 'karetka' ? '#f2f2ee' : color); mesh(wholeCar(auto.body, false, false), lakier, m); m.scale.setScalar(k); m.position.y = -0.05; body.add(m); const S = N.spec;
     const put = (w, h, d, x, y, z, mat) => mesh(box(w, h, d, x, y, z), mat, m, false), top = Math.max(...S.roof.map(p => p[1])) + 0.13;
     if (auto.id === 'taxi') put(0.5, 0.34, 1.2, -0.7, top + 0.1, 0, std({ color: '#ffd23c', emissive: '#c98a10', emissiveIntensity: 0.8 }));
     if (white) { const blue = std({ color: '#1540d8', emissive: '#1238ff', emissiveIntensity: 2 }); put(0.42, 0.24, 2.3, auto.id === 'policja' ? -0.4 : 1.2, top + 0.05, 0, blue); const band = std({ color: auto.id === 'policja' ? '#1a3f9c' : '#d8261c' }); for (const s of [1, -1]) put(S.len * 0.66, 0.26, 0.03, -0.2, 1.5, s * (S.w + 0.01), band); put(0.7, 0.03, 0.7, -1.6, top, 0, std({ color })); } // kwadrat na dachu ma kolor gracza
-    rims = []; N.wheels.forEach(([x, y, z], i) => { const st = new THREE.Group(), sp = new THREE.Group(); st.position.set(x * k, y * k, z * k); st.scale.setScalar(k); st.add(sp); root.add(st); mesh(N.tyre, rubber, sp); mesh(N.hub, metal, sp, false); mesh(N.disc, darkMat, st, false); own.push({ st, sp, front: x > 0, r: S.r * k, y: y * k, i }); });
+    rims = []; N.wheels.forEach(([x, y, z], i) => { const st = new THREE.Group(), sp = new THREE.Group(); st.position.set(x * k, y * k, z * k); st.scale.setScalar(k); st.add(sp); root.add(st); mesh(N.tyre, rubber, sp); mesh(N.hub, metal, sp, false); mesh(N.disc, metal, st, false); own.push({ st, sp, front: x > 0, r: S.r * k, y: y * k, i }); });
   }
   const air = auto.fly ? latacz(auto.fly, color) : null;
   if (air) { [...body.children, ...wheels.map(w => w.st)].forEach(o => { o.visible = false; }); body.add(air.g); }
@@ -149,7 +148,7 @@ export function makeCar(color, name, number, auto = autoOf('rc')) {
       for (const f of flames) { f.visible = boosting; f.scale.set(0.8 + Math.random() * 0.6, 1, 1); }
 
       // Brake lights
-      tailMat.emissiveIntensity = (c.braking || (c.slip > 5 && c.speed > 0)) ? 6 : 2;
+      tailMat.emissiveIntensity = (c.braking || (c.slip > 5 && c.speed > 0)) ? 6 : 2; if (lakier) lakier.userData.lampy.y = tailMat.emissiveIntensity > 3 ? 4 : 0.7;
 
       // Shield
       shield.visible = c.shield > 0; shield.material.uniforms.t.value = t; shield.material.uniforms.k.value = Math.min(1, c.shield);

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { TILE, exists, height } from './miasto.js';
 import { FONT, box, canvasTex, merge } from './models.js';
+import { makeTram } from './tramwaje.js';
 import { SKLAD, airport, clock, planes, railsOver, resetRuch, rolling, setBodies } from './ruch.js';
 
 /* ---------- znaki ---------- */
@@ -93,17 +94,17 @@ export const signCircles = key => { const d = store?.get(key); return d ? [...d.
 
 /* ---------- pojazdy szynowe ---------- */
 const LIVERY = { // [bok, dach, dół, pas, drzwi]
-  tram: ['#f2b319', '#cf2030', '#17181b', '#17181b', '#d99c10'], PR: ['#e9eaec', '#8d9298', '#2a2d33', '#c8202b', '#c8202b'], AR: ['#e8e4d6', '#8f979a', '#23333a', '#0d9aa5', '#0d9aa5'], IC: ['#dfe3e8', '#767d86', '#2c3038', '#1d3f77', '#1d3f77'],
+  PR: ['#e9eaec', '#8d9298', '#2a2d33', '#c8202b', '#c8202b'], AR: ['#e8e4d6', '#8f979a', '#23333a', '#0d9aa5', '#0d9aa5'], IC: ['#dfe3e8', '#767d86', '#2c3038', '#1d3f77', '#1d3f77'],
 };
 function skin(kind, cab) {
-  const [side, roof, low, band, door] = LIVERY[kind], tram = kind === 'tram';
+  const [side, roof, low, band, door] = LIVERY[kind];
   return canvasTex(1024, 256, (g, w, h) => {
     const y = v => h * (1 - v), bar = (c, a, b, x0 = 0, x1 = 1) => { g.fillStyle = c; g.fillRect(x0 * w, y(b), (x1 - x0) * w, y(a) - y(b)); };
-    bar(side, 0, 1); bar(low, 0, tram ? 0.14 : 0.2); bar(band, tram ? 0.44 : 0.24, tram ? 0.8 : 0.32); if (!tram) bar('#1c2229', 0.5, 0.78); bar(roof, 0.88, 1);
-    const n = tram ? 6 : 13; for (let i = 0; i < n; i++) { const x = (i + 0.08) / n, e = (i + 0.92) / n; bar('#2f3d49', tram ? 0.47 : 0.53, tram ? 0.77 : 0.75, x, e); g.fillStyle = 'rgba(190,215,235,.22)'; g.beginPath(); g.moveTo(x * w, y(0.55)); g.lineTo((x + 0.35 / n) * w, y(0.77)); g.lineTo((x + 0.6 / n) * w, y(0.77)); g.lineTo((x + 0.2 / n) * w, y(0.5)); g.fill(); }
-    for (const x of tram ? [0.5] : [0.2, 0.8]) { bar(door, 0.14, 0.8, x - (tram ? 0.1 : 0.035), x + (tram ? 0.1 : 0.035)); bar('#26323c', 0.3, 0.76, x - (tram ? 0.085 : 0.028), x - 0.004); bar('#26323c', 0.3, 0.76, x + 0.004, x + (tram ? 0.085 : 0.028)); }
+    bar(side, 0, 1); bar(low, 0, 0.2); bar(band, 0.24, 0.32); bar('#1c2229', 0.5, 0.78); bar(roof, 0.88, 1);
+    const n = 13; for (let i = 0; i < n; i++) { const x = (i + 0.08) / n, e = (i + 0.92) / n; bar('#2f3d49', 0.53, 0.75, x, e); g.fillStyle = 'rgba(190,215,235,.22)'; g.beginPath(); g.moveTo(x * w, y(0.55)); g.lineTo((x + 0.35 / n) * w, y(0.77)); g.lineTo((x + 0.6 / n) * w, y(0.77)); g.lineTo((x + 0.2 / n) * w, y(0.5)); g.fill(); }
+    for (const x of [0.2, 0.8]) { bar(door, 0.14, 0.8, x - 0.035, x + 0.035); bar('#26323c', 0.3, 0.76, x - 0.028, x - 0.004); bar('#26323c', 0.3, 0.76, x + 0.004, x + 0.028); }
     g.fillStyle = 'rgba(0,0,0,.35)'; for (const x of [0, 0.998]) g.fillRect(x * w, 0, 2, h);
-    if (cab) { const k = tram ? 0.17 : 0.07; bar('#0e1318', 0.4, 0.82, 1 - k, 1); bar(tram ? side : band, 0.2, 0.4, 1 - k * 0.7, 1); bar('#fff6da', 0.27, 0.33, 1 - k * 0.42, 1 - k * 0.2); bar('#d02020', 0.23, 0.26, 1 - k * 0.42, 1 - k * 0.2); }
+    if (cab) { const k = 0.07; bar('#0e1318', 0.4, 0.82, 1 - k, 1); bar(band, 0.2, 0.4, 1 - k * 0.7, 1); bar('#fff6da', 0.27, 0.33, 1 - k * 0.42, 1 - k * 0.2); bar('#d02020', 0.23, 0.26, 1 - k * 0.42, 1 - k * 0.2); }
   });
 }
 /** Nadwozie jako rząd przekrojów; dziób zwęża się i pochyla. nose: 0 środek, 1 przód. */
@@ -137,16 +138,14 @@ export function makeRuch(scene, std, { many, mat4, grass }) {
   const memo = (m, k, f) => { if (!m.has(k)) m.set(k, f()); return m.get(k); };
   const mesh = (g, m, parent, cast = true) => { const o = new THREE.Mesh(g, m); o.castShadow = cast; o.receiveShadow = true; parent.add(o); return o; };
   const build = q => {
-    const { kind, line } = q.r, K = SKLAD[kind], L = kind === 'tram' ? 'tram' : LIVERY[line] ? line : 'PR', root = new THREE.Group(), n = K.cars.length;
+    if (q.r.kind === 'tram') { const m = makeTram(q, { std, memo, geo, mats, dark, mesh }); group.add(m.root); return m; }
+    const { kind, line } = q.r, K = SKLAD[kind], L = LIVERY[line] ? line : 'PR', root = new THREE.Group(), n = K.cars.length;
     const parts = K.cars.map((len, i) => {
       const o = new THREE.Group(), front = i === 0, back = i === n - 1 && kind !== 'ic', cab = front || back; o.rotation.order = 'YZX';
-      const b = mesh(memo(geo, `${kind}${len}${cab}`, () => body(len, K.w, K.h, cab ? 1 : 0, kind === 'tram' ? 2.6 : 4)), memo(mats, `${L}${cab}`, () => std({ map: skin(L, cab), roughness: 0.35, metalness: 0.1 })), o); if (back && !front) b.rotation.y = Math.PI;
-      const m = len / 2, low = memo(geo, `d${kind}${len}`, () => merge([...(kind === 'tram' ? [0] : [-m * 0.65, m * 0.65]).flatMap(x => [box(kind === 'tram' ? 5 : 7, 0.9, K.w * 0.7, x, 0.5, 0), ...[-1, 1].flatMap(e => [-1.6, 1.6].map(d => new THREE.CylinderGeometry(0.62, 0.62, 0.3, 12).rotateX(Math.PI / 2).translate(x + d, 0.6, e * 1.5)))]), box(len * 0.5, 0.5, K.w * 0.5, 0, K.h + 0.2, 0)])); mesh(low, dark, o);
+      const b = mesh(memo(geo, `${kind}${len}${cab}`, () => body(len, K.w, K.h, cab ? 1 : 0, 4)), memo(mats, `${L}${cab}`, () => std({ map: skin(L, cab), roughness: 0.35, metalness: 0.1 })), o); if (back && !front) b.rotation.y = Math.PI;
+      const m = len / 2, low = memo(geo, `d${kind}${len}`, () => merge([...[-m * 0.65, m * 0.65].flatMap(x => [box(7, 0.9, K.w * 0.7, x, 0.5, 0), ...[-1, 1].flatMap(e => [-1.6, 1.6].map(d => new THREE.CylinderGeometry(0.62, 0.62, 0.3, 12).rotateX(Math.PI / 2).translate(x + d, 0.6, e * 1.5)))]), box(len * 0.5, 0.5, K.w * 0.5, 0, K.h + 0.2, 0)])); mesh(low, dark, o);
       if (i < n - 1) mesh(memo(geo, `g${kind}`, () => box(1.2, K.h * 0.78, K.w * 0.8, 0, K.h * 0.5, 0)), dark, o, false).position.x = -m - K.gap / 2;
-      if ((kind === 'tram' && i === 2) || (kind !== 'tram' && (kind === 'ic' ? i === 0 : i === 1))) mesh(memo(geo, `p${kind}`, () => { const y = K.h + 0.4, r = (a, c, d) => { const g = new THREE.CylinderGeometry(0.07, 0.07, Math.hypot(c[0] - a[0], c[1] - a[1]), 5), t = Math.atan2(c[1] - a[1], c[0] - a[0]); return g.rotateZ(t - Math.PI / 2).translate((a[0] + c[0]) / 2, (a[1] + c[1]) / 2, d); }; return merge([...[-0.7, 0.7].flatMap(d => [r([-1.6, y], [0.9, y + 1.8], d), r([0.9, y + 1.8], [-0.6, y + 3.4], d)]), box(0.35, 0.1, 3, -0.6, y + 3.4, 0)]); }), dark, o);
-      if (cab && kind === 'tram') { // numer linii nad szybą i na boku
-        const s = mesh(memo(geo, 'nr', () => new THREE.PlaneGeometry(2.6, 0.75).rotateY(Math.PI / 2)), memo(mats, `nr${line}|${q.r.head}`, () => new THREE.MeshBasicMaterial({ toneMapped: false, map: canvasTex(256, 74, g => { g.fillStyle = '#0a0a0a'; g.fillRect(0, 0, 256, 74); g.fillStyle = '#ffb21a'; g.font = `700 54px ${FONT}`; g.textBaseline = 'middle'; g.fillText(line, 8, 40); g.font = `700 34px ${FONT}`; g.fillText(q.r.head.toUpperCase(), 76, 40, 174); }) })), o, false), e = front ? 1 : -1; s.position.set(e * (m - 1.05), K.h * 0.84, 0); s.rotation.y = front ? 0 : Math.PI;
-      }
+      if (kind === 'ic' ? i === 0 : i === 1) mesh(memo(geo, `p${kind}`, () => { const y = K.h + 0.4, r = (a, c, d) => { const g = new THREE.CylinderGeometry(0.07, 0.07, Math.hypot(c[0] - a[0], c[1] - a[1]), 5), t = Math.atan2(c[1] - a[1], c[0] - a[0]); return g.rotateZ(t - Math.PI / 2).translate((a[0] + c[0]) / 2, (a[1] + c[1]) / 2, d); }; return merge([...[-0.7, 0.7].flatMap(d => [r([-1.6, y], [0.9, y + 1.8], d), r([0.9, y + 1.8], [-0.6, y + 3.4], d)]), box(0.35, 0.1, 3, -0.6, y + 3.4, 0)]); }), dark, o);
       root.add(o); return o;
     });
     group.add(root); return { root, parts };

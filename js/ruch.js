@@ -4,10 +4,15 @@ import { height, setField } from './miasto.js';
 const NEAR = 1150, wrap = d => Math.atan2(Math.sin(d), Math.cos(d));
 /** Długości członów w jednostkach gry (1 m = 2), odstęp, szerokość i wysokość. */
 export const SKLAD = {
-  tram: { cars: [12.2, 12, 11.6, 12, 12.2], gap: 0.3, w: 4.7, h: 6.6 },
+  tram: { typ: 'swing', cars: [14.2, 11.6, 6.6, 11.6, 14.2], gap: 0.6, w: 4.7, h: 6.7 },
   ezt: { cars: [39, 36, 39], gap: 0.8, w: 5.7, h: 8.2 },
   ic: { cars: [38, 48, 48, 48, 48], gap: 1.2, w: 5.7, h: 8.2 },
 };
+/** Tabor bydgoski. Rozkład nie podaje typu wagonu, więc przydział do kursów jest umowny, w proporcjach zbliżonych do floty. */
+export const TABOR = [
+  [0.62, SKLAD.tram], [0.68, { typ: 'swing3', cars: [14.2, 12.4, 14.2], gap: 0.6, w: 4.7, h: 6.7 }], [0.74, { typ: 'tramicus', cars: [14.2, 11.6, 6.6, 11.6, 14.2], gap: 0.6, w: 4.7, h: 6.7 }], [1, { typ: 'konstal', cars: [26.8, 26.8], gap: 1.7, w: 4.8, h: 6.3 }],
+];
+const sklad = (r, t0) => { if (r.kind !== 'tram') return SKLAD[r.kind]; const u = Math.abs(Math.sin(t0 * 0.7131 + r.path.len) * 43758.5453) % 1; return TABOR.find(q => u <= q[0])[1]; };
 let data = null, air = null;
 const get = f => fetch(new URL(`../miasto/${f}.json`, import.meta.url), { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(`${f}: ${r.status}`); return r.json(); });
 
@@ -53,11 +58,11 @@ export function rolling(t, day, pts) {
   if (t >= nextScan || t < nextScan - 5) {
     nextScan = t + 1.5; const seen = new Set();
     for (const r of data.runs) {
-      const last = r.times.at(-1), K = SKLAD[r.kind];
+      const last = r.times.at(-1);
       for (const t0 of r.days[day]) {
         if (t < t0 - 20 || t > t0 + last + 20) continue;
         const [x, z] = on(r.path, travelled(r, t - t0)); if (!pts.some(p => Math.hypot(x - p[0], z - p[1]) < NEAR + 200)) continue;
-        const k = `${r.kind}${r.line}|${r.head}|${t0}|${r.at.length}|${r.path.len | 0}`; seen.add(k); if (!live.has(k)) live.set(k, { id: ++serial, r, t0, K, cars: K.cars.map(len => ({ len, w: K.w, h: K.h, x: 0, y: 0, z: 0, a: 0, p: 0, v: 0 })) });
+        const k = `${r.kind}${r.line}|${r.head}|${t0}|${r.at.length}|${r.path.len | 0}`; seen.add(k); const K = live.has(k) ? null : sklad(r, t0); if (K) live.set(k, { id: ++serial, r, t0, K, cars: K.cars.map(len => ({ len, w: K.w, h: K.h, x: 0, y: 0, z: 0, a: 0, p: 0, v: 0 })) });
       }
     }
     for (const k of live.keys()) if (!seen.has(k)) live.delete(k);

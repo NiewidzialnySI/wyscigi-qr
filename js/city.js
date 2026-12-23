@@ -60,7 +60,7 @@ const TINT = {
   0: ['#e3c492', '#d3a07c', '#c8cbb0', '#e2d5bb', '#bcc6ca', '#d6b7a5', '#ebe0ca', '#c39272', '#b0b9a4', '#dcb869', '#cfc4b4', '#a98d7c'], 1: ['#e9e4d6', '#efe0b8', '#dfe5e2', '#e8cdb2', '#d5dfe8', '#f0ece2', '#e0d6c4'], 2: ['#f0e8d6', '#e9d6ae', '#f4f0e6', '#dcc6a4', '#e6dccb', '#d8dcd2'],
   3: ['#c3c9cd', '#a9b6c0', '#d8d6cf', '#b7bfb8'], 4: ['#b0563e', '#a34c37'], 5: ['#f1e8d6'], 6: ['#fff'], 7: ['#b2573f', '#a8503c'], 8: ['#b5aea2', '#a39d94', '#c0b6a4', '#8f8a84'], 9: ['#dfe3e6', '#c9d2d8', '#e4dfd6'],
 };
-const SHOPS = ['PIEKARNIA', '', 'APTEKA', '', 'Kwiaty', 'BAR', '', 'KSIĘGARNIA', '', 'Optyk', 'Fryzjer', '', 'BIURO', '', 'Szewc', ''], N_SHOP = 16;
+const SHOPS = Array(16).fill(''), N_SHOP = 16; // witryny bez zmyślonych nazw: prawdziwe szyldy wieszają sklepy z mapy (sklepy.js)
 /** Partery: witryny, bramy, zwykłe okna i drzwi. Szyldy prawdziwych sklepów wiszą osobno. */
 const shops = g => {
   const cols = ['#2c3a36', '#4a2a28', '#26303c', '#3d352c', '#2a2b2e', '#5a5348']; ink(g, '#cbc5bb'); g.fillRect(0, 0, 2048, 256);

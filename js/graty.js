@@ -35,7 +35,7 @@ export function makeTraffic(scene, carMat) {
         const l = sets.get(c.kind); if (!l || l[0].count >= MAX) continue; const d = 2.4, up = c.air ? 0 : Math.atan((height(c.x + Math.cos(c.a) * d, c.z + Math.sin(c.a) * d) - height(c.x - Math.cos(c.a) * d, c.z - Math.sin(c.a) * d)) / (2 * d)), dent = c.dent ?? 0, f = l[0].userData.fit ?? [1, 1, 1];
         Q.setFromEuler(E.set(c.tilt + dent * 0.03, -c.a, c.on?.[0].br ? 0 : up, 'YZX')); M.compose(V.set(c.x, c.y, c.z), Q, S.set(f[0] * (1 - dent * 0.12), f[1] * (1 - dent * 0.08), f[2])); // zgniecione auto jest krótsze
         const i = l[0].count; l.forEach((m, j) => { m.setMatrixAt(i, M); m.count = i + 1; if (!j) { C.set(c.kind.file ? '#fff' : c.kind.police ? '#d9dde2' : LAKIERY[c.tint]); if (c.burnt) C.set('#1d1a18'); else if (dent) C.multiplyScalar(1 - dent * 0.45); m.setColorAt(i, C); } });
-        if (c.brake && !c.wreck) for (const e of [-1, 1]) if (lit < MAX) { M.compose(V.set(c.x - Math.cos(c.a) * (c.kind.len / 2 + 0.05) - Math.sin(c.a) * e * 1.35, c.y + (c.kind.body === 'suv' ? 1.75 : 1.5), c.z - Math.sin(c.a) * (c.kind.len / 2 + 0.05) + Math.cos(c.a) * e * 1.35), Q, S.set(1, 1, 1)); stop.setMatrixAt(lit++, M); }
+        if (c.brake && !c.wreck) for (const e of [-1, 1]) if (lit < MAX) { M.compose(V.set(c.x - Math.cos(c.a) * (c.kind.len / 2 - 0.06) - Math.sin(c.a) * e * 1.2, c.y + (c.kind.body === 'suv' ? 1.75 : 1.5), c.z - Math.sin(c.a) * (c.kind.len / 2 - 0.06) + Math.cos(c.a) * e * 1.2), Q, S.set(1, 1, 1)); stop.setMatrixAt(lit++, M); }
       }
       stop.count = lit; stop.instanceMatrix.needsUpdate = true;
       for (const l of sets.values()) l.forEach((m, j) => { m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; if (!j) m.instanceColor.needsUpdate = true; });

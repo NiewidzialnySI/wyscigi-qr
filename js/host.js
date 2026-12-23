@@ -49,8 +49,8 @@ function openRoom(code = (sessionStorage.room?.length === 12 && sessionStorage.r
     $('qr').innerHTML = qr.createSvgTag({ cellSize: 4, margin: 12, scalable: true });
     $('qr').href = url;
     $('status').textContent = ['localhost', '127.0.0.1'].includes(location.hostname)
-      ? 'Strona działa lokalnie, więc telefon nie otworzy tego kodu. Kliknij kod, żeby otworzyć pilota tutaj.'
-      : 'Zeskanuj kod telefonem. Telefon będzie pilotem.';
+      ? 'Ta kopia gry działa tylko na tym komputerze. Kliknij kod, żeby otworzyć pilota tutaj.'
+      : 'Zeskanuj kod aparatem i wpisz imię. Każdy telefon to jeden gracz.';
   };
   me.on('open', () => { ready = true; show(); });
   setTimeout(() => { if (!ready && !me.destroyed) show(); }, 4000); // serwer PeerJS bywa wolny, a pośrednik już działa
@@ -388,12 +388,20 @@ function buildHud() {
   hud.dataset.n = views.length;
   for (const p of views) {
     const cell = el('div', 'cell'); cell.style.setProperty('--c', p.color);
-    p.hud = { pos: el('b', 'pos'), of: el('span', 'of'), name: el('span', 'who', p.name), lap: el('span', 'lap'), power: el('div', 'power'), msg: el('div', 'msg'), speed: el('span', 'speed'), mini: el('canvas', 'mini'), cell };
+    p.hud = { pos: el('b', 'pos'), of: el('span', 'of'), name: el('span', 'who', p.name), lap: el('span', 'lap'), power: el('div', 'power'), msg: el('div', 'msg'), speed: el('span', 'speed'), kmh: el('b', ''), hp: el('i', 'hp'), mini: el('canvas', 'mini'), cell };
     p.hud.mini.width = p.hud.mini.height = MINI; p.hud.mini.hidden = !sim.track.free; cell.append(p.hud.mini);
     const tl = el('div', 'tl'), bl = el('div', 'bl'); tl.append(p.hud.pos, p.hud.of); bl.append(p.hud.name, p.hud.lap);
-    cell.append(tl, bl, p.hud.power, p.hud.speed, p.hud.msg); hud.append(cell);
+    p.hud.speed.append(p.hud.kmh, el('small', '', 'km/h'), p.hud.hp); cell.append(tl, bl, p.hud.power, p.hud.speed, p.hud.msg); hud.append(cell);
   }
-  const n = views.length; $('map').hidden = !n || !!sim.track.free; $('quit').hidden = !n; $('jedz').hidden = !n || !sim.track.free; $('ulicabox').hidden = true; $('map').dataset.place = n === 1 ? 'corner' : n === 2 ? 'bottom' : n === 3 || n === 5 ? 'cell' : 'none';
+  const n = views.length; $('map').hidden = !n || !!sim.track.free; $('quit').hidden = !n; $('jedz').hidden = $('zmien').hidden = !n || !sim.track.free; hint(n > 0); $('ulicabox').hidden = true; $('map').dataset.place = n === 1 ? 'corner' : n === 2 ? 'bottom' : n === 3 || n === 5 ? 'cell' : 'none';
+}
+
+let hintEnd = 0;
+/** Pasek z klawiszami: sam znika po kilkunastu sekundach; H albo przycisk pokazuje go na stałe. */
+function hint(on, stay = false) {
+  const b = $('hint'), keys = views.filter(p => p.keys !== undefined); clearTimeout(hintEnd); b.hidden = !on || (!keys.length && !stay); if (b.hidden) return;
+  const two = keys.length > 1, free = sim.track.free, list = [[two ? 'WASD / strzałki' : 'WASD', 'jazda'], [two ? 'Spacja / Enter' : 'Spacja', 'moc'], ['skręt + gaz + hamulec', 'drift'], ...(free ? [['C', 'auto'], ['T', 'ulica'], ['M', 'mapa']] : [])];
+  b.replaceChildren(...list.map(([k, t]) => { const s = el('span', ''); s.append(el('kbd', '', k), t); return s; })); if (!stay) hintEnd = setTimeout(() => { b.hidden = true; }, 14000);
 }
 
 function drawHud(list) {
@@ -401,8 +409,8 @@ function drawHud(list) {
     const h = p.hud, c = p.racer.car;
     if (sim.track.free) { set(h.lap, c.street || 'Bydgoszcz'); set(h.of, c.spec?.fly ? `Wysokość ${Math.max(0, Math.round((c.hop ?? 0) / 2))} m` : c.dmg > 0.04 ? `Uszkodzenia ${Math.round(c.dmg * 100)}%` : ''); drawMini(h.mini, c); }
     else { set(h.pos, list.indexOf(p.racer) + 1); set(h.of, `/${list.length}`); set(h.lap, `Okrążenie ${lapOf(sim, c)}/${sim.laps}`); }
-    set(h.power, POWERS[c.power] ?? ''); h.power.dataset.p = c.power ?? '';
-    set(h.speed, `${Math.round(Math.abs(c.speed) * 1.8)} km/h`);
+    set(h.power, POWERS[c.power] ? POWERS[c.power] + (p.keys === undefined ? '' : p.keys ? ' · Enter' : ' · Spacja') : ''); h.power.dataset.p = c.power ?? '';
+    set(h.kmh, Math.round(Math.abs(c.speed) * 1.8)); h.hp.style.setProperty('--hp', `${Math.round(100 - Math.min(1, c.dmg ?? 0) * 100)}%`); h.hp.hidden = !(c.dmg > 0.04);
     set(h.msg, isAway(p) ? 'Rozłączony' : phase === 'count' ? Math.min(3, Math.ceil(countdown)) : sim.time < 0.9 ? 'Start!' : c.finish !== null ? `Meta! ${list.indexOf(p.racer) + 1}. miejsce` : c.jam > 0 ? 'Zakłócenia' : c.fuse > 0 ? 'Auto się pali!' : p.say?.until > clock ? p.say.text : '');
     h.msg.classList.toggle('small', c.finish !== null || isAway(p) || c.fuse > 0 || p.say?.until > clock || (c.jam > 0 && phase === 'race'));
     h.cell.classList.toggle('jam', c.jam > 0);
@@ -451,18 +459,23 @@ function drawPanel() {
     $('board').replaceChildren(...rows.map(([pos, color, name, info]) => { const li = el('li', ''), chip = el('span', 'chip'); chip.style.background = color; li.append(el('span', 'pos', pos), chip, el('span', 'name', name), el('span', 'info', info)); return li; }));
   }
   const n = present().length;
-  $('go').disabled = busy || !ready; set($('go'), !n ? 'Start na klawiaturze' : phase === 'results' ? 'Jeszcze raz' : 'Start');
+  $('go').disabled = busy || !ready; set($('go'), !n ? 'Graj na klawiaturze' : phase === 'results' ? 'Jeszcze raz' : 'Start');
 }
 
 for (const [i, t] of TRACKS.entries()) {
   const l = el('label', 'track'), inp = document.createElement('input'); Object.assign(inp, { type: 'radio', name: 'track', value: i, checked: i === trackIx });
-  const s = el('span', ''); s.append(el('b', '', t.name), el('small', '', t.note)); l.append(inp, s); $('tracks').append(l);
-  inp.addEventListener('change', () => loadTrack(i));
+  const s = el('span', ''); s.append(el('b', '', t.name), el('small', '', t.note)); l.append(inp, s); $('tracks').append(l); l.hidden = !!t.free;
+  inp.addEventListener('change', () => { if (!t.free) sessionStorage.trasa = i; loadTrack(i); });
 }
-AUTA.forEach((a, i) => { const l = el('label', ''), inp = document.createElement('input'); Object.assign(inp, { type: 'radio', name: 'auto', value: a.id, checked: !i }); const s = el('span', '', a.name); s.append(el('small', '', ` ${a.kmh}`)); l.append(inp, s); $('auta').append(l); });
-MIEJSCA.forEach(([name], i) => { const l = el('label', ''), inp = document.createElement('input'); Object.assign(inp, { type: 'radio', name: 'place', value: i, checked: !i }); l.append(inp, el('span', '', name)); $('places').append(l); inp.addEventListener('change', () => { startAt = null; $('ulica').value = ''; loadTrack(trackIx); }); });
+AUTA.forEach((a, i) => { const l = el('label', ''), inp = document.createElement('input'); Object.assign(inp, { type: 'radio', name: 'auto', value: a.id, checked: !i }); const s = el('span', '', a.name); s.append(el('small', '', `${a.kmh} km/h`)); l.append(inp, s); $('auta').append(l); });
+MIEJSCA.forEach(([name], i) => { const l = el('label', ''), inp = document.createElement('input'); Object.assign(inp, { type: 'radio', name: 'place', value: i, checked: !i }); l.append(inp, el('span', '', name)); $('places').append(l); inp.addEventListener('change', () => { startAt = null; $('ulica').value = ''; $('ulicawynik').textContent = ''; loadTrack(trackIx); }); });
 $('quit').addEventListener('click', () => { if (ready) sim.track.free ? loadTrack(trackIx) : toLobby(); });
 $('go').addEventListener('click', start);
+// Najpierw wybór trybu, potem tylko to, co do niego pasuje
+const FREE_IX = TRACKS.findIndex(t => t.free);
+for (const i of document.querySelectorAll('[name=tryb]')) { i.checked = (i.value === 'swobodna') === (trackIx === FREE_IX); i.addEventListener('change', () => { const ix = i.value === 'swobodna' ? FREE_IX : +(sessionStorage.trasa ?? 0); document.querySelectorAll('[name=track]')[ix].checked = true; loadTrack(ix); }); }
+$('zmien').addEventListener('click', () => { const p = players.get('klawisze-0') ?? views[0]; if (p && playing()) swapCar(p); $('zmien').blur(); });
+$('pomoc').addEventListener('click', () => { hint($('hint').hidden, true); $('pomoc').blur(); });
 // Wpisywanie ulicy: przed startem w panelu, w trakcie jazdy klawiszem T
 const fillUlice = () => loadUlice().then(l => { if (!$('ulice').children.length) $('ulice').append(...l.map(n => new Option('', n))); }).catch(e => console.warn(e));
 const openUlica = () => { fillUlice(); down.clear(); $('ulicabox').hidden = false; $('ulicaerr').textContent = ''; $('cel').value = ''; $('cel').focus(); };
@@ -472,7 +485,7 @@ $('ulicabox').addEventListener('submit', async e => { e.preventDefault(); const 
 $('ulicabox').addEventListener('keydown', e => { if (e.code === 'Escape') { $('ulicabox').hidden = true; $('cel').blur(); } });
 const showPlan = () => plan.toggle(() => (playing() ? racers : []).map(r => ({ x: r.car.x, z: r.car.z, a: r.car.a, color: r.color, player: r.player })));
 $('mapa').addEventListener('click', showPlan);
-addEventListener('keydown', e => { if (typing(e)) return; if (e.code === 'KeyT' && !e.repeat && !e.ctrlKey && !e.metaKey && playing() && sim.track.free) { e.preventDefault(); openUlica(); } else if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey) showPlan(); else if (e.code === 'Escape' && plan.isOpen()) plan.toggle(null, false); });
+addEventListener('keydown', e => { if (typing(e)) return; if (e.code === 'KeyH' && !e.repeat && !e.ctrlKey && !e.metaKey && playing()) hint($('hint').hidden, true); else if (e.code === 'KeyT' && !e.repeat && !e.ctrlKey && !e.metaKey && playing() && sim.track.free) { e.preventDefault(); openUlica(); } else if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey) showPlan(); else if (e.code === 'Escape' && plan.isOpen()) plan.toggle(null, false); });
 for (const i of document.querySelectorAll('[name=keyboard]')) i.addEventListener('change', () => setKeyboard(+i.value));
 $('sound').addEventListener('click', () => { audio.unlock(); audio.setMuted(!audio.muted); $('sound').textContent = audio.muted ? 'Włącz dźwięk' : 'Wycisz'; });
 $('full').addEventListener('click', () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}));
