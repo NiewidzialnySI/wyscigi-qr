@@ -33,13 +33,17 @@ Lokalnie pilota otwiera się kliknięciem w kod QR. Na komputerze działają str
 
 Miasto powstało z danych © autorów [OpenStreetMap](https://www.openstreetmap.org/copyright), licencja ODbL. `python tools/bydgoszcz.py KATALOG_Z_JSON .` (wymaga pakietu shapely) zamienia wycinki z Overpass API na kafle 500 × 500 m w katalogu `miasto` oraz `js/miasto-dane.js`. Gra wczytuje tylko kafle w pobliżu aut.
 
-Wysokości terenu, piętra, bryły i dachy budynków oraz kolory pochodzą z danych [GUGiK](https://www.geoportal.gov.pl) (NMT, BDOT10k, modele LoD2, ortofotomapa). Kolejność skryptów w `tools`: `bydgoszcz.py`, `teren.py`, `obiekty.py`, `bryly.py`, `plan.py`, `ruch.py`, `sklepy.py`, `drogi.py`, `meble.py`, `ulice.py`, `parkingi.py`, `place.py`, `drzewa3d.py`, `drzewa.py`, `unilever.py`; opis argumentów jest na początku każdego pliku.
+Wysokości terenu, piętra, bryły i dachy budynków oraz kolory pochodzą z danych [GUGiK](https://www.geoportal.gov.pl) (NMT, BDOT10k, modele LoD2, ortofotomapa). Kolejność skryptów w `tools`: `bydgoszcz.py`, `teren.py`, `obiekty.py`, `bryly.py`, `plan.py`, `ruch.py`, `sklepy.py`, `drogi.py`, `meble.py`, `ulice.py`, `parkingi.py`, `place.py`, `drzewa3d.py`, `drzewa.py`, `unilever.py`, `podworka.py`; opis argumentów jest na początku każdego pliku.
 
 ## Zieleń i parkowanie
 
 - Położenie, wysokość i szerokość drzew: [modele 3D drzew GUGiK](https://www.geoportal.gov.pl/pl/dane/modele-3d-drzew/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), uproszczone. Gdzie ich brakuje, drzewa pochodzą z OpenStreetMap i ortofotomapy.
 - Gatunki w lasach: [Bank Danych o Lasach](https://www.bdl.lasy.gov.pl), Lasy Państwowe. Poza lasami państwowymi gatunek jest umowny.
 - Zaparkowane auta stoją na parkingach z OpenStreetMap albo przy krawężniku z odstępami według art. 46–49 Prawa o ruchu drogowym (skrzyżowania, przejścia, przystanki, tory). Zakazy ze znaków, których nie ma w danych, mogą być pominięte.
+
+## Cmentarze i podwórka
+
+`python tools/podworka.py` układa cmentarze, place zabaw, boiska, działki, garaże i podwórka. Obrysy pochodzą z [OpenStreetMap](https://www.openstreetmap.org/copyright). Rozmieszczenie grobów, wyposażenie podwórek i ogrodów są umowne; na nagrobkach nie ma żadnych nazwisk.
 
 ## Zakład Unilever
 

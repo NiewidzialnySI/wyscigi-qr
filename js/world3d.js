@@ -9,6 +9,7 @@ import { blink, makeRuch, signBin, signShared } from './pojazdy.js';
 import { makeProps, makeTraffic } from './graty.js';
 import { makeGrass } from './trawa.js';
 import { mebleBin, mebleShared } from './meble.js';
+import { podworkaBin, podworkaShared } from './podworka.js';
 import { carMaterial, farCar, wholeCar } from './nadwozia.js';
 import { LAKIERY, RODZAJE, parkedKind } from './ulica.js';
 import { ZNAKI, drawPin } from './znaki.js';
@@ -65,12 +66,12 @@ export function buildWorld(track, renderer) {
   sky.scale.setScalar(2500); sky.frustumCulled = false; sky.renderOrder = -30; scene.add(sky);
   scene.environment = env.texture; scene.environmentIntensity = T.env;
   updates.push(t => { skyMat.uniforms.time.value = t; });
-  const sun = new THREE.DirectionalLight(T.sun, T.sunPower), dir = new THREE.Vector3(...T.sunDir).normalize();
+  const sun = new THREE.DirectionalLight(T.sun, T.sunPower), dir = new THREE.Vector3(...T.sunDir).normalize(), side = new THREE.Vector3(0, 1, 0).cross(dir).normalize(), top = dir.clone().cross(side);
   sun.castShadow = true; sun.shadow.mapSize.set(renderer.shadowSize, renderer.shadowSize); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.12;
   Object.assign(sun.shadow.camera, { near: 10, far: 900 }); scene.add(sun, sun.target, new THREE.HemisphereLight(...T.hemi));
 
   /* ---------- pomocnicze ---------- */
-  const std = o => new THREE.MeshStandardMaterial({ roughness: 0.85, ...o });
+  const std = o => new THREE.MeshStandardMaterial({ roughness: 0.85, alphaToCoverage: !!o.alphaTest, ...o }); // liście i siatki mają miękkie krawędzie
   const add = (geo, mat, { cast = true, receive = true, at } = {}) => { const m = new THREE.Mesh(geo, mat); m.castShadow = cast; m.receiveShadow = receive; if (at) m.position.set(...at); scene.add(m); return m; };
   const Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), S = new THREE.Vector3(), M = new THREE.Matrix4();
   const mat4 = (x, y, z, ry = 0, s = 1, rx = 0, rz = 0) => { S.set(...(Array.isArray(s) ? s : [s, s, s])); return new THREE.Matrix4().compose(V.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz, 'YXZ')), S); };
@@ -101,7 +102,7 @@ export function buildWorld(track, renderer) {
 
   /* ---------- miasto w kaflach ---------- */
   const kit = cityKit(std, T.dusk), shown = new Map(), tools = { many, mat4, parked, props, clear: (x, z) => track.free || dist(x, z) > H + 4 };
-  const shared = new Set([...RODZAJE.filter(k => k.body).map(k => wholeCar(k.body)), kit.crown, kit.trunk, kit.spruce, kit.pine, kit.mast, kit.cross, kit.lamp, kit.head, kit.poolGeo, kit.tread, kit.pillar, ...signShared(kit.signs), ...kit.shops.shared(), ...mebleShared(kit.meble)]);
+  const shared = new Set([...RODZAJE.filter(k => k.body).map(k => wholeCar(k.body)), kit.crown, kit.trunk, kit.spruce, kit.pine, kit.mast, kit.cross, kit.lamp, kit.head, kit.poolGeo, kit.tread, kit.pillar, ...signShared(kit.signs), ...kit.shops.shared(), ...mebleShared(kit.meble), ...podworkaShared(kit.podworka)]);
   updates.push(t => kit.water.bumpMap.offset.set(t * 0.03, t * 0.02));
   updates.push(t => blink(kit.signs, t)); const ruch = track.free && airport() ? makeRuch(scene, std, { many, mat4, grass: kit.flat.lawn }) : null; let traffic = null, was = 0;
   const away = (t, p) => Math.hypot(Math.max(0, Math.abs(t.x - p[0]) - TILE / 2), Math.max(0, Math.abs(t.z - p[1]) - TILE / 2));
@@ -122,8 +123,8 @@ export function buildWorld(track, renderer) {
       if (d > VIEW + 400) { drop(k, t); continue; }
       if (t.steps && d < near) { near = d; next = t; }
       for (const c of t.root?.userData.cells ?? []) {
-        const [x, z, r] = c.userData.at, e = Math.min(...pts.map(p => Math.hypot(Math.max(0, Math.abs(x - p[0]) - r), Math.max(0, Math.abs(z - p[1]) - r)))); c.visible = e < (c.userData.lim ?? 700);
-        const n = c.userData.near, f = c.userData.far; if (n) { n.visible = e < (c.userData.close ?? 100); f.visible = !n.visible; } // z daleka drzewo to dwie skrzyżowane plansze
+        const [x, z, r] = c.userData.at, e = Math.min(...pts.map(p => Math.hypot(Math.max(0, Math.abs(x - p[0]) - r), Math.max(0, Math.abs(z - p[1]) - r)))); c.visible = e < (c.userData.lim ?? 700) + (c.visible ? 15 : 0); // zapas, żeby na granicy nic nie migało
+        const n = c.userData.near, f = c.userData.far; if (n) { n.visible = e < (c.userData.close ?? 100) + (n.visible ? 8 : 0); f.visible = !n.visible; } // z daleka drzewo to dwie skrzyżowane plansze
       }
     }
     if (next) for (let end = performance.now() + (near < 200 ? 12 : 3); next.steps && performance.now() < end;) advance(next);
@@ -216,9 +217,10 @@ export function buildWorld(track, renderer) {
     },
     /** Ustawia słońce i cienie dla jednej kamery; daleka kamera dostaje większy obszar. */
     focus(cam) {
-      const c = sun.shadow.camera, floor = height(cam.position.x, cam.position.z), half = Math.min(420, SHADOW + Math.max(0, cam.position.y - floor - 12) * 1.6), d = cam.getWorldDirection(new THREE.Vector3()), k = half * 0.62, u = half * 2 / renderer.shadowSize * 4;
-      const x = Math.round((cam.position.x + d.x * k) / u) * u, z = Math.round((cam.position.z + d.z * k) / u) * u;
-      const y = Math.round(height(x, z) / 4) * 4; sun.target.position.set(x, y, z); sun.position.set(x, y, z).addScaledVector(dir, 420); sun.target.updateMatrixWorld(); sun.updateMatrixWorld();
+      const c = sun.shadow.camera, floor = height(cam.position.x, cam.position.z), want = Math.min(420, SHADOW + Math.max(0, cam.position.y - floor - 12) * 1.6), half = Math.min(420, SHADOW * 1.25 ** Math.ceil(Math.log(want / SHADOW) / Math.log(1.25) - 1e-6)), d = cam.getWorldDirection(new THREE.Vector3()), k = half * 0.62, u = half * 2 / renderer.shadowSize;
+      // Cień przesuwa się o całe piksele swojej siatki, więc jego krawędzie nie drgają podczas jazdy
+      const p = new THREE.Vector3(cam.position.x + d.x * k, 0, cam.position.z + d.z * k); p.y = height(p.x, p.z); const a = p.dot(side), b = p.dot(top); p.addScaledVector(side, Math.round(a / u) * u - a).addScaledVector(top, Math.round(b / u) * u - b);
+      sun.target.position.copy(p); sun.position.copy(p).addScaledVector(dir, 420); sun.target.updateMatrixWorld(); sun.updateMatrixWorld();
       if (c.right !== half) { Object.assign(c, { left: -half, right: half, top: half, bottom: -half }); c.updateProjectionMatrix(); }
       sky.position.copy(cam.position); sky.updateMatrixWorld();
     },
@@ -230,7 +232,7 @@ export function buildWorld(track, renderer) {
     dispose() {
       grass.dispose(); ruch?.dispose(); props?.dispose(); street?.dispose();
       for (const [k, t] of [...shown]) drop(k, t);
-      const bin = [...Object.values(kit.mats), ...Object.values(kit.flat), kit.water, kit.quay, kit.road, kit.ramp, kit.stone, kit.kerb, kit.leaf, kit.bark, kit.needle, kit.farLeaf, kit.farPine, kit.farSpruce, kit.birch, kit.pole, kit.fence, kit.glow, kit.pool, ...signBin(kit.signs), ...kit.shops.bin(), ...mebleBin(kit.meble), carMat].filter(Boolean);
+      const bin = [...Object.values(kit.mats), ...Object.values(kit.flat), kit.water, kit.quay, kit.road, kit.ramp, kit.stone, kit.kerb, kit.leaf, kit.bark, kit.needle, kit.farLeaf, kit.farPine, kit.farSpruce, kit.birch, kit.pole, kit.fence, kit.glow, kit.pool, ...signBin(kit.signs), ...kit.shops.bin(), ...mebleBin(kit.meble), ...podworkaBin(kit.podworka), carMat].filter(Boolean);
       scene.traverse(o => { if (o.geometry && !shared.has(o.geometry)) o.geometry.dispose(); bin.push(...[o.material].flat().filter(Boolean)); });
       for (const m of new Set(bin)) { for (const v of Object.values(m)) if (v?.isTexture) v.dispose(); m.dispose(); }
       kit.detail.dispose(); garbage.forEach(g => g.dispose()); sun.shadow.map?.dispose();

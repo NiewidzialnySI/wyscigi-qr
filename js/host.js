@@ -5,6 +5,7 @@ import { loadZnaki, signCircles } from './pojazdy.js';
 import { loadRuch } from './ruch.js';
 import { atFuel, loadSklepy, shopWalls } from './sklepy.js';
 import { loadMeble, mebleWalls } from './meble-dane.js';
+import { loadPodworka, podworkaWalls } from './podworka-dane.js';
 import { ZNAKI, drawPin } from './znaki.js';
 import { MIEJSCA, height, inBuilding, loadDrzewa, loadParkingi, loadPlace, loadTerrain, loadThings, place, street, setExtra, tileAt } from './miasto.js';
 import { AUTA, auto, nextAuto } from './auta.js';
@@ -388,7 +389,7 @@ function buildHud() {
   for (const p of views) {
     const cell = el('div', 'cell'); cell.style.setProperty('--c', p.color);
     p.hud = { pos: el('b', 'pos'), of: el('span', 'of'), name: el('span', 'who', p.name), lap: el('span', 'lap'), power: el('div', 'power'), msg: el('div', 'msg'), speed: el('span', 'speed'), mini: el('canvas', 'mini'), cell };
-    p.hud.mini.width = p.hud.mini.height = 260; p.hud.mini.hidden = !sim.track.free; cell.append(p.hud.mini);
+    p.hud.mini.width = p.hud.mini.height = MINI; p.hud.mini.hidden = !sim.track.free; cell.append(p.hud.mini);
     const tl = el('div', 'tl'), bl = el('div', 'bl'); tl.append(p.hud.pos, p.hud.of); bl.append(p.hud.name, p.hud.lap);
     cell.append(tl, bl, p.hud.power, p.hud.speed, p.hud.msg); hud.append(cell);
   }
@@ -409,21 +410,22 @@ function drawHud(list) {
 }
 
 /** Mapka okolicy w jeździe swobodnej: ulice i woda wokół auta, północ u góry. */
+const MINI = 420, SKALA = 0.27, ZASIEG = MINI / 2 / SKALA; // piksele, piksele na jednostkę, promień w jednostkach (ok. 390 m)
 function drawMini(cv, c) {
   const now = performance.now(); if (now - (cv.at ?? 0) < 120) return; cv.at = now;
-  const g = cv.getContext('2d'), k = 0.3; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#20242ce0'; g.fillRect(0, 0, 260, 260); g.setTransform(k, 0, 0, k, 130 - c.x * k, 130 - c.z * k);
-  const tiles = new Set(); for (const a of [-430, 430]) for (const b of [-430, 430]) { const t = tileAt(c.x + a, c.z + b); if (t) tiles.add(t); }
+  const g = cv.getContext('2d'), k = SKALA; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#20242ce0'; g.fillRect(0, 0, MINI, MINI); g.setTransform(k, 0, 0, k, MINI / 2 - c.x * k, MINI / 2 - c.z * k);
+  const tiles = new Set(); for (const a of [-ZASIEG, 0, ZASIEG]) for (const b of [-ZASIEG, 0, ZASIEG]) { const t = tileAt(c.x + a, c.z + b); if (t) tiles.add(t); }
   const line = l => { for (let i = 0; i < l.length; i += 2) g[i ? 'lineTo' : 'moveTo'](l[i], l[i + 1]); };
   g.fillStyle = '#3f78a8'; for (const t of tiles) for (const p of t.water) { g.beginPath(); p.forEach(q => { line(q); g.closePath(); }); g.fill('evenodd'); }
   g.lineCap = 'round'; for (const wide of [false, true]) { g.strokeStyle = wide ? '#fff' : '#a9adb6'; g.lineWidth = wide ? 15 : 8; g.beginPath(); for (const t of tiles) for (const s of t.names) if (s.w > 14 === wide) line(s.l); g.stroke(); }
   // Prawdziwe miejsca: bliskie z podpisem, dalsze jako kropki na brzegu
-  g.font = '600 50px Bahnschrift, "Segoe UI", sans-serif'; g.textAlign = 'center'; g.lineJoin = 'round'; let far = 0; const rows = [];
+  g.font = '600 70px Bahnschrift, "Segoe UI", sans-serif'; g.textAlign = 'center'; g.lineJoin = 'round'; let far = 0; const rows = [];
   for (const [d, m] of ZNAKI.map(m => [Math.hypot(m.x - c.x, m.z - c.z), m]).sort((a, b) => a[0] - b[0])) {
-    const out = d > 385; if (out && ++far > 4) break; const q = out ? 385 / d : 1, x = c.x + (m.x - c.x) * q, z = c.z + (m.z - c.z) * q;
-    if (out) { g.fillStyle = m.color; g.strokeStyle = '#fff'; g.lineWidth = 6; g.beginPath(); g.arc(x, z, 17, 0, 7); g.fill(); g.stroke(); } else drawPin(g, x, z, 34, m);
-    if (d > 290 || rows.some(r => Math.abs(r - z) < 80) || rows.length > 2) continue; rows.push(z); g.strokeStyle = '#15161c'; g.lineWidth = 12; g.strokeText(m.name, x, z + 48); g.fillStyle = '#fff'; g.fillText(m.name, x, z + 48);
+    const R = ZASIEG - 48, out = d > R; if (out && ++far > 4) break; const q = out ? R / d : 1, x = c.x + (m.x - c.x) * q, z = c.z + (m.z - c.z) * q;
+    if (out) { g.fillStyle = m.color; g.strokeStyle = '#fff'; g.lineWidth = 6; g.beginPath(); g.arc(x, z, 24, 0, 7); g.fill(); g.stroke(); } else drawPin(g, x, z, 48, m);
+    if (d > R * 0.75 || rows.some(r => Math.abs(r - z) < 105) || rows.length > 4) continue; rows.push(z); g.strokeStyle = '#15161c'; g.lineWidth = 16; g.strokeText(m.name, x, z + 66); g.fillStyle = '#fff'; g.fillText(m.name, x, z + 66);
   }
-  for (const r of racers) { g.fillStyle = r.color; g.strokeStyle = '#15161c'; g.lineWidth = 7; g.beginPath(); g.arc(r.car.x, r.car.z, r.car === c ? 26 : 20, 0, 7); g.fill(); g.stroke(); }
+  for (const r of racers) { g.fillStyle = r.color; g.strokeStyle = '#15161c'; g.lineWidth = 7; g.beginPath(); g.arc(r.car.x, r.car.z, r.car === c ? 32 : 26, 0, 7); g.fill(); g.stroke(); }
 }
 
 const mapBase = document.createElement('canvas'); let mapT;
@@ -508,8 +510,8 @@ function frame(now) {
 }
 
 try {
-  await Promise.all([loadTerrain(), loadThings(), ...[loadZnaki, loadRuch, loadSklepy, loadMeble, loadParkingi, loadPlace, loadDrzewa, loadUnilever, loadDrogi].map(f => f().catch(e => console.warn(e)))]); // bez dodatków miasto i tak działa
-  setExtra(k => [...signCircles(k), ...shopWalls(k), ...mebleWalls(k)]); await loadTrack(trackIx); requestAnimationFrame(frame);
+  await Promise.all([loadTerrain(), loadThings(), ...[loadZnaki, loadRuch, loadSklepy, loadMeble, loadPodworka, loadParkingi, loadPlace, loadDrzewa, loadUnilever, loadDrogi].map(f => f().catch(e => console.warn(e)))]); // bez dodatków miasto i tak działa
+  setExtra(k => [...signCircles(k), ...shopWalls(k), ...mebleWalls(k), ...podworkaWalls(k)]); await loadTrack(trackIx); requestAnimationFrame(frame);
 } catch (e) { console.error(e); $('loading').textContent = 'Nie udało się uruchomić grafiki 3D. Włącz akcelerację sprzętową (WebGL 2) w przeglądarce.'; }
 openRoom();
 window.gra = { view, scena: () => stage.scene, sim: () => sim, gracze: () => racers, swiat: () => stage.world, info: () => ({ ...view.info(), ...stage.world.info(), phase, tor: sim.track.id, auta: racers.map(r => [r.name, +r.car.progress.toFixed(0), +r.car.speed.toFixed(0)]) }), kamera: c => { debugCam = c; } };

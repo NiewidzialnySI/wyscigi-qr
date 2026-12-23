@@ -8,6 +8,8 @@ import { signKit, signTile } from './pojazdy.js';
 import { shopKit, shopTile } from './sklepy.js';
 import { mebleKit, mebleTile } from './meble.js';
 import { przystanki, sciezki, wewnetrzne } from './meble-dane.js';
+import { linieBoisk, podworkaKit, podworkaTile } from './podworka.js';
+import { podworka } from './podworka-dane.js';
 import { linie } from './jezdnia.js';
 import { naZdjeciu, plac, unileverTile } from './unilever.js';
 
@@ -164,14 +166,15 @@ export function cityKit(std, dusk) {
     #endif`); }; m.customProgramCacheKey = () => 'lisc'; return m; };
   const barkTex = tile(128, 256, g => { g.fillStyle = '#8a7a68'; g.fillRect(0, 0, 128, 256); for (let i = 0; i < 420; i++) { const v = 50 + R() * 100; g.fillStyle = `rgba(${v},${v * 0.88},${v * 0.74},.5)`; g.fillRect(R() * 128, R() * 256, 1 + R() * 4, 12 + R() * 40); } });
   return {
-    G, mats, water, detail, flat: { land: flat(G.yard[1], 0), plaza: flat(G.walk[1], 0, { color: '#cfc6b8' }), lawn: flat(G.grass[1], 0, { color: '#b9e88c' }), green: flat(G.grass[1], 1, { color: '#b9e88c' }), path: flat(G.path[1], 2), forest: flat(G.grass[1], 1.5, { color: '#8a9a62' }), walk: flat(G.walk[1], 3, bump('walk')), curb: flat(null, 4, { color: '#b9b5ac' }), cobble: flat(G.cobble[1], 5, bump('cobble')), asphalt: flat(G.asphalt[1], 6, bump('asphalt')), gravel: flat(G.gravel[1], 6), paint: flat(null, 7, { color: '#dedbd0' }), yellow: flat(null, 7, { color: '#d9a92a' }), concrete: flat(null, 0.5, { color: '#b3ab9b', roughness: 0.95, bumpMap: detail, bumpScale: 0.6 }), lot: flat(G.asphalt[1], 5.6, { color: '#d6d2c8' }), servEdge: flat(null, 6.2, { color: '#4a4947' }), serv: flat(G.asphalt[1], 6.4, { color: '#c9c4b8' }), cycleEdge: flat(null, 6.2, { color: '#b9b5ac' }), cycle: flat(G.asphalt[1], 6.4, { color: '#c9705c' }), steel: flat(null, 8, { color: '#8d8f94', metalness: 0.8, roughness: 0.35 }) },
+    G, mats, water, detail, flat: { land: flat(G.yard[1], 0), plaza: flat(G.walk[1], 0, { color: '#cfc6b8' }), lawn: flat(G.grass[1], 0, { color: '#b9e88c' }), green: flat(G.grass[1], 1, { color: '#b9e88c' }), path: flat(G.path[1], 2), forest: flat(G.grass[1], 1.5, { color: '#8a9a62' }), walk: flat(G.walk[1], 3, bump('walk')), curb: flat(null, 4, { color: '#b9b5ac' }), cobble: flat(G.cobble[1], 5, bump('cobble')), asphalt: flat(G.asphalt[1], 6, bump('asphalt')), gravel: flat(G.gravel[1], 6), paint: flat(null, 7, { color: '#dedbd0' }), yellow: flat(null, 7, { color: '#d9a92a' }), concrete: flat(null, 0.5, { color: '#b3ab9b', roughness: 0.95, bumpMap: detail, bumpScale: 0.6 }), lot: flat(G.asphalt[1], 5.6, { color: '#d6d2c8' }), servEdge: flat(null, 6.2, { color: '#4a4947' }), serv: flat(G.asphalt[1], 6.4, { color: '#c9c4b8' }), cycleEdge: flat(null, 6.2, { color: '#b9b5ac' }), cycle: flat(G.asphalt[1], 6.4, { color: '#c9705c' }), steel: flat(null, 8, { color: '#8d8f94', metalness: 0.8, roughness: 0.35 }),
+      cmentarz: flat(G.path[1], 1.7, { color: '#c9c3b4' }), piach: flat(G.path[1], 1.8, { color: '#ffe9bf' }), guma: flat(G.asphalt[1], 1.8, { color: '#c96a4e' }), murawa: flat(G.grass[1], 1.8, { color: '#a5dc72' }), tartan: flat(G.asphalt[1], 1.8, { color: '#5f9c84' }), beton: flat(G.asphalt[1], 1.8, { color: '#e2ddd0' }), plyty: flat(G.walk[1], 1.8, { color: '#d8d2c4' }), kostka: flat(G.cobble[1], 1.8, { color: '#d9cfc2' }), trawnik: flat(G.grass[1], 1.9, { color: '#a9bd78' }), zwir: flat(G.gravel[1], 1.8, { color: '#d6cfc0' }) },
     road: std({ map: G.asphalt[1], normalMap: G.asphalt[2] }), stone: std({ color: '#b3aea4', side: THREE.DoubleSide }), kerb: std({ color: '#a9a69e', roughness: 0.9, side: THREE.DoubleSide, flatShading: true }), tread: box(1, 0.5, 1, 0, -0.25, 0), pillar: new THREE.CylinderGeometry(1, 1, 1, 12).translate(0, 0.5, 0),
     ramp: std({ side: THREE.DoubleSide, roughness: 0.6, map: canvasTex(128, 128, g => { g.fillStyle = '#23252e'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#ffc531'; for (const y of [-64, 0, 64, 128]) { g.beginPath(); g.moveTo(0, y + 45); g.lineTo(64, y); g.lineTo(128, y + 45); g.lineTo(128, y + 75); g.lineTo(64, y + 30); g.lineTo(0, y + 75); g.fill(); } }, { repeat: [1, 1] }) }),
     quay: std({ map: G.walk[1], color: '#b5aa9c', side: THREE.DoubleSide }), crown, trunk, leaf: live(leaf), bark: std({ map: barkTex, color: '#b5a594', roughness: 0.95 }), pine, mast: new THREE.CylinderGeometry(0.22, 0.42, 15, 6).translate(0, 7.4, 0), needle: live(needle), cross, farLeaf: far(false), farPine: far(true), spruce, farSpruce: far(2), birch: std({ roughness: 0.9, map: tile(128, 256, g => { g.fillStyle = '#e4e0d6'; g.fillRect(0, 0, 128, 256); for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(40,36,32,${0.3 + R() * 0.6})`; g.fillRect(R() * 128, R() * 256, 6 + R() * 26, 1 + R() * 5); } }) }),
     lamp: merge([new THREE.CylinderGeometry(0.13, 0.22, 13, 7).translate(0, 6.5, 0), box(0.16, 0.16, 3, 0, 13, 1.4)]), head: box(0.5, 0.2, 1.3, 0, 12.95, 2.7), pole: std({ color: '#4a4e55', metalness: 0.6, roughness: 0.45 }),
     fence: std({ color: '#565c64', metalness: 0.4, roughness: 0.5, side: THREE.DoubleSide }), glow: dusk ? new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 4.2, 2.4) }) : std({ color: '#dfe2e4', roughness: 0.3 }),
     pool: dusk && new THREE.MeshBasicMaterial({ map: canvasTex(128, 128, g => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, '#fff'); r.addColorStop(0.45, '#666'); r.addColorStop(1, '#000'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); }), color: new THREE.Color('#ffb870').multiplyScalar(0.42), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -10, polygonOffsetUnits: -40 }),
-    signs: signKit(std), shops: shopKit(std), meble: mebleKit(std), std,
+    signs: signKit(std), shops: shopKit(std), meble: mebleKit(std), podworka: podworkaKit(std), std,
     poolGeo: new THREE.PlaneGeometry(30, 30).rotateX(-Math.PI / 2).translate(0, 0.03, 3),
   };
 }
@@ -259,7 +262,8 @@ export function* buildTile(t, kit, { many, mat4, parked, clear, props }) {
   }
   yield;
   if (plac() && t.builds.some(b => b.orto)) { let r = pairs(plac()).map(p => [p.x, p.y]); for (const [i, s, v] of [[0, 1, t.ox], [0, -1, t.ox + TILE], [1, 1, t.oz], [1, -1, t.oz + TILE]]) { const o = []; r.forEach((p, j) => { const q = r[(j + 1) % r.length], a = (p[i] - v) * s, c = (q[i] - v) * s; if (a >= 0) o.push(p); if (a * c < 0) { const f = a / (a - c); o.push([p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f]); } }); r = o; } if (r.length > 2) surface([[r.flat()]], F.concrete, -17.5, S('asphalt')); }
-  surface(t.green, F.green, -17, S('grass')); surface(t.wood, F.forest, -16.5, S('grass')); surface(t.paths, F.path, -16, S('path')); surface(t.walk, F.walk, -15, S('walk'));
+  surface(t.green, F.green, -17, S('grass')); surface(t.wood, F.forest, -16.5, S('grass')); { const P = podworka(t.key)?.pow; if (P) [['cmentarz', 'path'], ['piach', 'path'], ['guma', 'asphalt'], ['murawa', 'grass'], ['tartan', 'asphalt'], ['beton', 'asphalt'], ['plyty', 'walk'], ['kostka', 'cobble'], ['trawnik', 'grass'], ['zwir', 'gravel']].forEach(([n, s], i) => { if (P[i]) surface(P[i], F[n], i === 8 ? -16.2 : -16.3, S(s)); }); }
+  surface(t.paths, F.path, -16, S('path')); ground(linieBoisk(t.key), F.paint, -15.9); surface(t.walk, F.walk, -15, S('walk'));
   yield;
   const edge = r => { const o = []; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) { const on = (a, b, s) => Math.abs(a - s) < 0.3 && Math.abs(b - s) < 0.3; if (on(r[i], r[j], t.ox) || on(r[i], r[j], t.ox + TILE) || on(r[i + 1], r[j + 1], t.oz) || on(r[i + 1], r[j + 1], t.oz + TILE)) continue; o.push([r[j], r[j + 1], r[i], r[i + 1]]); } return o; };
   kerb(t.asphalt.flat().flatMap(edge)); surface(t.cobble, F.cobble, -13, S('cobble')); surface(t.place, F.lot, -12.5, S('asphalt')); surface(t.asphalt, F.asphalt, -12, S('asphalt'));
@@ -402,6 +406,7 @@ for (const f of [1, -1]) quad('gladki', at(L / 2 * e, -D / 2 * f, h), at(L / 2 *
   yield* shopTile(t.key, root, cx, cz, kit.shops, kit.std, t, kit.mats.sklepy, { many, mat4, clear }); yield;
   yield* unileverTile(t, root, cx, cz, kit.std, kit.mats.unilever); yield;
   yield* mebleTile(t.key, t, root, cx, cz, kit.meble, { many, mat4, clear, props }, cells);
+  yield* podworkaTile(t, root, cx, cz, kit.podworka, { many, mat4, clear, props }, cells);
   /* drzewa w kratkach 5 × 5: z bliska pełne korony i pnie, z daleka lekkie plansze */
   const W = TILE / 5, bins = Array.from({ length: 25 }, () => []);
   for (const p of t.trees) if (clear(p[0], p[1])) bins[Math.min(4, Math.floor((p[0] - t.ox) / W)) * 5 + Math.min(4, Math.floor((p[1] - t.oz) / W))]?.push(p);

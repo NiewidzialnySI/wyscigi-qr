@@ -68,7 +68,7 @@ body[data-phase=count] #credit, body[data-phase=race] #credit { right: auto; lef
 #quit { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); padding: 8px 16px; background: #15161cb0; color: var(--paper); font-size: 16px; opacity: .55; }
 #quit:hover, #quit:focus-visible { opacity: 1; }
 body[data-phase=results] #quit, body[data-phase=lobby] #quit { display: none; }
-.mini { position: absolute; right: calc(var(--u) * 3); bottom: calc(var(--u) * 11); width: calc(var(--u) * 27); height: calc(var(--u) * 27); border-radius: 50%; border: 3px solid #15161c; }
+.mini { position: absolute; right: calc(var(--u) * 3); bottom: calc(var(--u) * 11); width: calc(var(--u) * 38); height: calc(var(--u) * 38); border-radius: 50%; border: 3px solid #15161c; }
 :is(#places, .chips) input { position: absolute; opacity: 0; }
 :is(#places, .chips) input:checked + span { border-color: #ffc531; }
 :is(#places, .chips) input:focus-visible + span { outline: 3px solid #fff; }

@@ -96,6 +96,13 @@ test('obiekty: płot ma początek i koniec, a wysokie auto przelatuje nad ławk�
   const { readFileSync } = await import('node:fs'), m = await import('../js/meble-dane.js'), d = JSON.parse(readFileSync(new URL('../miasto/meble.json', import.meta.url))); await m.loadMeble(async () => d);
   let fence = 0; for (const k of Object.keys(d).slice(0, 60)) for (const o of m.mebleWalls(k)) { assert.ok(o.every(Number.isFinite), k); if (o.kind === 'fence') { fence++; assert.ok(Math.hypot(o[2] - o[0], o[3] - o[1]) < 10); } } assert.ok(fence > 100);
 });
+test('podwórka i cmentarze: przedmioty i groby stoją poza budynkami i jezdnią', async () => {
+  const { readFileSync } = await import('node:fs'), m = await import('../js/podworka-dane.js'), { inBuilding } = await import('../js/miasto.js'), d = JSON.parse(readFileSync(new URL('../miasto/podworka.json', import.meta.url))); await m.loadPodworka(async () => d);
+  let groby = 0, inside = 0, all = 0; for (const [k, v] of Object.entries(d)) groby += (v.gr ?? []).reduce((s, r) => s + r[5], 0); assert.ok(groby > 50000, String(groby));
+  for (const [la, lo] of [[53.1295, 18.0025], [53.1219, 18.0002]]) { const [x, z] = place(la, lo); await around(x, z); const key = `${Math.floor(x / 1000)}_${Math.floor(z / 1000)}`, t = m.podworka(key); if (!t) continue; for (const o of m.podworkaWalls(key)) assert.ok(o.every(Number.isFinite) && o.h > 0);
+    for (const p of [...Object.entries(t.obj).filter(([n]) => n !== 'linie' && n !== 'brama').flatMap(([, l]) => l), ...t.groby]) { all++; if (inBuilding(p[0], p[1])) inside++; const s = street(p[0], p[1]); assert.ok(!s || Math.hypot(s.x - p[0], s.z - p[1]) > 2, `na jezdni ${p}`); } }
+  assert.ok(all > 30, String(all)); assert.equal(inside, 0);
+});
 test('ściany: rozpędzone auto nigdy nie kończy w budynku', async () => {
   const { AUTA } = await import('../js/auta.js'), { inBuilding, roof } = await import('../js/miasto.js'), [x, z] = place(53.1219, 18.0002); await around(x, z); const r = seeded(9); let runs = 0;
   for (let k = 0; k < 60; k++) { const s = street(x + (r() - 0.5) * 500, z + (r() - 0.5) * 500); if (!s || inBuilding(s.x, s.z)) continue; runs++; const w = createWorld(FREE, Infinity, seeded(k)); w.cars.push(createCar(FREE, 0, null, { ...s, a: r() * 6.28 })); const c = w.cars[0]; c.spec = AUTA[0].spec; c.vx = Math.cos(c.a) * 130; c.vz = Math.sin(c.a) * 130;

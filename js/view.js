@@ -44,16 +44,27 @@ export function createView(canvas) {
         c=c*exposure/.6; c=aces(c); float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(vec3(l),c,1.12); c=mix(c,c*c*(3.-2.*c),.22);
         c=mix(12.92*c,1.055*pow(max(c,vec3(0.)),vec3(1./2.4))-.055,step(.0031308,c)); gl_FragColor=vec4(c,1.); }`,
   }));
-  let W = 0, H = 0, scale = 1, rest = 240, rose = false, slow = 0, fast = 0, useBloom = true, useAo = true;
+  // Końcowe wygładzanie krawędzi (FXAA) na gotowym obrazie
+  const ldr = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false });
+  const smooth = new FullScreenQuad(new THREE.ShaderMaterial({
+    uniforms: { map: { value: ldr.texture }, px: quad.material.uniforms.px }, depthTest: false, depthWrite: false,
+    vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }',
+    fragmentShader: `varying vec2 u; uniform sampler2D map; uniform vec2 px; float L(vec3 c){ return dot(c,vec3(.299,.587,.114)); }
+      void main(){ vec3 m=texture2D(map,u).rgb; float M=L(m), a=L(texture2D(map,u+vec2(-.5,-.5)*px).rgb), b=L(texture2D(map,u+vec2(.5,-.5)*px).rgb), c=L(texture2D(map,u+vec2(-.5,.5)*px).rgb), d=L(texture2D(map,u+vec2(.5,.5)*px).rgb);
+        float lo=min(M,min(min(a,b),min(c,d))), hi=max(M,max(max(a,b),max(c,d))); if(hi-lo<max(.04,hi*.1)){ gl_FragColor=vec4(m,1.); return; }
+        vec2 v=vec2(-((a+b)-(c+d)),(a+c)-(b+d)); v=clamp(v/(min(abs(v.x),abs(v.y))+max((a+b+c+d)*.03125,.0078)),-8.,8.)*px;
+        vec3 p=.5*(texture2D(map,u-v/6.).rgb+texture2D(map,u+v/6.).rgb), q=p*.5+.25*(texture2D(map,u-v*.5).rgb+texture2D(map,u+v*.5).rgb); float l=L(q); gl_FragColor=vec4(l<lo||l>hi?p:q,1.); }`,
+  }));
+  let W = 0, H = 0, scale = 1, rest = 240, rose = false, slow = 0, fast = 0, useBloom = true, useAo = true, useFxaa = true;
   const ceiling = Math.min(devicePixelRatio || 1, 1.5);
   function size() {
     const w = Math.max(2, Math.round(canvas.clientWidth * ceiling * scale)), h = Math.max(2, Math.round(canvas.clientHeight * ceiling * scale));
-    if (w === W && h === H) return; W = w; H = h; renderer.setSize(w, h, false); rt.setSize(w, h); bloom.setSize(w, h); ao.setSize(w >> 1, h >> 1); quad.material.uniforms.px.value.set(1 / w, 1 / h);
+    if (w === W && h === H) return; W = w; H = h; renderer.setSize(w, h, false); rt.setSize(w, h); bloom.setSize(w, h); ao.setSize(w >> 1, h >> 1); ldr.setSize(w, h); quad.material.uniforms.px.value.set(1 / w, 1 / h);
   }
   return {
     renderer,
     /** Ręczne przełączniki do porównań obrazu. */
-    set: o => { if ('ao' in o) useAo = o.ao; if ('scale' in o) scale = o.scale; },
+    set: o => { if ('ao' in o) useAo = o.ao; if ('scale' in o) scale = o.scale; if ('fxaa' in o) useFxaa = o.fxaa; },
     info: () => ({ W, H, scale, useBloom, useAo, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }),
     /** Dopasowuje rozdzielczość do sprzętu, żeby gra pozostała płynna. */
     adapt(ms, busy = false) {
@@ -76,7 +87,8 @@ export function createView(canvas) {
       if (useAo) { const U = aoQuad.material.uniforms; ao.scissorTest = true; cams.forEach((cam, i) => { const w = 1 / cols, h = 1 / rows, x = (i % cols) * w, y = (rows - 1 - ((i / cols) | 0)) * h, t = Math.tan(cam.fov * Math.PI / 360); U.rect.value.set(x, y, w, h); U.tan.value.set(t * cam.aspect, t); U.nf.value.set(cam.near, cam.far); ao.viewport.set(x * ao.width, y * ao.height, w * ao.width, h * ao.height); ao.scissor.copy(ao.viewport); renderer.setRenderTarget(ao); aoQuad.render(renderer); }); }
       quad.material.uniforms.occ.value = useAo ? 1 : 0;
       if (useBloom) bloom.render(renderer, null, rt, 0, false);
-      renderer.setRenderTarget(null); quad.material.uniforms.exposure.value = exposure; quad.render(renderer);
+      renderer.setRenderTarget(useFxaa ? ldr : null); quad.material.uniforms.exposure.value = exposure; quad.render(renderer);
+      if (useFxaa) { renderer.setRenderTarget(null); smooth.render(renderer); }
     },
   };
 }

@@ -1,4 +1,5 @@
 // Położenie obiektów przy ulicach (OpenStreetMap) i ich kształt do zderzeń. Bez DOM i three.js.
+import { podworka } from './podworka-dane.js';
 let store = null; const ready = new Map(), PANEL = 6;
 export async function loadMeble(read = () => fetch(new URL('../miasto/meble.json', import.meta.url), { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(`Obiekty uliczne: ${r.status}`); return r.json(); })) { store ??= await read(); }
 
@@ -8,10 +9,10 @@ export const przystanki = key => store?.[key]?.zig ?? [];
 export const wewnetrzne = key => lines(key, store?.[key]?.serv);
 /** Zawartość kafla; te same obiekty służą do rysowania i do zderzeń. */
 export function here(key) {
-  const d = store?.[key]; if (!d) return null; if (ready.has(key)) return ready.get(key);
+  if (ready.has(key)) return ready.get(key); const mur = podworka(key)?.mur ?? [], d = store?.[key] ?? (mur.length ? {} : null); if (!d) return null; // mury cmentarzy to zwykłe przęsła
   const t = {}; for (const [k, v] of Object.entries(d)) if (!['fence', 'cycle', 'serv'].includes(k)) t[k] = v;
-  t.panels = []; const L = lines(key, d.fence, 1); // płot jako osobne przęsła, żeby dało się go przebić w jednym miejscu
-  L.forEach((l, j) => { for (let i = 0; i + 3 < l.length; i += 2) { const dx = l[i + 2] - l[i], dz = l[i + 3] - l[i + 1], len = Math.hypot(dx, dz), n = Math.max(1, Math.round(len / PANEL)); if (len < 0.4) continue; for (let k = 0; k < n; k++) t.panels.push([l[i] + dx * (k + 0.5) / n, l[i + 1] + dz * (k + 0.5) / n, Math.atan2(dz, dx), len / n, d.fence[j][0]]); } });
+  t.panels = []; const all = [...(d.fence ?? []), ...mur], L = lines(key, all, 1); // płot jako osobne przęsła, żeby dało się go przebić w jednym miejscu
+  L.forEach((l, j) => { for (let i = 0; i + 3 < l.length; i += 2) { const dx = l[i + 2] - l[i], dz = l[i + 3] - l[i + 1], len = Math.hypot(dx, dz), n = Math.max(1, Math.round(len / PANEL)); if (len < 0.4) continue; for (let k = 0; k < n; k++) t.panels.push([l[i] + dx * (k + 0.5) / n, l[i + 1] + dz * (k + 0.5) / n, Math.atan2(dz, dx), len / n, all[j][0]]); } });
   ready.set(key, t); if (ready.size > 60) ready.delete(ready.keys().next().value); return t;
 }
 // Kształt do zderzeń: długość wzdłuż (u) i w poprzek (v) kierunku obiektu albo promień
