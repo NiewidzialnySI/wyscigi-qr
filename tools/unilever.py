@@ -1,5 +1,5 @@
 """Zakład Unilever przy Kraszewskiego 20: wysokości z NMPT, dachy ze zdjęcia lotniczego (GUGiK), obrysy z OpenStreetMap i ze zdjęcia.
-Poprawia budynki w kaflach (uruchamiać po bryly.py, można wielokrotnie) i zapisuje miasto/unilever.json oraz tekstury/unilever.webp.
+Poprawia budynki w kaflach (uruchamiać po bryly.py, można wielokrotnie) i zapisuje miasto/unilever.json.
 Użycie: python tools/unilever.py KATALOG(unilever.json, uni/orto.jpg, uni/dsm.dat, uni/dtm.dat, uni/box.json) KATALOG_PROJEKTU"""
 import json, math, sys
 import numpy as np
@@ -68,4 +68,4 @@ r1 = lambda l: [[round(t, 1) for t in p] for p in l]
 json.dump({'M': [[round(t, 6) for t in r] for r in M.tolist()], 'size': [W, H], 'yard': [round(t, 1) for p in list(site.exterior.coords)[:-1] for t in p], 'roof': props,
     'tank': [[*map(lambda t: round(t, 1), world(x, y)), round(r * .286 * 2, 1), round(float(np.percentile(up[mask(circle(x, y, r))], 60)) * 2, 1)] for x, y, r, _ in TANK], 'truck': [r1([world(*a), world(*b)]) for a, b in TRUCK],
     'pipe': [r1([world(*p) for p in l]) for l in ([(552, 642), (502, 760)], [(420, 640), (535, 690), (615, 745)], [(1195, 548), (1262, 465)])], 'pv': [r1([world(a, y), world(b, y)]) for a, b, y in pv]}, open(OUT + '/miasto/unilever.json', 'w'), separators=(',', ':'))
-im.resize((2048, 1024 * 3 // 2), 1).save(OUT + '/tekstury/unilever.webp', quality=72); print(roofs, 'budynków,', len(props), 'urządzeń na dachach;', '; '.join(log)); print([(round(t[3] / 2, 1)) for t in json.load(open(OUT + '/miasto/unilever.json'))['tank']], up[mask(NEW[0][0])].mean(), up[mask(NEW[1][0])].mean())
+print(roofs, 'budynków,', len(props), 'urządzeń na dachach;', '; '.join(log)); print([(round(t[3] / 2, 1)) for t in json.load(open(OUT + '/miasto/unilever.json'))['tank']], up[mask(NEW[0][0])].mean(), up[mask(NEW[1][0])].mean())

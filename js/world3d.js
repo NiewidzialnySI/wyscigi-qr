@@ -1,4 +1,5 @@
 // Scena: niebo, światło, wczytywane na bieżąco miasto oraz oprawa wyścigu (bandy, brama, skrzynki).
+import { detaleShared } from './detale.js';
 import * as THREE from 'three';
 import { SPACING, pointAt, rampHeight } from './tracks.js';
 import { makePodziemia } from './podziemia.js';
@@ -114,7 +115,7 @@ export function buildWorld(track, renderer, { pora = track.sky, pogoda = 'sucho'
 
   /* ---------- miasto w kaflach ---------- */
   const kit = cityKit(std), shown = new Map(), tools = { many, mat4, parked, props, clear: (x, z) => track.free ? !otwor(x, z) : dist(x, z) > H + 4 };
-  const shared = new Set([...RODZAJE.filter(k => k.body).map(k => wholeCar(k.body)), kit.crown, kit.trunk, kit.spruce, kit.pine, kit.mast, kit.cross, kit.lamp, kit.head, kit.poolGeo, kit.tread, kit.pillar, ...signShared(kit.signs), ...kit.shops.shared(), ...mebleShared(kit.meble), ...podworkaShared(kit.podworka)]);
+  const shared = new Set([...RODZAJE.filter(k => k.body).map(k => wholeCar(k.body)), kit.crown, kit.trunk, kit.spruce, kit.pine, kit.mast, kit.cross, kit.lamp, kit.head, kit.poolGeo, kit.tread, kit.pillar, ...signShared(kit.signs), ...kit.shops.shared(), ...detaleShared(kit.det), ...mebleShared(kit.meble), ...podworkaShared(kit.podworka)]);
   kit.noc(T.noc); updates.push(t => kit.water.bumpMap.offset.set(t * 0.03, t * 0.02));
   updates.push(t => blink(kit.signs, t)); const ruch = track.free && airport() ? makeRuch(scene, std, { many, mat4, grass: kit.flat.lawn }) : null; let traffic = null, was = 0;
   const away = (t, p) => Math.hypot(Math.max(0, Math.abs(t.x - p[0]) - TILE / 2), Math.max(0, Math.abs(t.z - p[1]) - TILE / 2));

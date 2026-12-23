@@ -48,6 +48,7 @@ function kaseton(q, x, y, w, h, s, l, cn) {
   if (ic) { q.font = `${h * 0.6}px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif`; q.fillText(ic, x + h * 0.6, y + h * 0.54); } q.strokeStyle = 'rgba(0,0,0,.45)'; q.lineWidth = 2; q.strokeRect(x + 1, y + 1, w - 2, h - 2); q.restore();
 }
 
+export const szyldyKafla = key => store?.get(key)?.signs ?? [];
 export function shopKit(std) {
   const cab = new Map();
   return {

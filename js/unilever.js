@@ -1,20 +1,15 @@
-// Zakład Unilever przy ul. Kraszewskiego 20. Bryły i kolizje są w kaflach, tu dochodzą dachy ze zdjęcia lotniczego, urządzenia, zbiorniki, naczepy i panele (dane: tools/unilever.py).
+// Zakład Unilever przy ul. Kraszewskiego 20. Bryły i kolizje są w kaflach, tu dochodzą urządzenia na dachach, zbiorniki, naczepy i panele (dane: tools/unilever.py).
 import * as THREE from 'three';
 import { TILE, height } from './miasto.js';
 import { FONT, canvasTex, merge } from './models.js';
 
 let D = null;
 export async function loadUnilever(read = () => fetch(new URL('../miasto/unilever.json', import.meta.url), { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(`Unilever: ${r.status}`); return r.json(); })) { D ??= await read(); }
-/** Miejsce na zdjęciu lotniczym dla punktu miasta. */
-export const naZdjeciu = (x, z) => D ? [(x * D.M[0][0] + z * D.M[1][0] + D.M[2][0]) / D.size[0], 1 - (x * D.M[0][1] + z * D.M[1][1] + D.M[2][1]) / D.size[1]] : [0, 0];
 export const plac = () => D && D.yard;
 
-let foto = null;
-/** Zdjęcie wczytuje się dopiero, gdy ktoś podjedzie w okolice zakładu. */
-function zdjecie(mat) { if (!foto) { foto = new THREE.TextureLoader().load(new URL('../tekstury/unilever.webp', import.meta.url).href, () => { mat.needsUpdate = true; }); foto.colorSpace = THREE.SRGBColorSpace; foto.anisotropy = 4; } if (mat.map !== foto) { mat.map = foto; mat.needsUpdate = true; } }
 
 export function* unileverTile(t, root, cx, cz, std, dach) {
-  if (!D || !t.builds.some(b => b.orto)) return; zdjecie(dach);
+  if (!D || !t.builds.some(b => b.orto)) return; 
   const here = (x, z) => x >= t.ox && x < t.ox + TILE && z >= t.oz && z < t.oz + TILE, g = new THREE.Group(); g.position.set(-cx, 0, -cz); root.add(g);
   const add = (list, color, o = {}) => { if (!list.length) return; const flat = list.map(q => { const n = q.index ? q.toNonIndexed() : q; if (!o.map) n.deleteAttribute('uv'); return n; }), m = new THREE.Mesh(merge(flat), std({ color, roughness: 0.6, ...o })); m.userData.own = true; m.castShadow = m.receiveShadow = true; g.add(m); };
   const tube = (a, b, r) => { const d = b.clone().sub(a), q = new THREE.CylinderGeometry(r, r, d.length(), 8, 1); q.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize())); return q.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); };
@@ -23,10 +18,10 @@ export function* unileverTile(t, root, cx, cz, std, dach) {
   const top = [], side = [];
   for (const [k, i, lo, hi, ...q] of D.roof) {
     if (k !== t.key) continue; const r = t.builds[i].r, n = r.length / 2; let base = 0; for (let j = 0; j < r.length; j += 2) base += height(r[j], r[j + 1]) / n; const y0 = base + lo * 2 - 0.4, y1 = base + hi * 2, P = [0, 1, 2, 3].map(j => [q[j * 2], q[j * 2 + 1]]), cw = P.reduce((s, p, j) => { const c = P[(j + 1) % 4]; return s + p[0] * c[1] - c[0] * p[1]; }, 0) > 0; if (cw) P.reverse();
-    const v = [], uv = [], put = (p, y) => { v.push(p[0], y, p[1]); uv.push(...naZdjeciu(p[0], p[1])); }; for (const j of [0, 1, 2, 0, 2, 3]) put(P[j], y1); const a = new THREE.BufferGeometry(); a.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); a.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); a.computeVertexNormals(); top.push(a);
+    const v = [], uv = [], put = (p, y) => { v.push(p[0], y, p[1]); uv.push(p[0] / 24, p[1] / 24); }; for (const j of [0, 1, 2, 0, 2, 3]) put(P[j], y1); const a = new THREE.BufferGeometry(); a.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); a.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); a.computeVertexNormals(); top.push(a);
     const w = []; P.forEach((p, j) => { const c = P[(j + 1) % 4]; for (const [e, y] of [[p, y1], [p, y0], [c, y0], [p, y1], [c, y0], [c, y1]]) w.push(e[0], y, e[1]); }); const b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.Float32BufferAttribute(w, 3)); b.computeVertexNormals(); side.push(b);
   }
-  if (top.length) { const q = merge(top); q.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(q.attributes.position.count * 3).fill(1), 3)); const m = new THREE.Mesh(q, dach); m.receiveShadow = true; g.add(m); }
+  if (top.length) { const q = merge(top); q.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(q.attributes.position.count * 3).fill(0.78), 3)); const m = new THREE.Mesh(q, dach); m.receiveShadow = true; g.add(m); }
   add(side, '#b9c0c4', { metalness: 0.3, side: THREE.DoubleSide }); yield;
   // Zbiorniki: obręcze, barierka u góry i drabina
   const steel = [];

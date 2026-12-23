@@ -49,7 +49,7 @@ Wysokości terenu, piętra, bryły i dachy budynków oraz kolory pochodzą z dan
 
 ## Zakład Unilever
 
-`python tools/unilever.py` odtwarza zakład przy Kraszewskiego 20: obrysy z OpenStreetMap, wysokości z NMPT, a dachy ze zdjęcia lotniczego [GUGiK](https://www.geoportal.gov.pl). Wygląd ścian i miejsce napisu są umowne. Nazwa jest znakiem towarowym właściciela; gra nie jest z nim związana.
+`python tools/unilever.py` odtwarza zakład przy Kraszewskiego 20: obrysy z OpenStreetMap, wysokości z NMPT, a urządzenia na dachach z pomiaru [GUGiK](https://www.geoportal.gov.pl). Wygląd ścian i miejsce napisu są umowne. Nazwa jest znakiem towarowym właściciela; gra nie jest z nim związana.
 
 ## Ruch, znaki i sklepy
 
@@ -68,7 +68,6 @@ Wysokości terenu, piętra, bryły i dachy budynków oraz kolory pochodzą z dan
 - Pozostałe auta w `modele`: [Kenney Car Kit](https://opengameart.org/content/car-kit), CC0. Śmieciarka, bolidy, straż, traktor i odłamki.
 - Elewacje, witryny, drzewa i trawa są rysowane w kodzie (`js/city.js`, `js/trawa.js`).
 - Nawierzchnie i dachówka: [Poly Haven](https://polyhaven.com), CC0.
-- Elewacje na Starym Rynku: [zdjęcie](https://commons.wikimedia.org/wiki/File:Bdg_StaryRynek_pld_8_07-2013.jpg) Pit1233, Wikimedia Commons, CC0.
 - Silnik: [Racing car engine sound loops](https://opengameart.org/content/racing-car-engine-sound-loops), domasx2, CC0.
 
 ## Biblioteki
@@ -104,3 +103,8 @@ Na urządzeniu dotykowym strona główna sama włącza sterowanie na ekranie (`j
 ## Podziemie pod Rondem Jagiellonów
 
 Układ korytarzy i dziesięć zejść pochodzi z OpenStreetMap (`js/tunele.js`), tak samo jak sklepy z poziomu −1. Schodami da się zjechać autem. Wygląd ścian i podłogi jest umowny. Test: `node --test test/tunele.test.js`.
+
+## Galerie, bary i detale budynków
+
+- `js/galerie.js`: Focus Mall, Zielone Arkady, Galeria Pomorska, CH Rondo, Galeria Fordon, Auchan, Rywal, Jedynak oraz wolno stojące McDonald's i KFC. Obrysy z OpenStreetMap, elewacje i wejścia narysowane w kodzie według zdjęć z Wikimedia Commons (zdjęcia nie są częścią gry). Nazwy i znaki należą do właścicieli.
+- `js/detale.js`: balkony, rynny, wejścia do klatek, bramy hal i urządzenia na dachach. Rozmieszczenie jest umowne.

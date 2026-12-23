@@ -53,7 +53,7 @@ const WEJSCIA = {
   rondo: [[-1968, -465, undefined, (o, p) => { p('g', 0.7, 9, 18, 0, 25, '#2a3035'); p('szyba', 0.9, 10, 9.5, 0, 22); p('g', 1.1, 27, 1.4, 0, 27, '#aeb5b9'); for (const z of [-12.5, 12.5]) p('g', 1.2, 0, 27, z, 1.8, '#aeb5b9'); o.napis('Rondo', '#4f7dff', 1.3, 23, 0, 18, 4.6); }]],
   fordon: [[20638, -7911, undefined, (o, p) => { p('cegla', 0.7, 0, 22.8, 0, 14); p('szyba', 0.85, 13, 5, 0, 12); p('g', 0.9, 0, 5, 0, 8, '#1d2225'); p('g', 2, 22.8, 1.6, 0, 38, '#e3e6e8'); o.napis('GALERIA FORDON', '#d3165e', 1.2, 20.7, 0, 13.4, 2.4); }]],
   auchan: [[15508, -3111, undefined, (o, p) => { p('g', 1, 0, 23, 0, 34, '#c23b2c'); p('szyba', 1.2, 0, 12, 0, 28); o.napis('Auchan', '#fff', 1.4, 17.5, 0, 24, 5.5); }]],
-  rywal: [[792, -1518, undefined, (o, p) => { p('szyba', 1.4, 0, 25, 33, 9, '#fff', 9); p('g', 3, 25, 1.4, 33, 13, '#f2b91d', 13); p('g', 1.6, 21, 1.6, 33, 9.4, '#f2b91d', 9.4); }], [794, -1564, undefined, (o, p) => o.napis('RYWAL', '#1c4fae', 0.3, 18.3, 0, 24, 4.6)]],
+  rywal: [[792, -1518, undefined, (o, p) => { p('szyba', 1.4, 0, 25, 33, 9, '#fff', 9); p('g', 3, 25, 1.4, 33, 13, '#f2b91d', 13); p('g', 1.6, 21, 1.6, 33, 9.4, '#f2b91d', 9.4); }], [803, -1537, 0.54, (o, p) => o.napis('RYWAL', '#1c4fae', -3.9, 18.1, 0, 26, 4.8)]],
   jedynak: [], mcdonalds: [], kfc: [],
 };
 export function* galerieTile(t, root, cx, cz, std, mats, lekko) {
