@@ -325,7 +325,8 @@ function stepCar(w, c, input, dt) {
   if (track.free && c.dmg >= 0.98 && !c.fuse) c.fuse = 4; // rozbite auto płonie i wybucha, potem gracz dostaje nowe
   if (c.fuse > 0 && (c.fuse -= dt) <= 0) { c.fuse = 0; c.dmg = 0; blast(w, c.x, c.y, c.z, c); emit(w, 'nowe', c); respawn(w, c); return; }
   if (track.free && !c.power && (c.charge -= dt * (c.wings ? 1.5 : 1)) <= 0) c.power = 'turbo';
-  if (track.free && !c.bot && input.use && !c.usePrev && free && c.air && !c.wings) { c.wings = true; c.safe = 0; if (!brake) emit(w, 'wings', c, { power: 1 }); } // w powietrzu: najpierw skrzydła, potem turbo
+  if (c.robot) { if (input.use && !c.usePrev && free && !c.air) { c.vy = 25; c.y += 0.5; c.air = true; c.airTime = 0; c.from = [c.x, c.z]; c.cios = true; emit(w, 'jump', c, { power: c.vy }); } }
+  else if (track.free && !c.bot && input.use && !c.usePrev && free && c.air && !c.wings) { c.wings = true; c.safe = 0; if (!brake) emit(w, 'wings', c, { power: 1 }); } // w powietrzu: najpierw skrzydła, potem turbo
   else if (track.free && !c.bot && input.use && !c.usePrev && free && !c.air && c.boost > 0 && c.speed > 14) { c.vy = clamp(14 + c.speed * 0.16, 15, 32); c.y += 0.5; c.air = true; c.airTime = 0; c.from = [c.x, c.z]; emit(w, 'jump', c, { power: c.vy }); } // drugie wciśnięcie w trakcie turbo: skok z miejsca
   else if (input.use && !c.usePrev && c.finish === null) { usePower(w, c); if (!c.power) c.charge = CHARGE; }
   c.usePrev = !!input.use;

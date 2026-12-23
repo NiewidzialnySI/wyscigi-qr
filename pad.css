@@ -52,3 +52,7 @@ body[data-mode=touch] #pad { grid-template: "head head head head" auto "steer st
 #ulicabox button { font-size: 18px; padding: 10px 16px; } #zamknij { background: #3b3d49; color: var(--paper); }
 @media (max-width: 480px) { #ulicabox { grid-template-columns: 1fr 1fr; } #ulicabox input { grid-column: 1 / -1; } }
 #join a { color: var(--go); }
+
+#wiecej { padding: 10px 14px; font-size: 17px; background: #3b3d49; color: var(--paper); }
+#wiecejbox { position: fixed; top: 70px; right: 10px; z-index: 4; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px; border-radius: 14px; background: #101117; box-shadow: 0 6px 24px #000a; } #wiecejbox[hidden] { display: none; }
+#wiecejbox button { background: #3b3d49; color: var(--paper); font-size: 20px; min-height: 60px; }

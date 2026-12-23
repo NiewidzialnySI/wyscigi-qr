@@ -164,17 +164,17 @@ function atlas() {
 }
 
 /** Jeden materiał na całe auto. Bez instancji lakier ma kolor `color`; światła reguluje userData.lampy (x: przód, y: tył). */
-export function carMaterial(color = '#fff') {
-  const { kolor, maska } = atlas(), lampy = { value: new THREE.Vector2(0.3, 0.7) }, m = new THREE.MeshPhysicalMaterial({ color, roughness: 0.3, metalness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.45, side: THREE.DoubleSide }); m.userData.lampy = lampy.value;
+export function carMaterial(color = '#fff', szyby = '') { // szyby: 'bez' wycina okna, 'same' rysuje tylko okna jako przezroczyste
+  const { kolor, maska } = atlas(), lampy = { value: new THREE.Vector2(0.3, 0.7) }, m = new THREE.MeshPhysicalMaterial({ color, roughness: 0.3, metalness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.45, side: THREE.DoubleSide }); m.userData.lampy = lampy.value; if (szyby === 'same') Object.assign(m, { transparent: true, depthWrite: false });
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, { uKolor: { value: kolor }, uMaska: { value: maska }, uLampy: lampy });
     s.vertexShader = 'attribute vec3 base; attribute vec2 look; varying vec3 vBase; varying vec2 vLook; varying vec2 vDet; varying vec3 vPaint;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vBase = base; vLook = look; vDet = uv; vPaint = vec3(1.);\n #ifdef USE_INSTANCING_COLOR\n vPaint = instanceColor;\n #endif');
     s.fragmentShader = 'uniform sampler2D uKolor; uniform sampler2D uMaska; uniform vec2 uLampy; varying vec3 vBase; varying vec2 vLook; varying vec2 vDet; varying vec3 vPaint;\n' + s.fragmentShader
-      .replace('#include <color_fragment>', 'vec3 kTex = texture2D(uKolor, vDet).rgb, mTex = texture2D(uMaska, vDet).rgb; float tex = step(1.5, vLook.y), lak = mix(vLook.y, mTex.r, tex); vec3 lakier = vPaint * diffuse; diffuseColor.rgb = mix(vBase, kTex, tex) * mix(vec3(1.), lakier, lak);')
+      .replace('#include <color_fragment>', 'vec3 kTex = texture2D(uKolor, vDet).rgb, mTex = texture2D(uMaska, vDet).rgb; float tex = step(1.5, vLook.y), lak = mix(vLook.y, mTex.r, tex); vec3 lakier = vPaint * diffuse; diffuseColor.rgb = mix(vBase, kTex, tex) * mix(vec3(1.), lakier, lak);' + (szyby ? ` { float py = mod((1. - vDet.y) * ${TH}., ${ROW}.); bool okno = tex > .5 && mTex.r < .1 && mTex.g < .1 && mTex.b < .05 && py > ${LOW}. && py < ${LOW + CAB}.; if (${szyby === 'bez' ? 'okno' : '!okno'}) discard; ${szyby === 'same' ? 'diffuseColor = vec4(.02, .03, .035, .32);' : ''} }` : ''))
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(vLook.x, mTex.g, tex);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += tex * kTex * (smoothstep(.7, .95, mTex.b) * uLampy.y + smoothstep(.3, .5, mTex.b) * (1. - smoothstep(.55, .75, mTex.b)) * uLampy.x);')
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.clearcoat *= step(roughnessFactor, .4);')
       .replace('#include <opaque_fragment>', 'if (dot(totalEmissiveRadiance, vec3(1.)) < .01) outgoingLight = min(outgoingLight, vec3(1.3));\n #include <opaque_fragment>');
   };
-  m.customProgramCacheKey = () => 'auto2'; return m;
+  m.customProgramCacheKey = () => 'auto2' + szyby; return m;
 }

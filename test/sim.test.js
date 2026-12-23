@@ -131,3 +131,10 @@ test('jazda swobodna: drugie wciśnięcie w trakcie turbo wybija auto z płaskie
   drive(w, { gas: true, use: true }, 0.05); drive(w, { gas: true }, 0.1); assert.ok(c.boost > 0 && !c.air, `turbo ${c.boost} ${c.speed}`); drive(w, { gas: true, use: true }, 0.05); assert.ok(c.air && c.vy > 10, `wybicie ${c.air} ${c.vy} ${c.speed}`);
   let top = 0; drive(w, { gas: true }, 0.5, q => { top = Math.max(top, q.hop); }); assert.ok(top > 6, `wysokość ${top}`); drive(w, { use: true }, 0.05); assert.ok(c.wings);
 });
+
+test('robot biega, skacze i wraca do postaci auta', async () => {
+  const { PIESZO } = await import('../js/auta.js'), w = createWorld(FREE, Infinity, seeded(3)), c = createCar(FREE, 0, null, { x: 790, z: 600, a: 0 }); w.cars.push(c);
+  c.spec = PIESZO; c.robot = true; c.mass = 4; let szczyt = 0; const y0 = c.y;
+  for (let i = 0; i < 200; i++) step(w, new Map([[0, { steer: 0, gas: true, brake: false, use: i === 60 }]])), szczyt = Math.max(szczyt, c.hop ?? 0);
+  assert.ok(szczyt > 5, `skok ${szczyt}`); assert.ok(Math.abs(c.speed * 1.8) < 95); assert.ok(!c.wings); assert.ok(Number.isFinite(c.y - y0));
+});

@@ -144,6 +144,7 @@ function paint() {
   if (!s || s.full) return;
   $('auto').hidden = !s.free && s.phase !== 'lobby'; if (s.auto && document.activeElement !== $('auto')) $('auto').value = s.auto;
   $('gdzie').hidden = !(s.free && s.phase === 'race' && !s.waiting);
+  $('wiecej').hidden = s.phase !== 'race' || s.waiting; if ($('wiecej').hidden) $('wiecejbox').hidden = true;
   const menu = s.phase === 'lobby' || s.phase === 'results'; $('wybor').hidden = !menu;
   for (const k of ['swobodna', 'wyscig']) $(k).disabled = !!s.load;
   $('koniec').hidden = !(s.free && s.phase === 'race'); if ($('koniec').hidden) sure(false);
@@ -162,6 +163,8 @@ $('auto').append(...AUTA.map(a => new Option(`${a.name}, ${a.kmh} km/h`, a.id)))
 $('auto').addEventListener('change', () => { conn?.open && conn.send({ t: 'auto', k: $('auto').value }); $('auto').blur(); });
 $('gdzie').addEventListener('click', () => { $('ulicabox').hidden = false; $('cel').value = ''; $('cel').focus(); loadUlice().then(l => { if (!$('ulice').children.length) $('ulice').append(...l.map(n => new Option('', n))); }).catch(e => console.warn(e)); });
 $('ulicabox').addEventListener('submit', e => { e.preventDefault(); const n = $('cel').value.trim(); if (n && conn?.open) conn.send({ t: 'ulica', n }); $('ulicabox').hidden = true; $('cel').blur(); });
+$('wiecej').addEventListener('click', () => { $('wiecejbox').hidden = !$('wiecejbox').hidden; });
+for (const b of document.querySelectorAll('[data-k]')) b.addEventListener('click', () => { conn?.open && conn.send({ t: 'sprzet', k: b.dataset.k }); });
 $('zamknij').addEventListener('click', () => { $('ulicabox').hidden = true; $('cel').blur(); });
 for (const m of ['swobodna', 'wyscig']) $(m).addEventListener('click', () => { note = ''; chce = { m, until: performance.now() + 15000 }; conn?.open && conn.send({ t: 'start', m }); info('Startuję…'); });
 // Koniec jazdy dotyczy wszystkich graczy, więc trzeba stuknąć dwa razy

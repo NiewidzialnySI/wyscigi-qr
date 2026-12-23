@@ -73,6 +73,8 @@ export const sfx = {
   block: () => play('hit', { vol: 0.35, rate: 1.5 }), bump: p => play(p > 16 ? 'hit' : 'scrape', { vol: Math.min(0.9, 0.12 + p * 0.022), rate: 1.12 - Math.min(0.3, p * 0.008) }),
   crash: p => { play('hit', { vol: Math.min(1, 0.3 + p * 0.016), rate: 0.95 - Math.min(0.3, p * 0.006) }); if (p > 22) play('blast', { vol: Math.min(0.35, p * 0.006), rate: 2.2 }); },
   smash: p => play('hit', { vol: Math.min(0.8, 0.2 + p * 0.012), rate: 1.35 }), horn: () => { note(415, 0.45, { vol: 0.09 }); note(523, 0.45, { vol: 0.08 }); },
+  drzwi: on => play('thud', { vol: 0.22, rate: on ? 1.9 : 1.35 }), klik: () => note(1320, 0.06, { vol: 0.07 }),
+  zmiana: () => { for (let i = 0; i < 6; i++) note(150 + i * 70, 0.13, { vol: 0.09, at: i * 0.13, to: 90 + i * 40 }); rush(300, 2600, 0.9, 1.1, 3); play('hit', { vol: 0.4, rate: 0.6 }); },
   land: p => play('thud', { vol: Math.min(0.7, 0.1 + p * 0.03) }), finish: () => [523, 659, 784, 1047].forEach((f, i) => note(f, i === 3 ? 0.8 : 0.3, { vol: 0.15, at: i * 0.13 })),
 };
 

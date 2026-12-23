@@ -79,6 +79,8 @@ export function createView(canvas) {
   }
   return {
     renderer,
+    /** Przygotowuje materiały jeszcze na ekranie ładowania, żeby nic nie zacinało się przy pierwszym pokazaniu. */
+    async warm(scene) { const cam = new THREE.PerspectiveCamera(); cam.layers.enable(1); const was = renderer.getRenderTarget(); renderer.setRenderTarget(rt); let p; try { p = renderer.compileAsync(scene, cam); } finally { renderer.setRenderTarget(was); } await Promise.race([p, new Promise(r => setTimeout(r, 5000))]); },
     /** Ręczne przełączniki do porównań obrazu. */
     set: o => { if ('ao' in o) useAo = o.ao; if ('scale' in o) scale = o.scale; if ('fxaa' in o) useFxaa = o.fxaa; },
     info: () => ({ W, H, scale, useBloom, useAo, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }),

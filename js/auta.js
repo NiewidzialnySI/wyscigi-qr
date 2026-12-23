@@ -3,6 +3,7 @@ const s = (kmh, a, hold = 46) => ({ v: kmh / 1.8, a, bv: kmh / 1.8 * 1.28, ba: a
 /** Model `concept` to osobny plik, reszta pochodzi z Kenney Car Kit. */
 export const AUTA = [
   { id: 'szybkie', name: 'Szybkie', kmh: 200, file: 'concept', spec: { v: 111, a: 52, bv: 139, ba: 78, b: 88, g: 66 } },
+  { id: 'robot', name: 'Robot', kmh: 190, robot: true, spec: s(190, 50, 66), mass: 1.5 },
   { id: 'rc', name: 'RC', kmh: 100, spec: null },
   { id: 'futuro', name: 'Futuro', kmh: 230, file: 'race-future', spec: s(230, 56, 70) },
   { id: 'bolid', name: 'Bolid', kmh: 210, file: 'race', spec: s(210, 54, 72) },
@@ -17,5 +18,7 @@ export const AUTA = [
   { id: 'samolot', name: 'Samolot', kmh: 300, fly: 'samolot', spec: { ...s(300, 40), fly: 'samolot' } },
   { id: 'dron', name: 'Dron', kmh: 110, fly: 'dron', spec: { ...s(110, 50), fly: 'dron' }, mass: 0.5 },
 ];
+/** Osiągi na nogach: biegnie do 80 km/h, za to skręca prawie w miejscu. */
+export const PIESZO = { ...s(80, 46, 90), b: 90 };
 export const auto = id => AUTA.find(a => a.id === id) ?? AUTA.find(a => a.id === 'rc');
 export const nextAuto = id => AUTA[(AUTA.indexOf(auto(id)) + 1) % AUTA.length].id;

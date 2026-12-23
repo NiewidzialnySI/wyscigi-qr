@@ -151,3 +151,8 @@ body[data-phase=count] aside, body[data-phase=race] aside, body[data-phase=resul
 #pokojw { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } #pokojkod { flex: 1 1 auto; font-size: 1.7em; letter-spacing: .12em; user-select: text; -webkit-user-select: text; } #pokojw :is(p, ul) { flex: 1 1 100%; overflow-wrap: anywhere; } #pokojludzie { padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px 14px; font-weight: 700; }
 .telefon #pokoj input { font-size: 16px; }
 @media (orientation: portrait) { .telefon .mini { top: calc(56px + env(safe-area-inset-top)); } .telefon .tl { top: calc(54px + env(safe-area-inset-top)); } .telefon .bl { top: calc(82px + env(safe-area-inset-top)); } .telefon #bar { gap: 4px; } .telefon #bar button { padding: 10px 9px; } }
+
+/* Panel „Więcej” pod paskiem */
+#wiecejbox { position: fixed; top: 54px; left: 50%; transform: translateX(-50%); z-index: 4; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 8px; border-radius: 12px; background: #15161ce8; } #wiecejbox[hidden] { display: none; }
+#wiecejbox button { padding: 12px 16px; background: #383b48; color: var(--paper); font-size: 15px; white-space: nowrap; } #wiecejbox button:hover { background: #4a4d5a; } #wiecejbox kbd { margin: 0 0 0 5px; font-size: .85em; }
+body:is([data-phase=lobby], [data-phase=results]) #wiecejbox { display: none; } .telefon #wiecejbox { top: calc(56px + env(safe-area-inset-top)); } .telefon #wiecejbox kbd { display: none; }

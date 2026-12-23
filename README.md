@@ -92,3 +92,11 @@ Pokój łączy do 9 urządzeń w jednej jeździe swobodnej (`js/ekipa.js`, `grup
 ## Gra na samym telefonie
 
 Na urządzeniu dotykowym strona główna sama włącza sterowanie na ekranie (`js/telefon.js`), kciukiem albo przechyłem, oraz lżejszą grafikę. `?ekran=1` wymusza tryb dużego ekranu z kodem QR, a `?telefon=1` pozwala obejrzeć tryb telefonu na komputerze.
+
+## Auta: LED-y, drzwi, kabina i robot
+
+`L` włącza światła pod autem (kolor gracza, zmienne kolory, wyłączone), `O` otwiera drzwi, `V` przełącza widok z kabiny. Na telefonie są te same przyciski pod „Więcej”. Wnętrza i drzwi powstają w kodzie (`js/wnetrze.js`): karoseria jest cięta wzdłuż szczelin drzwi, a okna rysowane osobno jako przezroczyste. Auto „Robot” (`js/robot.js`) po wciśnięciu `R` wstaje, biega i skacze.
+
+## Pogoda, pora dnia i trasy
+
+`P` zmienia pogodę (sucho, deszcz, śnieg, gołoledź) razem z przyczepnością, `N` porę dnia. Trasy wyścigów biegną po prawdziwych jezdniach; układa je `node tools/trasy.mjs --zapisz`.
