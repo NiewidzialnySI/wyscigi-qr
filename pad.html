@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Pilot – Wyścigi QR</title>
+<meta name="theme-color" content="#23242e">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="pad.css">
+</head>
+<body data-view="join">
+<form id="join">
+  <h1>Wyścigi QR</h1>
+  <label for="name">Twoje imię</label>
+  <input id="name" maxlength="12" autocomplete="off" enterkeyhint="go" required>
+  <fieldset>
+    <legend>Sterowanie</legend>
+    <label><input type="radio" name="mode" value="tilt" checked><span>Przechył telefonu</span></label>
+    <label><input type="radio" name="mode" value="touch"><span>Palcem po ekranie</span></label>
+  </fieldset>
+  <button>Dołącz</button>
+  <p id="msg" role="status"></p>
+</form>
+<div id="pad">
+  <header>
+    <b id="who"></b>
+    <span id="info" role="status">Łączę…</span>
+    <select id="auto" aria-label="Auto" hidden></select>
+    <button id="start" hidden>Start</button>
+  </header>
+  <div id="gauge" aria-hidden="true"><i></i></div>
+  <div id="steer" aria-label="Kierownica"><i></i></div>
+  <div id="brake" class="pedal">Hamulec</div>
+  <div id="use" class="pedal empty">Moc</div>
+  <div id="gas" class="pedal">Gaz</div>
+</div>
+<script src="vendor/peerjs.min.js"></script>
+<script type="module" src="js/pad.js"></script>
+</body>
+</html>

@@ -1,0 +1,468 @@
+import * as THREE from 'three';
+import { FREE, TRACKS as RACES } from './tracks.js';
+import * as plan from './plan.js';
+import { loadZnaki, signCircles } from './pojazdy.js';
+import { loadRuch } from './ruch.js';
+import { atFuel, loadSklepy, shopWalls } from './sklepy.js';
+import { ZNAKI, drawPin } from './znaki.js';
+import { MIEJSCA, height, inBuilding, loadTerrain, loadThings, place, street, setExtra, tileAt } from './miasto.js';
+import { AUTA, auto, nextAuto } from './auta.js';
+import { createTraffic, loadDrogi } from './ulica.js';
+import { POWERS, STEP, createCar, createWorld, lapOf, rank, step } from './sim.js';
+import { buildWorld } from './world3d.js';
+import { makeCar, makeParticles, makeShots, makeSkids } from './fx.js';
+import { createView, layout } from './view.js';
+import * as audio from './audio.js';
+
+const TRACKS = [...RACES, FREE];
+const $ = id => document.getElementById(id);
+const COLORS = ['#e8301f', '#1f74f0', '#ffc21f', '#17b978', '#f06ab8', '#eceff2'];
+const BOTS = ['Zenek', 'Grażyna', 'Mirek', 'Halina', 'Sebek', 'Bożena'];
+const PREFIX = 'wyscigi-qr-', AWAY_MS = 2500, DROP_MS = 12000, FINISH_WAIT = 25;
+
+const players = new Map(); // id telefonu -> gracz
+let phase = 'lobby';       // lobby | count | race | results
+let trackIx = Math.max(0, TRACKS.findIndex(t => t.id === sessionStorage.tor)), countdown = 0, firstFinish = null, seq = 0, resultsAt = 0;
+let ready = false, sim, stage, racers = []; // racers: { car, model, name, color, player }
+
+/* ---------- pokój ---------- */
+
+function newCode() {
+  const abc = 'abcdefghjkmnpqrstuvwxyz23456789';
+  return Array.from(crypto.getRandomValues(new Uint32Array(6)), v => abc[v % abc.length]).join('');
+}
+
+function openRoom(code = sessionStorage.room || newCode()) {
+  let ready = false;
+  const me = new Peer(PREFIX + code);
+  me.on('open', () => {
+    ready = true;
+    sessionStorage.room = code; // po odświeżeniu strony kod QR zostaje ten sam
+    const url = new URL(`pad.html#${code}`, location.href).href, qr = qrcode(0, 'M');
+    qr.addData(url); qr.make();
+    $('qr').innerHTML = qr.createSvgTag({ cellSize: 4, margin: 12, scalable: true });
+    $('qr').href = url;
+    $('status').textContent = ['localhost', '127.0.0.1'].includes(location.hostname)
+      ? 'Strona działa lokalnie, więc telefon nie otworzy tego kodu. Kliknij kod, żeby otworzyć pilota tutaj.'
+      : 'Zeskanuj kod telefonem. Telefon będzie pilotem.';
+  });
+  me.on('connection', accept);
+  me.on('disconnected', () => { if (!me.destroyed) setTimeout(() => !me.destroyed && me.disconnected && me.reconnect(), 1500); });
+  me.on('error', e => {
+    console.warn('peer', e.type, e.message);
+    if (e.type === 'unavailable-id' && !ready) { me.destroy(); openRoom(newCode()); }
+    else if (!ready) {
+      const old = e.type === 'browser-incompatible';
+      $('status').textContent = old ? 'Ta przeglądarka nie obsługuje WebRTC. Otwórz stronę w Chrome, Edge, Firefoksie lub Safari.' : 'Nie udało się utworzyć pokoju. Sprawdź internet, próbuję ponownie…';
+      if (!old) { me.destroy(); setTimeout(() => openRoom(code), 4000); }
+    }
+  });
+}
+
+function accept(conn) {
+  let player = null;
+  conn.on('data', msg => {
+    if (!msg || typeof msg !== 'object') return;
+    if (msg.t === 'hello') {
+      const id = String(msg.id).slice(0, 40);
+      player = players.get(id);
+      if (!player) {
+        const slot = COLORS.findIndex((_, i) => ![...players.values()].some(p => p.slot === i));
+        if (slot < 0) return conn.send({ t: 'full' });
+        player = { id, slot, color: COLORS[slot], racer: null, input: {} };
+        players.set(id, player);
+      }
+      if (player.conn && player.conn !== conn) player.conn.close();
+      Object.assign(player, { conn, inputSeq: -1, seen: performance.now(), name: String(msg.name || '').trim().slice(0, 12) || `Gracz ${player.slot + 1}` });
+      if (phase === 'race' && sim.track.free && !player.racer) joinRide(player);
+      sendState(player); drawPanel();
+    } else if (player && player.conn === conn) {
+      player.seen = performance.now();
+      if (msg.t === 'in' && msg.n > player.inputSeq) { // kanał nie gwarantuje kolejności
+        player.inputSeq = msg.n;
+        player.input = { steer: Number(msg.s) || 0, gas: !!msg.g, brake: !!msg.b, use: !!msg.u };
+      } else if (msg.t === 'start') start();
+      else if (msg.t === 'auto') { swapCar(player, msg.k); sendState(player); }
+      else if (msg.t === 'bye') conn.close();
+    }
+  });
+  conn.on('close', () => { if (player?.conn === conn) player.seen = Math.min(player.seen, performance.now() - AWAY_MS - 1); });
+  conn.on('error', e => console.warn('conn', e.type));
+}
+
+/* ---------- gracze przy komputerze: klawiatura i pady ---------- */
+
+const KEYS = [{ left: 'KeyA', right: 'KeyD', gas: 'KeyW', brake: 'KeyS', use: 'Space' }, { left: 'ArrowLeft', right: 'ArrowRight', gas: 'ArrowUp', brake: 'ArrowDown', use: 'Enter' }];
+const down = new Set(), playing = () => phase === 'race' || phase === 'count';
+const gameKeys = new Set(KEYS.flatMap(k => Object.values(k)));
+for (const ev of ['keydown', 'keyup']) addEventListener(ev, e => {
+  if (!gameKeys.has(e.code) || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (ev === 'keyup') down.delete(e.code);
+  if (!playing() || ![...players.values()].some(p => p.local)) return;
+  e.preventDefault(); if (ev === 'keydown') down.add(e.code);
+});
+addEventListener('keydown', e => { if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || !['KeyC', 'Slash'].includes(e.code)) return; const p = players.get(e.code === 'Slash' && players.has('klawisze-1') ? 'klawisze-1' : 'klawisze-0'); if (p && playing()) swapCar(p); });
+addEventListener('blur', () => down.clear());
+function addLocal(id, name, extra) {
+  const slot = COLORS.findIndex((_, i) => ![...players.values()].some(p => p.slot === i)); if (slot < 0 || players.has(id)) return;
+  const p = { id, slot, color: COLORS[slot], racer: null, input: {}, local: true, seen: Infinity, name, turn: 0, auto: picked('auto'), ...extra };
+  players.set(id, p); if (phase === 'race' && sim.track.free) joinRide(p);
+}
+const kick = id => { const p = players.get(id); if (p) p.seen = -Infinity; }; // sweep() posprząta
+/** Ustawia liczbę graczy przy klawiaturze. Jeden gracz może używać obu zestawów klawiszy. */
+function setKeyboard(n) {
+  for (let i = 0; i < 2; i++) i < n ? addLocal(`klawisze-${i}`, i ? 'Strzałki' : n > 1 ? 'WASD' : 'Gracz PC', { keys: i }) : players.has(`klawisze-${i}`) && !playing() && players.delete(`klawisze-${i}`);
+  const p = players.get('klawisze-0'); if (p) p.name = n > 1 ? 'WASD' : 'Gracz PC';
+  document.querySelector(`[name=keyboard][value="${n}"]`).checked = true; drawPanel();
+}
+document.getElementById('auta').addEventListener('change', () => { for (const p of players.values()) if (p.keys !== undefined) p.auto = picked('auto'); });
+function readLocal(dt) {
+  const pads = navigator.getGamepads?.() ?? [];
+  for (const g of pads) if (g && g.connected && !players.has(`pad-${g.index}`) && g.buttons.some(b => b.pressed)) addLocal(`pad-${g.index}`, `Pad ${g.index + 1}`, { pad: g.index });
+  for (const p of players.values()) {
+    if (p.pad !== undefined) {
+      const g = pads[p.pad]; if (!g) { kick(p.id); continue; }
+      const b = i => g.buttons[i]?.value > 0.15; if (b(3) && !p.swap) swapCar(p); p.swap = b(3); const x = g.axes[0] ?? 0;
+      p.input = { steer: b(14) ? -1 : b(15) ? 1 : Math.abs(x) < 0.12 ? 0 : x * Math.abs(x) ** 0.4, gas: b(7) || b(0), brake: b(6) || b(1), use: b(2) || b(5) };
+    } else if (p.keys !== undefined) {
+      const sets = players.has('klawisze-1') ? [KEYS[p.keys]] : KEYS, on = k => sets.some(s => down.has(s[k])), to = on('right') - on('left');
+      // Klawisz jest zero-jedynkowy, więc kierownica dochodzi płynnie, a wraca szybciej
+      const rate = (to === 0 || to * p.turn < 0 ? 9 : 4.5) * dt; p.turn += Math.max(-rate, Math.min(rate, to - p.turn));
+      p.input = { steer: p.turn, gas: on('gas'), brake: on('brake'), use: on('use') };
+    }
+  }
+}
+
+const isAway = p => performance.now() - p.seen > AWAY_MS;
+const present = () => [...players.values()].filter(p => !isAway(p));
+const order = () => rank(sim.cars).map(c => racers.find(r => r.car === c));
+
+function sendState(p, list = order()) {
+  if (!p.conn?.open) return;
+  const c = p.racer?.car;
+  p.conn.send({
+    t: 'st', n: ++seq, phase, color: p.color, name: p.name, laps: sim.laps, count: Math.ceil(countdown),
+    waiting: phase !== 'lobby' && !c, pos: list.indexOf(p.racer) + 1, of: list.length, lap: c ? lapOf(sim, c) : 0,
+    time: c?.finish ?? null, power: c?.power ?? null, powerName: POWERS[c?.power] ?? null, hit: !!c && c.spin > 0, jam: !!c && c.jam > 0, free: !!sim.track.free, auto: auto(p.auto).id, street: c?.street ?? '',
+  });
+}
+
+/* ---------- scena ---------- */
+
+const view = createView($('view'));
+/** Miejsca startu w jeździe swobodnej: jedno za drugim na najbliższej ulicy. */
+const startPlace = () => place(...MIEJSCA[+picked('place')].slice(1));
+function parkAt(i) {
+  const [x, z] = startPlace(), s = street(x, z) ?? { x, z, a: 0 }, d = 7 * i, side = i % 2 ? 1.7 : -1.7;
+  return { x: s.x - Math.cos(s.a) * d - Math.sin(s.a) * side, z: s.z - Math.sin(s.a) * d + Math.cos(s.a) * side, a: s.a };
+}
+let loading = 0;
+async function loadTrack(ix) {
+  const mine = ++loading, track = TRACKS[ix]; ready = false;
+  trackIx = ix; sessionStorage.tor = track.id; $('loading').textContent = 'Wczytuję Bydgoszcz…'; $('loading').hidden = false;
+  for (const e of document.querySelectorAll('.race')) e.hidden = !!track.free; $('places').hidden = !track.free;
+  await new Promise(f => setTimeout(f, 30)); // najpierw napis, potem budowanie
+  if (mine !== loading) return;
+  stage?.world.dispose(); racers.forEach(r => r.model.dispose()); racers = [];
+  const world = buildWorld(track, view.renderer);
+  stage = { world, scene: world.scene, shots: makeShots(world.scene), parts: makeParticles(world.scene), skid: makeSkids(world.scene) };
+  try { await world.ready([track.free ? startPlace() : [track.pts[0].x, track.pts[0].z]]); } catch (e) { console.error(e); }
+  if (mine !== loading) return;
+  if (!track.free) drawMapBase();
+  toLobby(); ready = true; last = performance.now(); $('loading').hidden = true;
+}
+
+function addRacer(car, player, slot, name) {
+  const kind = player ? auto(player.auto) : auto(['szybkie', 'sedan', 'hatchback', 'suv', 'kombi', 'rc'][slot % 6]); car.spec = kind.spec; car.mass = kind.mass; const model = makeCar(COLORS[slot], name, slot + 1, kind);
+  model.beam.visible = false; model.night = !!stage.world.theme.dusk; stage.scene.add(model.root); sim.cars.push(car);
+  const r = { car, model, name, color: COLORS[slot], player, prev: { x: car.x, y: car.y, z: car.z, a: car.a } };
+  if (player) { player.racer = r; player.input = {}; player.cam = null; }
+  racers.push(r); return r;
+}
+/** Ustawia auta: gracze, potem boty. W lobby jadą same boty jako tło. */
+function setGrid(humans, total, laps) {
+  racers.forEach(r => { stage.scene.remove(r.model.root); r.model.dispose(); });
+  players.forEach(p => { p.racer = null; });
+  const track = TRACKS[trackIx], n = track.free ? Math.max(1, humans.length) : Math.max(humans.length, total);
+  sim = createWorld(track, laps); racers = []; if (track.free) sim.traffic = createTraffic();
+  const freeColors = COLORS.map((_, i) => i).filter(i => !humans.some(p => p.slot === i)), names = [...BOTS].sort(() => Math.random() - 0.5);
+  for (let i = 0; i < n; i++) {
+    const player = humans[i - (n - humans.length)] ?? null; // ludzie startują z tyłu, będzie kogo gonić
+    const slot = player ? player.slot : freeColors.shift();
+    addRacer(createCar(track, i, player ? null : { lane: Math.random() * 1.6 - 0.8, skill: 0.88 + Math.random() * 0.08 }, track.free ? parkAt(i) : null), player, slot, player ? player.name : track.free ? '' : names[i]);
+  }
+}
+/** Dołączenie w trakcie jazdy swobodnej: auto staje obok kogoś, kto już jeździ. */
+function joinRide(player) {
+  const c = racers.find(r => r.player)?.car;
+  addRacer(createCar(sim.track, racers.length, null, c ? { ...c.home[0] } : parkAt(racers.length)), player, player.slot, player.name);
+  views = racers.filter(r => r.player).map(r => r.player); buildHud();
+}
+/** Nowy model auta gracza, od razu bez wgnieceń. */
+function remodel(r) {
+  const kind = auto(r.player.auto); stage.scene.remove(r.model.root); r.model.dispose(); r.car.spec = kind.spec; r.car.mass = kind.mass; r.car.dmg = 0; r.model = makeCar(r.color, r.name, r.player.slot + 1, kind); r.model.beam.visible = false; r.model.night = !!stage.world.theme.dusk; stage.scene.add(r.model.root);
+}
+/** Zmiana auta na następne albo na wskazane. W jeździe swobodnej działa od razu. */
+function swapCar(p, id = nextAuto(p.auto)) {
+  if (sim.track.free || !playing()) p.auto = auto(id).id; const r = p.racer; if (p.keys === 0) document.querySelector(`[name=auto][value="${p.auto}"]`).checked = true;
+  if (r && sim.track.free && playing()) remodel(r);
+}
+const demo = () => setGrid([], 5, Infinity);
+
+function start() {
+  if (!present().length) setKeyboard(1); // nikt nie zeskanował kodu: gramy na klawiaturze
+  document.activeElement?.blur(); down.clear();
+  const humans = present();
+  if (!ready || (phase !== 'lobby' && phase !== 'results') || !humans.length) return;
+  setGrid(humans, Math.min(COLORS.length, humans.length + (+picked('bots'))), sim.track.free ? Infinity : +picked('laps'));
+  countdown = sim.track.free ? 0.2 : 3.4; firstFinish = null; phase = 'count'; views = humans; buildHud(); drawPanel();
+}
+function toLobby() { phase = 'lobby'; views = []; demo(); buildHud(); drawPanel(); audio.quiet(); }
+
+/* ---------- przebieg gry ---------- */
+
+const inputs = new Map();
+let beeped = 9;
+function tick(dt) {
+  racers.forEach(r => { const { x, y, z, a } = r.car; r.prev = { x, y, z, a }; });
+  if (phase === 'count') {
+    countdown -= dt;
+    const n = Math.ceil(countdown); if (n !== beeped && n <= 3 && n > 0) audio.sfx.beep(); beeped = n;
+    if (countdown <= 0) { countdown = 0; phase = 'race'; audio.sfx.go(); if (sim.track.free) for (const p of present()) if (!p.racer) joinRide(p); }
+    return;
+  }
+  inputs.clear(); readLocal(dt);
+  for (const r of racers) if (r.player) inputs.set(r.car.slot, isAway(r.player) ? {} : r.player.input);
+  sim.now = clock; step(sim, inputs, dt);
+  handleEvents();
+  if (phase !== 'race' || sim.track.free) return;
+  const people = racers.filter(r => r.player);
+  if (firstFinish === null && people.some(r => r.car.finish !== null)) firstFinish = sim.time;
+  if (people.every(r => r.car.finish !== null || isAway(r.player)) || (firstFinish !== null && sim.time - firstFinish > FINISH_WAIT)) {
+    phase = 'results'; resultsAt = performance.now(); views = []; buildHud(); drawPanel(); audio.quiet();
+  }
+}
+
+function handleEvents() {
+  const P = stage.parts, dust = '#b8b0a6';
+  for (const e of sim.events.splice(0)) {
+    const r = racers.find(q => q.car.slot === e.slot && e.type !== 'fizzle'), loud = phase === 'race' && (r?.player || ['boom', 'emp'].includes(e.type));
+    if (loud) (audio.sfx[e.type === 'use' ? e.power : e.type === 'pad' ? 'turbo' : e.type === 'wall' ? 'bump' : e.type])?.(e.power);
+    const cam = r?.player?.cam, X = stage.world.props;
+    if (e.type === 'smash') X?.fell(e);
+    if (e.type === 'horn' || (e.type === 'crash' && e.slot === undefined) || (e.type === 'smash' && e.slot === undefined)) { const d = Math.min(...views.map(p => Math.hypot(p.racer.car.x - e.x, p.racer.car.z - e.z))); if (d < 90) audio.sfx[e.type](e.power); }
+    if (e.type === 'dent' && r) { const c = r.car, dx = -(e.nx * Math.cos(c.a) + e.nz * Math.sin(c.a)), dz = -(-e.nx * Math.sin(c.a) + e.nz * Math.cos(c.a)); r.model.dent(dx, dz, e.power); X?.debris(e.x - e.nx, e.y, e.z - e.nz, c.vx, c.vz, e.power > 34 ? ['bumper', 'small', 'plate', 'bolt'] : e.power > 20 ? ['small', 'bolt', 'nut'] : ['bolt'], 0.9); }
+    if (e.type === 'crash') { P.burst(e.x, e.y + 0.9, e.z, 16 + Math.min(30, e.power), { color: '#ffd9a0', power: 5, add: 1, jitter: 16, vy: 7, g: 34, life: 0.6, size: 0.16, grow: 0.04 }); P.burst(e.x, e.y + 1.4, e.z, 14, { color: '#cfe4ea', jitter: 12, vy: 6, g: 34, life: 0.8, size: 0.14, grow: 0.02, alpha: 0.9 }); if (e.power > 16) X?.debris(e.x, e.y, e.z, 0, 0, e.power > 40 ? ['door', 'bumper', 'tire', 'plate', 'small'] : ['bumper', 'small'], 1.9); if (cam) cam.shake = Math.min(1.3, 0.3 + e.power * 0.014); }
+    if (e.type === 'smash') { P.burst(e.x, e.y + 0.8, e.z, 14, { color: '#ffd27a', power: 4, add: 1, jitter: 13, vy: 5, g: 30, life: 0.5, size: 0.15, grow: 0.04 }); if (cam) cam.shake = 0.4; }
+    if (e.type === 'boom' || e.type === 'fizzle') {
+      const k = e.type === 'boom' ? 1 : 0.4;
+      P.burst(e.x, e.y + 0.6, e.z, 34 * k, { color: '#ff8a2a', power: 4, add: 1, jitter: 15, life: 0.55, size: 0.7, grow: 2.6, drag: 3 });
+      P.burst(e.x, e.y + 0.6, e.z, 26 * k, { color: '#2b2624', jitter: 7, vy: 5, life: 1.5, size: 1.4, grow: 5, alpha: 0.55, drag: 2 });
+      P.burst(e.x, e.y + 0.6, e.z, 40 * k, { color: '#ffd9a0', power: 5, add: 1, jitter: 26, vy: 9, g: 38, life: 0.9, size: 0.18, grow: 0.05, drag: 0.6 });
+      if (cam) cam.shake = 1.4;
+    } else if (e.type === 'land') { P.burst(e.x, e.y + 0.2, e.z, Math.min(18, e.power), { color: dust, jitter: 6, vy: 2, life: 0.8, size: 0.7, grow: 2.6, alpha: 0.35, drag: 2.5 }); if (cam) cam.shake = Math.min(0.7, e.power * 0.025); }
+    else if (e.type === 'wall' || e.type === 'bump') { P.burst(e.x, e.y + 0.6, e.z, 12, { color: '#ffd27a', power: 5, add: 1, jitter: 12, vy: 4, g: 30, life: 0.45, size: 0.16, grow: 0.04 }); if (cam) cam.shake = 0.35; }
+    else if (e.type === 'fall') P.burst(e.x, e.y - 2.5, e.z, 60, { color: '#d8ecf2', jitter: 9, vy: 17, g: 32, life: 1.1, size: 0.8, grow: 1.8, alpha: 0.6, drag: 0.8 });
+    else if (e.type === 'pickup') P.burst(e.x, e.y + 1.6, e.z, 22, { color: '#6ff0ff', power: 3, add: 1, jitter: 10, life: 0.5, size: 0.3, grow: 0.05, drag: 2 });
+    else if (e.type === 'use' && e.power === 'emp') { for (let i = 0; i < 70; i++) { const a = (i / 70) * 6.283; P.spawn(e.x, e.y + 0.8, e.z, { color: '#b58cff', power: 4, add: 1, vx: Math.cos(a) * 60, vz: Math.sin(a) * 60, life: 0.7, size: 0.9, grow: 0.3, drag: 1.5 }); } }
+    else if (e.type === 'block') P.burst(e.x, e.y + 0.8, e.z, 26, { color: '#4fe0ff', power: 4, add: 1, jitter: 14, life: 0.5, size: 0.4, grow: 0.05, drag: 2 });
+    else if (e.type === 'finish' && r?.player) for (const c of COLORS) P.burst(e.x, e.y + 3, e.z, 14, { color: c, jitter: 13, vy: 13, g: 16, life: 2, size: 0.34, grow: 0.3, drag: 1.2 });
+  }
+}
+
+function trail(r) {
+  const c = r.car, P = stage.parts, cs = Math.cos(c.a), sn = Math.sin(c.a), bx = c.x - cs * 1.5, bz = c.z - sn * 1.5;
+  if (!c.air && Math.abs(c.speed) > 8) {
+    if (c.slip > 8 || c.spin > 0) { stage.skid(c); if (Math.random() < 0.6) P.spawn(bx, c.y + 0.3, bz, { color: '#d9d6dc', jitter: 1.6, vy: 1.6, life: 0.9, size: 0.6, grow: 2.8, alpha: 0.26, drag: 1.5 }); }
+  }
+  if (c.boost > 0) for (const s of [-0.4, 0.4]) P.spawn(bx - cs * 0.6 - sn * s, c.y + 0.5, bz - sn * 0.6 + cs * s, { color: '#48b4ff', power: 3, add: 1, vx: c.vx * 0.5, vz: c.vz * 0.5, jitter: 1, life: 0.22, size: 0.5, grow: 0.1 });
+  if (c.dmg > 0.45 && Math.random() < c.dmg * 0.4) P.spawn(c.x + cs * 1.3, c.y + 1.1, c.z + sn * 1.3, { color: c.dmg > 0.8 ? '#1f1c1b' : '#8b8a8a', vx: c.vx * 0.4, vz: c.vz * 0.4, jitter: 1.2, vy: 3.5, life: 1.3, size: 0.5, grow: 2.6, alpha: 0.4, drag: 1.2 });
+  if (c.jam > 0 && Math.random() < 0.5) P.spawn(c.x, c.y + 1.4, c.z, { color: '#c39bff', power: 4, add: 1, vx: c.vx, vz: c.vz, jitter: 7, life: 0.25, size: 0.22 });
+}
+
+function sweep() {
+  const now = performance.now();
+  for (const p of players.values()) {
+    const racing = p.racer && (phase === 'count' || phase === 'race');
+    if ((!racing || sim.track.free) && now - p.seen > DROP_MS) {
+      p.conn?.close(); players.delete(p.id);
+      if (racing) { stage.scene.remove(p.racer.model.root); p.racer.model.dispose(); racers = racers.filter(r => r !== p.racer); sim.cars = racers.map(r => r.car); views = views.filter(v => v !== p); if (views.length) buildHud(); else return toLobby(); }
+    }
+  }
+  if (phase === 'results' && (!players.size || now - resultsAt > 45000)) toLobby();
+}
+
+/* ---------- kamery ---------- */
+
+let views = [];
+const demoCam = new THREE.PerspectiveCamera(48, 1, 0.4, 5200);
+const alpha = (rate, dt) => 1 - Math.exp(-rate * dt);
+const wrap = d => Math.atan2(Math.sin(d), Math.cos(d));
+
+function chase(p, pos, dt) {
+  const c = p.racer.car;
+  let k = p.cam;
+  if (!k) k = p.cam = { cam: new THREE.PerspectiveCamera(66, 1, 0.4, 5200), a: c.a, y: pos.y, back: 14, shake: 0, fov: 66 };
+  // Kamera idzie za kierunkiem jazdy, a nie nosa, więc poślizg widać z boku
+  const v = Math.hypot(c.vx, c.vz), want = v > 9 && c.speed > 0 ? Math.atan2(c.vz, c.vx) + wrap(c.a - Math.atan2(c.vz, c.vx)) * 0.45 : c.a;
+  if (c.spin <= 0) k.a += wrap(want - k.a) * alpha(7, dt);
+  k.y += (pos.y - k.y) * alpha(c.air ? 7 : 16, dt);
+  const ahead = height(pos.x + Math.cos(k.a) * 14, pos.z + Math.sin(k.a) * 14) - height(pos.x, pos.z); k.tilt = (k.tilt ?? 0) + ((c.deck || c.air ? 0 : ahead) * 0.38 - (k.tilt ?? 0)) * alpha(5, dt);
+  k.back += ((phase === 'count' ? 6.6 + countdown * 1.6 : 7.4 + v * 0.018 + (c.boost > 0 ? 1.4 : 0)) - k.back) * alpha(4, dt);
+  k.fov += (62 + Math.min(1, v / 80) * 16 + (c.boost > 0 ? 9 : 0) - k.fov) * alpha(5, dt);
+  k.shake = Math.max(0, k.shake - dt * 2.2);
+  if (sim.track.free) for (let d = 1.5; d < k.back; d += 1.2) if (inBuilding(pos.x - Math.cos(k.a) * (d + 0.8), pos.z - Math.sin(k.a) * (d + 0.8))) { k.back = Math.max(2.4, d); break; } // kamera nie wjeżdża w ściany
+  if (sim.traffic) for (let d = 3; d < k.back + 1; d += 1.2) if (sim.traffic.contact(pos.x - Math.cos(k.a) * d, pos.y + 1, pos.z - Math.sin(k.a) * d, 0.8)) { k.back = Math.max(3, d - 1); break; } // ani w auto stojące z tyłu
+  const s = k.shake * k.shake * 0.7, j = () => (Math.random() - 0.5) * s;
+  const x = pos.x - Math.cos(k.a) * k.back, z = pos.z - Math.sin(k.a) * k.back;
+  k.cam.position.set(x + j(), Math.max(k.y + 3.1, stage.world.terrain(x, z) + 2.3) + j(), z + j());
+  k.cam.fov = k.fov; k.cam.lookAt(pos.x + Math.cos(k.a) * 6, k.y + 1.3 + k.tilt, pos.z + Math.sin(k.a) * 6);
+  return k.cam;
+}
+
+let shot = { at: -99, i: 0 }, debugCam = null;
+function cinematic(t) { // kamera telewizyjna przy torze
+  if (t - shot.at > 7) shot = { at: t, i: shot.i + 1 };
+  if (debugCam) { demoCam.fov = 55; demoCam.position.set(...debugCam[0]); demoCam.lookAt(...debugCam[1]); return demoCam; }
+  const lead = order()[phase === 'results' ? 0 : Math.min(1, racers.length - 1)].car, k = t - shot.at, kind = sim.track.free ? 0 : shot.i % 3;
+  if (kind === 0) { const a = lead.a + 2.5 + k * 0.12; demoCam.position.set(lead.x + Math.cos(a) * 8, lead.y + 2.2 + k * 0.2, lead.z + Math.sin(a) * 8); demoCam.fov = 48; }
+  else if (kind === 1) {
+    if (!shot.p) { const tr = sim.track, p = tr.pts[(((Math.round(lead.progress) + 75) % tr.N) + tr.N) % tr.N], s = tr.half + 2.6; shot.p = [p.x - p.s * s, p.y + 5, p.z + p.c * s]; }
+    demoCam.position.set(...shot.p); demoCam.fov = 40;
+  } else { const a = t * 0.07; demoCam.position.set(lead.x + Math.cos(a) * 48, lead.y + 62, lead.z + Math.sin(a) * 48); demoCam.fov = 52; }
+  demoCam.position.y = Math.max(demoCam.position.y, stage.world.terrain(demoCam.position.x, demoCam.position.z) + 1.2);
+  demoCam.lookAt(lead.x, lead.y + 1, lead.z);
+  return demoCam;
+}
+
+/* ---------- interfejs ---------- */
+
+const picked = n => document.querySelector(`[name=${n}]:checked`).value;
+const fmt = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
+const el = (tag, cls, text = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
+const set = (e, t) => { if (e.textContent !== String(t)) e.textContent = t; };
+
+function buildHud() {
+  const hud = $('hud'), [cols, rows] = layout(views.length);
+  hud.replaceChildren(); hud.style.gridTemplate = `repeat(${rows},1fr)/repeat(${cols},1fr)`;
+  hud.dataset.n = views.length;
+  for (const p of views) {
+    const cell = el('div', 'cell'); cell.style.setProperty('--c', p.color);
+    p.hud = { pos: el('b', 'pos'), of: el('span', 'of'), name: el('span', 'who', p.name), lap: el('span', 'lap'), power: el('div', 'power'), msg: el('div', 'msg'), speed: el('span', 'speed'), mini: el('canvas', 'mini'), cell };
+    p.hud.mini.width = p.hud.mini.height = 260; p.hud.mini.hidden = !sim.track.free; cell.append(p.hud.mini);
+    const tl = el('div', 'tl'), bl = el('div', 'bl'); tl.append(p.hud.pos, p.hud.of); bl.append(p.hud.name, p.hud.lap);
+    cell.append(tl, bl, p.hud.power, p.hud.speed, p.hud.msg); hud.append(cell);
+  }
+  const n = views.length; $('map').hidden = !n || !!sim.track.free; $('quit').hidden = !n; $('map').dataset.place = n === 1 ? 'corner' : n === 2 ? 'bottom' : n === 3 || n === 5 ? 'cell' : 'none';
+}
+
+function drawHud(list) {
+  for (const p of views) {
+    const h = p.hud, c = p.racer.car;
+    if (sim.track.free) { set(h.lap, c.street || 'Bydgoszcz'); set(h.of, c.dmg > 0.04 ? `Uszkodzenia ${Math.round(c.dmg * 100)}%` : ''); drawMini(h.mini, c); }
+    else { set(h.pos, list.indexOf(p.racer) + 1); set(h.of, `/${list.length}`); set(h.lap, `Okrążenie ${lapOf(sim, c)}/${sim.laps}`); }
+    set(h.power, POWERS[c.power] ?? ''); h.power.dataset.p = c.power ?? '';
+    set(h.speed, `${Math.round(Math.abs(c.speed) * 1.8)} km/h`);
+    set(h.msg, isAway(p) ? 'Rozłączony' : phase === 'count' ? Math.min(3, Math.ceil(countdown)) : sim.time < 0.9 ? 'Start!' : c.finish !== null ? `Meta! ${list.indexOf(p.racer) + 1}. miejsce` : c.jam > 0 ? 'Zakłócenia' : '');
+    h.msg.classList.toggle('small', c.finish !== null || isAway(p) || (c.jam > 0 && phase === 'race'));
+    h.cell.classList.toggle('jam', c.jam > 0);
+  }
+}
+
+/** Mapka okolicy w jeździe swobodnej: ulice i woda wokół auta, północ u góry. */
+function drawMini(cv, c) {
+  const now = performance.now(); if (now - (cv.at ?? 0) < 120) return; cv.at = now;
+  const g = cv.getContext('2d'), k = 0.3; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#20242ce0'; g.fillRect(0, 0, 260, 260); g.setTransform(k, 0, 0, k, 130 - c.x * k, 130 - c.z * k);
+  const tiles = new Set(); for (const a of [-430, 430]) for (const b of [-430, 430]) { const t = tileAt(c.x + a, c.z + b); if (t) tiles.add(t); }
+  const line = l => { for (let i = 0; i < l.length; i += 2) g[i ? 'lineTo' : 'moveTo'](l[i], l[i + 1]); };
+  g.fillStyle = '#3f78a8'; for (const t of tiles) for (const p of t.water) { g.beginPath(); p.forEach(q => { line(q); g.closePath(); }); g.fill('evenodd'); }
+  g.lineCap = 'round'; for (const wide of [false, true]) { g.strokeStyle = wide ? '#fff' : '#a9adb6'; g.lineWidth = wide ? 15 : 8; g.beginPath(); for (const t of tiles) for (const s of t.names) if (s.w > 14 === wide) line(s.l); g.stroke(); }
+  // Prawdziwe miejsca: bliskie z podpisem, dalsze jako kropki na brzegu
+  g.font = '600 50px Bahnschrift, "Segoe UI", sans-serif'; g.textAlign = 'center'; g.lineJoin = 'round'; let far = 0; const rows = [];
+  for (const [d, m] of ZNAKI.map(m => [Math.hypot(m.x - c.x, m.z - c.z), m]).sort((a, b) => a[0] - b[0])) {
+    const out = d > 385; if (out && ++far > 4) break; const q = out ? 385 / d : 1, x = c.x + (m.x - c.x) * q, z = c.z + (m.z - c.z) * q;
+    if (out) { g.fillStyle = m.color; g.strokeStyle = '#fff'; g.lineWidth = 6; g.beginPath(); g.arc(x, z, 17, 0, 7); g.fill(); g.stroke(); } else drawPin(g, x, z, 34, m);
+    if (d > 290 || rows.some(r => Math.abs(r - z) < 80) || rows.length > 2) continue; rows.push(z); g.strokeStyle = '#15161c'; g.lineWidth = 12; g.strokeText(m.name, x, z + 48); g.fillStyle = '#fff'; g.fillText(m.name, x, z + 48);
+  }
+  for (const r of racers) { g.fillStyle = r.color; g.strokeStyle = '#15161c'; g.lineWidth = 7; g.beginPath(); g.arc(r.car.x, r.car.z, r.car === c ? 26 : 20, 0, 7); g.fill(); g.stroke(); }
+}
+
+const mapBase = document.createElement('canvas'); let mapT;
+function drawMapBase() {
+  const tr = TRACKS[trackIx], S = 400, xs = tr.pts.map(p => p.x), zs = tr.pts.map(p => p.z), x0 = Math.min(...xs), z0 = Math.min(...zs), w = Math.max(...xs) - x0, h = Math.max(...zs) - z0, k = (S - 50) / Math.max(w, h);
+  mapBase.width = $('map').width = S; mapBase.height = $('map').height = Math.round(h * k + 50); mapT = p => [(p.x - x0) * k + 25, (p.z - z0) * k + 25];
+  const g = mapBase.getContext('2d'); g.lineJoin = 'round'; g.beginPath(); tr.pts.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](...mapT(p))); g.closePath();
+  g.strokeStyle = '#15161cc0'; g.lineWidth = 20; g.stroke(); g.strokeStyle = '#ffffffd0'; g.lineWidth = 9; g.stroke();
+}
+function drawMap() {
+  const g = $('map').getContext('2d'); g.clearRect(0, 0, 999, 999); g.drawImage(mapBase, 0, 0);
+  for (const r of [...racers].sort((a, b) => !!a.player - !!b.player)) { g.beginPath(); g.arc(...mapT(r.car), r.player ? 14 : 9, 0, 7); g.fillStyle = r.color; g.fill(); g.lineWidth = 4; g.strokeStyle = '#15161c'; g.stroke(); }
+}
+
+function drawPanel() {
+  const busy = phase === 'count' || phase === 'race';
+  document.body.dataset.phase = phase; $('credit').hidden = false;
+  const rows = phase === 'results' ? order().map((r, i) => [i + 1, r.color, r.name, r.car.finish !== null ? fmt(r.car.finish) : 'na trasie'])
+    : [...players.values()].map(p => ['', p.color, p.name, isAway(p) ? 'rozłączony' : 'gotowy']);
+  const key = JSON.stringify(rows);
+  if ($('board').dataset.key !== key) {
+    $('board').dataset.key = key;
+    $('board').replaceChildren(...rows.map(([pos, color, name, info]) => { const li = el('li', ''), chip = el('span', 'chip'); chip.style.background = color; li.append(el('span', 'pos', pos), chip, el('span', 'name', name), el('span', 'info', info)); return li; }));
+  }
+  const n = present().length;
+  $('go').disabled = busy || !ready; set($('go'), !n ? 'Start na klawiaturze' : phase === 'results' ? 'Jeszcze raz' : 'Start');
+}
+
+for (const [i, t] of TRACKS.entries()) {
+  const l = el('label', 'track'), inp = document.createElement('input'); Object.assign(inp, { type: 'radio', name: 'track', value: i, checked: i === trackIx });
+  const s = el('span', ''); s.append(el('b', '', t.name), el('small', '', t.note)); l.append(inp, s); $('tracks').append(l);
+  inp.addEventListener('change', () => loadTrack(i));
+}
+AUTA.forEach((a, i) => { const l = el('label', ''), inp = document.createElement('input'); Object.assign(inp, { type: 'radio', name: 'auto', value: a.id, checked: !i }); const s = el('span', '', a.name); s.append(el('small', '', ` ${a.kmh}`)); l.append(inp, s); $('auta').append(l); });
+MIEJSCA.forEach(([name], i) => { const l = el('label', ''), inp = document.createElement('input'); Object.assign(inp, { type: 'radio', name: 'place', value: i, checked: !i }); l.append(inp, el('span', '', name)); $('places').append(l); inp.addEventListener('change', () => loadTrack(trackIx)); });
+$('quit').addEventListener('click', () => { if (ready) sim.track.free ? loadTrack(trackIx) : toLobby(); });
+$('go').addEventListener('click', start);
+const showPlan = () => plan.toggle(() => (playing() ? racers : []).map(r => ({ x: r.car.x, z: r.car.z, a: r.car.a, color: r.color, player: r.player })));
+$('mapa').addEventListener('click', showPlan);
+addEventListener('keydown', e => { if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey) showPlan(); else if (e.code === 'Escape' && plan.isOpen()) plan.toggle(null, false); });
+for (const i of document.querySelectorAll('[name=keyboard]')) i.addEventListener('change', () => setKeyboard(+i.value));
+$('sound').addEventListener('click', () => { audio.unlock(); audio.setMuted(!audio.muted); $('sound').textContent = audio.muted ? 'Włącz dźwięk' : 'Wycisz'; });
+$('full').addEventListener('click', () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}));
+for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, audio.unlock);
+
+/* ---------- pętla ---------- */
+
+let last = performance.now(), acc = 0, slowTick = 0, clock = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (!ready) { last = now; acc = 0; return; }
+  const raw = Math.max(0, now - last), dt = Math.min(0.1, raw / 1000); last = now; clock += dt; acc += dt; slowTick += dt;
+  if (raw < 250) { const i = stage.world.info(); view.adapt(raw, i.gotowe < i.kafle); }
+  while (acc >= STEP) { tick(STEP); acc -= STEP; }
+  const f = acc / STEP, mix = (a, b) => a + (b - a) * f, list = order();
+  for (const c of sim.traffic?.cars ?? []) if (c.wreck && c.dent > 0.45 && Math.random() < 0.12) stage.parts.spawn(c.x + Math.cos(c.a) * 2.8, c.y + 2, c.z + Math.sin(c.a) * 2.8, { color: '#4a4645', jitter: 1.5, vy: 4, life: 2, size: 0.9, grow: 3.4, alpha: 0.4, drag: 1 });
+  for (const r of racers) { // rysujemy między krokami fizyki, żeby ruch był gładki na każdym monitorze
+    const c = r.car, q = r.prev; r.pos = { x: mix(q.x, c.x), y: mix(q.y, c.y), z: mix(q.z, c.z) };
+    if (Math.hypot(c.x - q.x, c.z - q.z) > 6) r.pos = c;
+    r.model.pose({ ...c, ...r.pos, braking: r.player?.input.brake }, q.a + wrap(c.a - q.a) * f, dt, clock);
+    if (!r.model.night) r.model.beam.visible = false;
+    if (phase !== 'count') trail(r);
+    if (r.player && (phase === 'race' || phase === 'count')) audio.engine(r.player.id, c, true, 1 / Math.sqrt(views.length));
+  }
+  const spots = (views.length ? views.map(p => p.racer.car) : [order()[Math.min(1, racers.length - 1)].car]).map(c => [c.x, c.z]);
+  stage.world.update(clock, sim, spots); stage.shots.update(sim.shots); stage.parts.update(dt);
+  const cams = views.length ? views.map(p => chase(p, p.racer.pos, dt)) : [cinematic(clock)];
+  view.render(stage.scene, cams, stage.world.theme.exposure, (i, h) => {
+    stage.world.focus(cams[i]); stage.parts.mat.uniforms.h.value = h;
+    racers.forEach(r => { r.model.label.visible = (r.player !== views[i] || !views.length) && cams[i].position.distanceTo(r.model.root.position) > 13; }); // własnego imienia nad autem nie potrzeba
+  });
+  if (views.length) { drawHud(list); if (!sim.track.free) drawMap(); }
+  if (slowTick > 0.1) { slowTick = 0; if (!playing()) readLocal(0.1); if (sim.track.free) for (const r of racers) { r.car.street = street(r.car.x, r.car.z, 26)?.name ?? ''; if (r.player && r.car.dmg > 0.04 && Math.abs(r.car.speed) < 8 && atFuel(r.car.x, r.car.z)) { remodel(r); audio.sfx.pickup(); } } sweep(); drawPanel(); const l = order(); players.forEach(p => sendState(p, l)); }
+}
+
+try {
+  await Promise.all([loadTerrain(), loadThings(), ...[loadZnaki, loadRuch, loadSklepy, loadDrogi].map(f => f().catch(e => console.warn(e)))]); // bez dodatków miasto i tak działa
+  setExtra(k => [...signCircles(k), ...shopWalls(k)]); await loadTrack(trackIx); requestAnimationFrame(frame);
+} catch (e) { console.error(e); $('loading').textContent = 'Nie udało się uruchomić grafiki 3D. Włącz akcelerację sprzętową (WebGL 2) w przeglądarce.'; }
+openRoom();
+window.gra = { view, scena: () => stage.scene, sim: () => sim, gracze: () => racers, swiat: () => stage.world, info: () => ({ ...view.info(), ...stage.world.info(), phase, tor: sim.track.id, auta: racers.map(r => [r.name, +r.car.progress.toFixed(0), +r.car.speed.toFixed(0)]) }), kamera: c => { debugCam = c; } };

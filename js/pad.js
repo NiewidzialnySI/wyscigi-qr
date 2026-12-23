@@ -1,0 +1,193 @@
+import { AUTA } from './auta.js';
+import { tiltSteer } from './tilt.js';
+
+const $ = id => document.getElementById(id);
+const code = location.hash.slice(1).toLowerCase().replace(/[^a-z0-9]/g, '');
+const store = { // localStorage bywa zablokowany w trybie prywatnym
+  get: k => { try { return localStorage.getItem(k); } catch { return null; } },
+  set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* trudno */ } },
+};
+const randomId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('');
+// Osobne ID na kartę: po odświeżeniu wracasz do swojego auta, a dwie karty to dwóch graczy.
+const id = (() => { try { return sessionStorage.padId ||= randomId(); } catch { return randomId(); } })();
+
+const input = { steer: 0, gas: false, brake: false, use: false };
+let mode = 'tilt', conn = null, peer = null, seq = 0, stateSeq = -1, lastState = 0, state = null, playing = false, connecting = false, attempt = 0;
+
+$('name').value = store.get('imie') || '';
+if (store.get('tryb') === 'touch') document.querySelector('[value=touch]').checked = true;
+if (!code) {
+  $('msg').textContent = 'Brakuje kodu pokoju. Zeskanuj kod QR z dużego ekranu.';
+  document.querySelector('#join button').disabled = true;
+}
+
+/* ---------- dołączanie ---------- */
+
+$('join').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (!code || playing) return;
+  playing = true;
+  const name = $('name').value.trim();
+  mode = document.querySelector('[name=mode]:checked').value;
+  store.set('imie', name); store.set('tryb', mode);
+  $('name').blur();
+  if (mode === 'tilt') await enableTilt(); // iOS wymaga pytania o zgodę w trakcie dotknięcia
+  document.body.dataset.mode = mode;
+  document.body.dataset.view = 'pad';
+  $('who').textContent = name;
+  keepAwake();
+  try {
+    await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' });
+    await screen.orientation?.lock?.('landscape');
+  } catch { /* np. iPhone: zostaje zwykły widok */ }
+  connect();
+  setInterval(watch, 1000);
+  setInterval(sendInput, 33);
+});
+
+async function enableTilt() {
+  const toTouch = why => { mode = 'touch'; document.body.dataset.mode = 'touch'; note = why; paint(); };
+  try {
+    const ask = window.DeviceOrientationEvent?.requestPermission;
+    if (ask && (await ask.call(DeviceOrientationEvent)) !== 'granted') return toTouch('Brak zgody na czujniki. Steruj palcem.');
+  } catch { return toTouch('Czujniki niedostępne. Steruj palcem.'); }
+  let got = false;
+  addEventListener('deviceorientation', e => {
+    if (e.beta === null || e.gamma === null) return;
+    got = true;
+    if (mode === 'tilt') setSteer(tiltSteer(e.beta, e.gamma, screen.orientation?.angle ?? window.orientation ?? 0));
+  });
+  setTimeout(() => { if (!got) toTouch('Nie wykryto czujnika przechyłu. Steruj palcem.'); }, 1500);
+}
+let note = '';
+
+async function keepAwake() {
+  try { await navigator.wakeLock?.request('screen'); } catch { /* opcjonalne */ }
+}
+
+/* ---------- połączenie ---------- */
+
+function connect() {
+  connecting = true;
+  const mine = ++attempt;
+  const old = peer;
+  conn = null; stateSeq = -1; lastState = performance.now();
+  old?.destroy();
+  const p = peer = new Peer();
+  p.on('open', () => {
+    if (mine !== attempt) return;
+    const c = p.connect(`wyscigi-qr-${code}`, { serialization: 'json', reliable: false });
+    c.on('open', () => {
+      if (mine !== attempt) return;
+      conn = c; connecting = false; lastState = performance.now();
+      c.send({ t: 'hello', id, name: $('name').value });
+    });
+    c.on('data', msg => { if (mine === attempt) receive(msg); });
+  });
+  p.on('error', e => {
+    if (mine !== attempt) return;
+    console.warn('peer', e.type);
+    info(e.type === 'peer-unavailable' ? 'Nie ma takiego pokoju. Zeskanuj kod jeszcze raz.' : 'Brak połączenia, próbuję ponownie…');
+    connecting = false; lastState = performance.now() - 1000;
+  });
+}
+
+function watch() {
+  const quiet = performance.now() - lastState;
+  if (state?.full) return;
+  if (quiet > (connecting ? 12000 : 4000)) { state = null; info('Łączę ponownie…'); connect(); }
+}
+
+function receive(msg) {
+  lastState = performance.now();
+  if (msg.t === 'full') { state = { full: true }; return info('Pokój jest pełny (6 graczy).'); }
+  if (msg.t !== 'st' || msg.n <= stateSeq) return;
+  stateSeq = msg.n;
+  const before = state;
+  state = msg;
+  if (before?.phase === 'count' && msg.phase === 'race') navigator.vibrate?.(180);
+  if (msg.hit && !before?.hit) navigator.vibrate?.([120, 50, 200]);
+  else if (msg.jam && !before?.jam) navigator.vibrate?.([40, 40, 40, 40, 40]);
+  else if (msg.power && !before?.power) navigator.vibrate?.(45);
+  $('use').textContent = msg.powerName ?? 'Moc'; $('use').dataset.p = msg.power ?? ''; $('use').classList.toggle('empty', !msg.power);
+  if (msg.phase === 'race') note = '';
+  document.documentElement.style.setProperty('--me', msg.color);
+  $('who').textContent = msg.name;
+  paint();
+}
+
+function sendInput() {
+  if (!conn?.open || !state || state.full) return;
+  // Poza wyścigiem wystarczy podtrzymywać obecność.
+  if (state.phase !== 'race' && state.phase !== 'count' && seq++ % 10) return;
+  conn.send({ t: 'in', n: seq++, s: Math.round(input.steer * 100) / 100, g: input.gas ? 1 : 0, b: input.brake ? 1 : 0, u: input.use ? 1 : 0 });
+}
+
+/* ---------- widok ---------- */
+
+const info = text => { if ($('info').textContent !== text) $('info').textContent = text; };
+function paint() {
+  const s = state;
+  if (!s || s.full) return;
+  $('auto').hidden = !s.free && s.phase !== 'lobby'; if (s.auto && document.activeElement !== $('auto')) $('auto').value = s.auto;
+  $('start').hidden = !(s.phase === 'lobby' || s.phase === 'results');
+  $('start').textContent = s.phase === 'results' ? 'Jeszcze raz' : 'Start';
+  if (note && s.phase !== 'race') return info(note);
+  if (s.free && s.phase === 'race' && !s.waiting) return info(s.street || 'Bydgoszcz');
+  if (s.waiting) return info(s.phase === 'results' ? 'Możesz zacząć nowy wyścig' : 'Wyścig trwa, zagrasz w następnym');
+  if (s.phase === 'lobby') return info('Gotowe');
+  if (s.phase === 'count') return info(`Start za ${s.count}`);
+  if (s.time !== null) return info(`Meta: ${s.pos}. miejsce, ${s.time.toFixed(1)} s`);
+  if (s.phase === 'results') return info('Koniec wyścigu');
+  if (s.jam) return info('Zakłócenia sygnału!');
+  info(`${s.pos}. z ${s.of}, okrążenie ${s.lap}/${s.laps}`);
+}
+$('auto').append(...AUTA.map(a => new Option(`${a.name}, ${a.kmh} km/h`, a.id)));
+$('auto').addEventListener('change', () => { conn?.open && conn.send({ t: 'auto', k: $('auto').value }); $('auto').blur(); });
+$('start').addEventListener('click', () => { note = ''; conn?.open && conn.send({ t: 'start' }); });
+
+/* ---------- sterowanie ---------- */
+
+function setSteer(v) {
+  input.steer = v;
+  $('gauge').firstElementChild.style.left = `calc(${50 + v * 50}% - ${22 + v * 22}px)`;
+  $('steer').firstElementChild.style.left = `calc(${50 + v * 50}% - ${42 + v * 42}px)`;
+}
+
+for (const key of ['gas', 'brake', 'use']) {
+  const el = $(key), fingers = new Set();
+  const set = () => { input[key] = fingers.size > 0; el.classList.toggle('on', input[key]); };
+  el.addEventListener('pointerdown', e => { e.preventDefault(); el.setPointerCapture(e.pointerId); fingers.add(e.pointerId); set(); });
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(ev, e => { fingers.delete(e.pointerId); set(); });
+}
+
+{
+  const el = $('steer');
+  let finger = null;
+  const move = e => {
+    const r = el.getBoundingClientRect(), v = ((e.clientX - r.left) / r.width - 0.5) * 2 / 0.75;
+    setSteer(Math.abs(v) < 0.08 ? 0 : Math.max(-1, Math.min(1, v)));
+  };
+  el.addEventListener('pointerdown', e => { if (finger !== null) return; e.preventDefault(); finger = e.pointerId; el.setPointerCapture(finger); move(e); });
+  el.addEventListener('pointermove', e => { if (e.pointerId === finger) move(e); });
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(ev, e => { if (e.pointerId === finger) { finger = null; setSteer(0); } });
+}
+
+// Strzałki i spacja (moc), żeby dało się grać także z komputera
+const keys = new Set();
+const onKey = down => e => {
+  if (document.body.dataset.view !== 'pad' || !(e.key.startsWith('Arrow') || e.key === ' ')) return;
+  e.preventDefault();
+  down ? keys.add(e.key) : keys.delete(e.key);
+  input.gas = keys.has('ArrowUp'); input.brake = keys.has('ArrowDown'); input.use = keys.has(' ');
+  setSteer(keys.has('ArrowRight') - keys.has('ArrowLeft'));
+};
+addEventListener('keydown', onKey(true));
+addEventListener('keyup', onKey(false));
+
+addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { input.gas = input.brake = input.use = false; keys.clear(); }
+  else if (playing) keepAwake();
+});
+addEventListener('pagehide', () => conn?.open && conn.send({ t: 'bye' }));

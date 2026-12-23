@@ -1,0 +1,4 @@
+.claude/
+node_modules/
+claude-free/
+__pycache__/

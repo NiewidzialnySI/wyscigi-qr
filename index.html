@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wyścigi QR</title>
+<meta name="description" content="Wyścigi zdalnie sterowanych aut na dużym ekranie. Zeskanuj kod, a telefon staje się pilotem.">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="host.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }</script>
+</head>
+<body data-phase="lobby">
+<canvas id="view" aria-label="Widok wyścigu"></canvas>
+<div id="hud"></div>
+<canvas id="map" hidden aria-hidden="true"></canvas>
+<aside>
+  <h1>Wyścigi QR</h1>
+  <section id="join">
+    <a id="qr" target="_blank" rel="noopener" aria-label="Otwórz pilota w nowej karcie"></a>
+    <p id="status" role="status">Tworzę pokój…</p>
+  </section>
+  <ol id="board" aria-label="Gracze"></ol>
+  <fieldset id="tracks"><legend>Gdzie jedziemy</legend></fieldset>
+  <fieldset id="places" hidden><legend>Miejsce startu</legend></fieldset>
+  <fieldset class="row race"><legend>Okrążenia</legend>
+    <label><input type="radio" name="laps" value="1"><span>1</span></label>
+    <label><input type="radio" name="laps" value="2" checked><span>2</span></label>
+    <label><input type="radio" name="laps" value="3"><span>3</span></label>
+    <label><input type="radio" name="laps" value="5"><span>5</span></label>
+  </fieldset>
+  <fieldset class="row race"><legend>Boty</legend>
+    <label><input type="radio" name="bots" value="0"><span>0</span></label>
+    <label><input type="radio" name="bots" value="2"><span>2</span></label>
+    <label><input type="radio" name="bots" value="4" checked><span>4</span></label>
+  </fieldset>
+  <fieldset class="row"><legend>Klawiatura</legend>
+    <label><input type="radio" name="keyboard" value="0" checked><span>0</span></label>
+    <label><input type="radio" name="keyboard" value="1"><span>1</span></label>
+    <label><input type="radio" name="keyboard" value="2"><span>2</span></label>
+  </fieldset>
+  <fieldset id="auta" class="chips"><legend>Auto na klawiaturze (km/h w jeździe swobodnej)</legend></fieldset>
+  <p id="keys">WASD + spacja, strzałki + Enter. Spacja i Enter używają mocy. C (drugi gracz: /) zmienia auto w jeździe swobodnej, a postój na stacji paliw je naprawia. M pokazuje mapę miasta. Pad dołącza po wciśnięciu przycisku.</p>
+  <button id="go" disabled>Czekam na graczy</button>
+  <div class="tools"><button id="sound" type="button">Wycisz</button><button id="mapa" type="button">Mapa miasta</button><button id="full" type="button">Pełny ekran</button></div>
+</aside>
+<a id="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">Mapa: © autorzy OpenStreetMap, dane GUGiK (geoportal.gov.pl), rozkłady ZDMiKP i PKP PLK</a>
+<div id="planbox" role="dialog" aria-label="Mapa Bydgoszczy" hidden><canvas id="plan"></canvas><div id="planlegend"></div><div id="plantools"><button id="planplus" type="button" aria-label="Przybliż">+</button><button id="planminus" type="button" aria-label="Oddal">−</button><button id="planend" type="button">Zamknij (M)</button></div></div>
+<button id="quit" type="button" hidden>Zakończ</button>
+<div id="loading" role="status">Wczytuję Bydgoszcz…</div>
+<script src="vendor/peerjs.min.js"></script>
+<script src="vendor/qrcode.js"></script>
+<script type="module" src="js/host.js"></script>
+</body>
+</html>

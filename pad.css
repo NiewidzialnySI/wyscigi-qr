@@ -1,0 +1,42 @@
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+:root { --ink: #23242e; --paper: #f4f1e8; --go: #ffcf33; --me: #ffcf33;
+  font-family: Bahnschrift, "DIN Alternate", "Roboto Condensed", "Arial Narrow", system-ui, sans-serif; }
+html, body { height: 100%; }
+body { background: var(--ink); color: var(--paper); overscroll-behavior: none;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+[hidden], body[data-view=join] #pad, body[data-view=pad] #join { display: none !important; }
+
+#join { max-width: 420px; margin: auto; padding: 20px; display: grid; gap: 10px; font-size: 18px; }
+#join h1 { font-size: 32px; margin-bottom: 6px; }
+#join > input { font: inherit; font-size: 22px; padding: 12px; width: 100%; border-radius: 8px; border: 2px solid var(--paper); background: transparent; color: inherit; }
+fieldset { border: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0; }
+legend { margin-bottom: 8px; }
+fieldset label { position: relative; display: grid; }
+fieldset input { position: absolute; opacity: 0; }
+fieldset span { padding: 14px 10px; border-radius: 8px; border: 2px solid #5b5d6d; text-align: center; font-size: 17px; display: grid; place-items: center; }
+fieldset input:checked + span { border-color: var(--go); color: var(--go); font-weight: 700; }
+input:focus-visible, fieldset input:focus-visible + span, button:focus-visible { outline: 3px solid #7fb0ff; outline-offset: 2px; }
+button { font: inherit; font-weight: 700; font-size: 22px; padding: 14px 22px; border: 0; border-radius: 8px; background: var(--go); color: var(--ink); }
+#msg { min-height: 1.4em; line-height: 1.4; }
+
+#pad { height: 100%; display: grid; gap: 10px; padding: 10px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none;
+  grid-template: "head head" auto "gauge gauge" 14px "brake use" minmax(0, 2fr) "brake gas" minmax(0, 3fr) / 1fr 1fr; }
+header { grid-area: head; display: flex; align-items: center; gap: 12px; min-height: 52px; font-size: 20px; }
+#who { color: var(--me); max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#info { margin-left: auto; text-align: right; font-variant-numeric: tabular-nums; }
+#start { padding: 10px 22px; }
+#auto { padding: 10px 14px; font-size: 17px; background: #3b3d49; color: var(--paper); }
+#gauge { grid-area: gauge; background: #3b3d49; border-radius: 7px; position: relative; }
+#gauge i { position: absolute; top: 0; bottom: 0; width: 44px; left: calc(50% - 22px); background: var(--me); border-radius: 7px; }
+#steer { display: none; grid-area: steer; background: #3b3d49; border-radius: 14px; position: relative; overflow: hidden; touch-action: none; }
+#steer i { position: absolute; width: 84px; height: 84px; border-radius: 50%; left: calc(50% - 42px); top: calc(50% - 42px); background: var(--me); }
+.pedal { display: grid; place-items: center; border-radius: 14px; font-size: 26px; font-weight: 700; touch-action: none; }
+#brake { grid-area: brake; background: #a83328; }
+#gas { grid-area: gas; background: #2e7d59; }
+#use { grid-area: use; background: var(--p, #ffc531); color: var(--ink); }
+#use.empty { background: #2c2e39; color: #9a9ca8; }
+[data-p=turbo] { --p: #48c8ff; } [data-p=rakieta] { --p: #ff7a5c; } [data-p=olej] { --p: #c9b7e8; } [data-p=tarcza] { --p: #7df0d0; } [data-p=emp] { --p: #c39bff; }
+.pedal.on { filter: brightness(1.45); }
+body[data-mode=touch] #gauge { display: none; }
+body[data-mode=touch] #steer { display: block; }
+body[data-mode=touch] #pad { grid-template: "head head head head" auto "steer steer brake use" minmax(0, 2fr) "steer steer gas gas" minmax(0, 3fr) / 1fr 1fr 1fr 1fr; }

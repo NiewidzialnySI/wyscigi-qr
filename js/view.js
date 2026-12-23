@@ -1,0 +1,82 @@
+// Renderer: podzielony ekran do jednego bufora, potem wspólny bloom i korekcja barw.
+import * as THREE from 'three';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+
+export function layout(n) { return n <= 1 ? [1, 1] : n === 2 ? [2, 1] : n <= 4 ? [2, 2] : [3, 2]; }
+
+export function createView(canvas) {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
+  renderer.autoClear = false;
+  // Zintegrowane karty dostają lżejsze cienie i wygładzanie
+  const gl = renderer.getContext(), dbg = gl.getExtension('WEBGL_debug_renderer_info'), light = /Intel|Mali|Adreno|SwiftShader|Basic Render/i.test(dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : '');
+  renderer.shadowSize = light ? 1536 : 3072;
+  const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: light ? 2 : 4 });
+  rt.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType);
+  // Cienie w zakamarkach (SSAO) w połowie rozdzielczości: pod autami, przy ścianach, we wnękach
+  const ao = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+  const aoQuad = new FullScreenQuad(new THREE.ShaderMaterial({
+    uniforms: { dep: { value: rt.depthTexture }, rect: { value: new THREE.Vector4() }, tan: { value: new THREE.Vector2() }, nf: { value: new THREE.Vector2() } }, depthTest: false, depthWrite: false,
+    vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }',
+    fragmentShader: `varying vec2 u; uniform sampler2D dep; uniform vec4 rect; uniform vec2 tan, nf;
+      float lin(vec2 p){ float d=texture2D(dep,rect.xy+clamp(p,.001,.999)*rect.zw).r*2.-1.; return 2.*nf.x*nf.y/(nf.y+nf.x-d*(nf.y-nf.x)); }
+      vec3 at(vec2 p){ float z=lin(p); return vec3((p*2.-1.)*tan*z,-z); }
+      void main(){
+        vec3 P=at(u); float z=-P.z; if(z>240.){ gl_FragColor=vec4(1.); return; }
+        vec2 e=.5*vec2(dFdx(u.x),dFdy(u.y)); vec3 l=P-at(u-vec2(e.x,0.)), r=at(u+vec2(e.x,0.))-P, b=P-at(u-vec2(0.,e.y)), t=at(u+vec2(0.,e.y))-P;
+        vec3 N=normalize(cross(abs(l.z)<abs(r.z)?l:r, abs(b.z)<abs(t.z)?b:t)); float rot=6.283*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))), s=0.;
+        for(int i=0;i<10;i++){ float k=(float(i)+.5)/10., a=rot+float(i)*2.4, R=mix(.25,3.4,k*k); vec3 v=at(u+vec2(cos(a),sin(a))*R/(2.*tan*z))-P; float d=dot(v,v); s+=max(0.,dot(v,N)-.02-z*.0016)/(d+.12)*max(0.,1.-d/16.)*(.5+R); }
+        gl_FragColor=vec4(mix(clamp(1.-s*.115,.25,1.),1.,smoothstep(130.,240.,z)));
+      }`,
+  }));
+  const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.14, 0.45, 2);
+  const quad = new FullScreenQuad(new THREE.ShaderMaterial({
+    uniforms: { map: { value: rt.texture }, exposure: { value: 1 }, px: { value: new THREE.Vector2() }, ao: { value: ao.texture }, occ: { value: 1 }, sharp: { value: 0.3 } }, depthTest: false, depthWrite: false,
+    vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }',
+    fragmentShader: `varying vec2 u; uniform sampler2D map, ao; uniform float exposure, occ, sharp; uniform vec2 px;
+      vec3 aces(vec3 v){ mat3 a=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777), b=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602);
+        v=a*v; v=(v*(v+.0245786)-.000090537)/(v*(.983729*v+.432951)+.238081); return clamp(b*v,0.,1.); }
+      void main(){ vec3 c=texture2D(map,u).rgb;
+        vec3 n=texture2D(map,u+vec2(0.,px.y)).rgb, s=texture2D(map,u-vec2(0.,px.y)).rgb, w=texture2D(map,u-vec2(px.x,0.)).rgb, e=texture2D(map,u+vec2(px.x,0.)).rgb;
+        vec3 lo=min(c,min(min(n,s),min(w,e))), hi=max(c,max(max(n,s),max(w,e))); c=clamp(c+(c*4.-n-s-w-e)*sharp*.5,lo,hi);
+        if(occ>0.){ float o=0.; for(int i=0;i<16;i++) o+=texture2D(ao,u+(vec2(float(i%4),float(i/4))-1.5)*px*2.).r; o/=16.; c*=mix(1.,o,occ*(1.-.45*smoothstep(1.,4.,dot(c,vec3(.33))))); }
+        c=c*exposure/.6; c=aces(c); float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(vec3(l),c,1.12); c=mix(c,c*c*(3.-2.*c),.22);
+        c=mix(12.92*c,1.055*pow(max(c,vec3(0.)),vec3(1./2.4))-.055,step(.0031308,c)); gl_FragColor=vec4(c,1.); }`,
+  }));
+  let W = 0, H = 0, scale = 1, rest = 240, rose = false, slow = 0, fast = 0, useBloom = true, useAo = true;
+  const ceiling = Math.min(devicePixelRatio || 1, 1.5);
+  function size() {
+    const w = Math.max(2, Math.round(canvas.clientWidth * ceiling * scale)), h = Math.max(2, Math.round(canvas.clientHeight * ceiling * scale));
+    if (w === W && h === H) return; W = w; H = h; renderer.setSize(w, h, false); rt.setSize(w, h); bloom.setSize(w, h); ao.setSize(w >> 1, h >> 1); quad.material.uniforms.px.value.set(1 / w, 1 / h);
+  }
+  return {
+    renderer,
+    /** Ręczne przełączniki do porównań obrazu. */
+    set: o => { if ('ao' in o) useAo = o.ao; if ('scale' in o) scale = o.scale; },
+    info: () => ({ W, H, scale, useBloom, useAo, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }),
+    /** Dopasowuje rozdzielczość do sprzętu, żeby gra pozostała płynna. */
+    adapt(ms, busy = false) {
+      if (busy) return; // doczytywanie miasta to chwilowe przycięcie, nie powód do obniżania jakości
+      if (ms > 24) { slow++; fast = 0; } else { slow = Math.max(0, slow - 0.5); fast = ms < 17.5 ? fast + 1 : 0; }
+      if (slow > 40) { slow = 0; rest = rose ? Math.min(7200, rest * 3) : rest; rose = false; if (scale > 0.7) scale -= 0.12; else if (useAo) useAo = false; else if (scale > 0.55) scale -= 0.12; else useBloom = false; }
+      if (fast > rest) { fast = 0; if (!useBloom) useBloom = rose = true; else if (!useAo && scale > 0.65) useAo = rose = true; else if (scale < 0.95) { scale += 0.06; rose = true; } }
+    },
+    render(scene, cams, exposure, before) {
+      size(); renderer.info.autoReset = false; renderer.info.reset();
+      const [cols, rows] = layout(cams.length);
+      renderer.setClearColor(0x15161c, 1); rt.scissorTest = false; rt.viewport.set(0, 0, W, H); renderer.setRenderTarget(rt); renderer.clear();
+      cams.forEach((cam, i) => {
+        const x = Math.round((i % cols) * W / cols), y = Math.round((rows - 1 - ((i / cols) | 0)) * H / rows), w = Math.round(W / cols), h = Math.round(H / rows);
+        cam.aspect = w / h; cam.updateProjectionMatrix();
+        rt.viewport.set(x, y, w, h); rt.scissor.set(x, y, w, h); rt.scissorTest = true;
+        renderer.setRenderTarget(rt); before(i, h); renderer.shadowMap.needsUpdate = true; renderer.render(scene, cam);
+      });
+      rt.scissorTest = false; rt.viewport.set(0, 0, W, H);
+      if (useAo) { const U = aoQuad.material.uniforms; ao.scissorTest = true; cams.forEach((cam, i) => { const w = 1 / cols, h = 1 / rows, x = (i % cols) * w, y = (rows - 1 - ((i / cols) | 0)) * h, t = Math.tan(cam.fov * Math.PI / 360); U.rect.value.set(x, y, w, h); U.tan.value.set(t * cam.aspect, t); U.nf.value.set(cam.near, cam.far); ao.viewport.set(x * ao.width, y * ao.height, w * ao.width, h * ao.height); ao.scissor.copy(ao.viewport); renderer.setRenderTarget(ao); aoQuad.render(renderer); }); }
+      quad.material.uniforms.occ.value = useAo ? 1 : 0;
+      if (useBloom) bloom.render(renderer, null, rt, 0, false);
+      renderer.setRenderTarget(null); quad.material.uniforms.exposure.value = exposure; quad.render(renderer);
+    },
+  };
+}

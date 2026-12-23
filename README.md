@@ -1,0 +1,54 @@
+# Wyścigi QR
+
+Wyścigi zdalnie sterowanych aut w 3D na dużym ekranie, w których telefon jest pilotem. Cztery trasy po prawdziwych ulicach Bydgoszczy, jazda swobodna po całym mieście, moce i boty. Do 6 graczy, bez instalowania aplikacji.
+
+1. Otwórz stronę na laptopie lub telewizorze.
+2. Każdy gracz skanuje kod QR i wpisuje imię.
+3. Skręcasz, przechylając telefon jak kierownicę, albo palcem po ekranie.
+
+Można też grać bez telefonu: WASD i spacja, strzałki i Enter (dwie osoby na jednej klawiaturze) albo pad. W jeździe swobodnej C (drugi gracz: /, pad: Y) zmienia auto; na telefonie wybiera się je z listy. W wyścigach auta różnią się tylko wyglądem.
+
+W jeździe swobodnej można rozbić latarnie, znaki, światła i inne auta. Uszkodzone auto jest wolniejsze. Naprawia je postój na stacji paliw albo zmiana auta.
+
+## Jak to działa
+
+Strona jest w całości statyczna (GitHub Pages). Telefony łączą się z dużym ekranem przez WebRTC, a fizykę liczy duży ekran. Do nawiązania połączenia służy publiczny serwer [PeerJS](https://peerjs.com).
+
+Najlepiej, gdy wszystkie urządzenia są w tej samej sieci Wi-Fi.
+
+## Praca lokalna
+
+```
+python tools/serwer.py
+npm test
+```
+
+Lokalnie pilota otwiera się kliknięciem w kod QR. Na komputerze działają strzałki, a spacja używa mocy.
+
+## Mapa
+
+Miasto powstało z danych © autorów [OpenStreetMap](https://www.openstreetmap.org/copyright), licencja ODbL. `python tools/bydgoszcz.py KATALOG_Z_JSON .` (wymaga pakietu shapely) zamienia wycinki z Overpass API na kafle 500 × 500 m w katalogu `miasto` oraz `js/miasto-dane.js`. Gra wczytuje tylko kafle w pobliżu aut.
+
+Wysokości terenu, piętra, bryły i dachy budynków oraz kolory pochodzą z danych [GUGiK](https://www.geoportal.gov.pl) (NMT, BDOT10k, modele LoD2, ortofotomapa). Kolejność skryptów w `tools`: `bydgoszcz.py`, `teren.py`, `obiekty.py`, `bryly.py`, `plan.py`, `ruch.py`, `sklepy.py`, `drogi.py`; opis argumentów jest na początku każdego pliku.
+
+## Ruch, znaki i sklepy
+
+- Tramwaje jadą według rozkładu ZDMiKP (CC0), a pociągi według rozkładu PKP PLK, oba ze strony [mkuran.pl/gtfs](https://mkuran.pl/gtfs/). Między 22:45 a 5:00 gra pokazuje godziny o 12 późniejsze, żeby coś jeździło.
+- Znaki, światła, sklepy, stacje paliw i paczkomaty pochodzą z OpenStreetMap. Część znaków wynika z danych o ulicy (np. ograniczenie prędkości stoi tam, gdzie zmienia się na mapie), więc ich dokładne miejsce może się różnić.
+- Auta miejskie jeżdżą po ulicach z OpenStreetMap: prawą stroną, zgodnie z kierunkami i ograniczeniami prędkości, i stają na czerwonym. Natężenie ruchu jest umowne.
+- Loty są umowne: samoloty co kilka minut lądują i startują na prawdziwym pasie, bez rozkładu.
+
+## Modele, tekstury i dźwięki
+
+- Szybkie auto: [Car Concept](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept), Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Model został uproszczony.
+- Ratusz (`js/ratusz.js`): zbudowany w kodzie według zdjęć [Pit1233, Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Town_Hall_in_Bydgoszcz), CC0.
+- Zwykłe auta (sedan, kombi, hatchback, SUV, van) powstają w `js/nadwozia.js`, bez plików z zewnątrz.
+- Pozostałe auta w `modele`: [Kenney Car Kit](https://opengameart.org/content/car-kit), CC0. Śmieciarka, bolidy, straż, traktor i odłamki.
+- Elewacje, witryny, drzewa i trawa są rysowane w kodzie (`js/city.js`, `js/trawa.js`).
+- Nawierzchnie i dachówka: [Poly Haven](https://polyhaven.com), CC0.
+- Elewacje na Starym Rynku: [zdjęcie](https://commons.wikimedia.org/wiki/File:Bdg_StaryRynek_pld_8_07-2013.jpg) Pit1233, Wikimedia Commons, CC0.
+- Silnik: [Racing car engine sound loops](https://opengameart.org/content/racing-car-engine-sound-loops), domasx2, CC0.
+
+## Biblioteki
+
+W katalogu `vendor`: [three.js](https://threejs.org) (MIT), [PeerJS](https://github.com/peers/peerjs) (MIT) i [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT).
