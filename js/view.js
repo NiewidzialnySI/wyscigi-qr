@@ -1,4 +1,5 @@
 // Renderer: podzielony ekran do jednego bufora, potem wspólny bloom i korekcja barw.
+import { TELEFON } from './telefon.js';
 import * as THREE from 'three';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
@@ -11,8 +12,8 @@ export function createView(canvas) {
   renderer.autoClear = false;
   // Zintegrowane karty dostają lżejsze cienie i wygładzanie
   const gl = renderer.getContext(), dbg = gl.getExtension('WEBGL_debug_renderer_info'), light = /Intel|Mali|Adreno|SwiftShader|Basic Render/i.test(dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : '');
-  renderer.shadowSize = light ? 1536 : 3072;
-  const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: light ? 2 : 4 });
+  renderer.shadowSize = TELEFON ? 1024 : light ? 1536 : 3072;
+  const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: TELEFON ? 0 : light ? 2 : 4 });
   rt.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType);
   // Cienie w zakamarkach (SSAO) w połowie rozdzielczości: pod autami, przy ścianach, we wnękach
   const ao = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
@@ -55,7 +56,7 @@ export function createView(canvas) {
         vec2 v=vec2(-((a+b)-(c+d)),(a+c)-(b+d)); v=clamp(v/(min(abs(v.x),abs(v.y))+max((a+b+c+d)*.03125,.0078)),-8.,8.)*px;
         vec3 p=.5*(texture2D(map,u-v/6.).rgb+texture2D(map,u+v/6.).rgb), q=p*.5+.25*(texture2D(map,u-v*.5).rgb+texture2D(map,u+v*.5).rgb); float l=L(q); gl_FragColor=vec4(l<lo||l>hi?p:q,1.); }`,
   }));
-  let W = 0, H = 0, scale = 1, rest = 240, rose = false, slow = 0, fast = 0, useBloom = true, useAo = true, useFxaa = true;
+  let W = 0, H = 0, scale = TELEFON ? 0.85 : 1, rest = 240, rose = false, slow = 0, fast = 0, useBloom = !TELEFON, useAo = !TELEFON, useFxaa = true;
   const ceiling = Math.min(devicePixelRatio || 1, 1.5);
   function size() {
     const w = Math.max(2, Math.round(canvas.clientWidth * ceiling * scale)), h = Math.max(2, Math.round(canvas.clientHeight * ceiling * scale));
@@ -69,6 +70,10 @@ export function createView(canvas) {
     /** Dopasowuje rozdzielczość do sprzętu, żeby gra pozostała płynna. */
     adapt(ms, busy = false) {
       if (busy) return; // doczytywanie miasta to chwilowe przycięcie, nie powód do obniżania jakości
+      if (TELEFON) { // telefon: liczy się tylko rozdzielczość, wystarcza płynne 30 klatek
+        if (ms > 36) { slow++; fast = 0; } else { slow = Math.max(0, slow - 0.5); fast = ms < 20 ? fast + 1 : 0; }
+        if (slow > 30) { slow = 0; scale = Math.max(0.45, scale - 0.1); rest = Math.min(7200, rest * 2); } if (fast > rest && scale < 1) { fast = 0; scale = Math.min(1, scale + 0.06); } return;
+      }
       if (ms > 24) { slow++; fast = 0; } else { slow = Math.max(0, slow - 0.5); fast = ms < 17.5 ? fast + 1 : 0; }
       if (slow > 40) { slow = 0; rest = rose ? Math.min(7200, rest * 3) : rest; rose = false; if (scale > 0.7) scale -= 0.12; else if (useAo) useAo = false; else if (scale > 0.55) scale -= 0.12; else useBloom = false; }
       if (fast > rest) { fast = 0; if (!useBloom) useBloom = rose = true; else if (!useAo && scale > 0.65) useAo = rose = true; else if (scale < 0.95) { scale += 0.06; rose = true; } }

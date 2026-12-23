@@ -5,6 +5,7 @@ import { FONT, box, canvasTex, merge, noiseCanvas, rng } from './models.js';
 import { facades } from './elewacje.js';
 import { RATUSZ_GRID, RATUSZ_SIZE, buildRatusz, drawRatusz } from './ratusz.js';
 import { signKit, signTile } from './pojazdy.js';
+import { TELEFON } from './telefon.js';
 import { shopKit, shopTile } from './sklepy.js';
 import { mebleKit, mebleTile } from './meble.js';
 import { przystanki, sciezki, wewnetrzne } from './meble-dane.js';
@@ -123,9 +124,9 @@ export function cityKit(std, dusk) {
   };
   const G = Object.fromEntries(Object.entries(GROUND).map(([k, [s, f]]) => [k, PHOTO[k] ? [PHOTO[k][1], photo(PHOTO[k][0]), PHOTO[k][2] ? photo(PHOTO[k][0] + '_n', false) : null] : [s, tile(512, 512, f), null]]));
   const bump = k => (G[k][2] ? { normalMap: G[k][2] } : {});
-  const wall = (k, w, h, f, o) => { night = false; const big = q => { q.scale(2, 2); f(q); }, map = tile(w * 2, h * 2, big); let e = {}; if (dusk) { night = true; e = { emissiveMap: tile(w, h, f), emissive: '#fff', emissiveIntensity: 0.9 }; night = false; } return carve(std({ map, vertexColors: true, ...e, ...o }), reliefMap(w, h, f), k === 's' ? [80, 7.6] : [BAY[KIND.indexOf(k)] * 4, FLOOR[KIND.indexOf(k)] * (k === 'kosciol' ? 1 : 4)], k === 's' ? [16, 1] : [4, 4], k === 's' ? 0.8 : 0.6); };
+  const wall = (k, w, h, f, o) => { night = false; const Z = TELEFON ? 1 : 2, big = q => { q.scale(Z, Z); f(q); }, map = tile(w * Z, h * Z, big); let e = {}; if (dusk) { night = true; e = { emissiveMap: tile(w, h, f), emissive: '#fff', emissiveIntensity: 0.9 }; night = false; } return carve(std({ map, vertexColors: true, ...e, ...o }), reliefMap(w, h, f), k === 's' ? [80, 7.6] : [BAY[KIND.indexOf(k)] * 4, FLOOR[KIND.indexOf(k)] * (k === 'kosciol' ? 1 : 4)], k === 's' ? [16, 1] : [4, 4], k === 's' ? 0.8 : 0.6); };
   const townHall = () => { // własna elewacja ratusza: ta sama głębia okien co w reszcie miasta
-    const draw = (mode, k) => g => { night = mode === 'noc'; relief = mode === 'relief'; g.scale(k, k); drawRatusz(g, mode, pane); night = relief = false; }, map = tile(3072, 1229, draw('kolor', 1.2)); let e = {};
+    const draw = (mode, k) => g => { night = mode === 'noc'; relief = mode === 'relief'; g.scale(k, k); drawRatusz(g, mode, pane); night = relief = false; }, map = TELEFON ? tile(1536, 615, draw('kolor', 0.6)) : tile(3072, 1229, draw('kolor', 1.2)); let e = {};
     if (dusk) e = { emissiveMap: tile(1280, 512, draw('noc', 0.5)), emissive: '#fff', emissiveIntensity: 0.9 };
     return carve(std({ map, vertexColors: true, roughness: 0.85, ...e }), reliefMap(1280, 512, draw('relief', 0.5)), RATUSZ_SIZE, RATUSZ_GRID, 0.7);
   };

@@ -51,3 +51,4 @@ body[data-mode=touch] #pad { grid-template: "head head head head" auto "steer st
 #ulicabox input { font: inherit; font-size: 22px; padding: 12px; min-width: 0; border-radius: 8px; border: 2px solid var(--paper); background: transparent; color: inherit; }
 #ulicabox button { font-size: 18px; padding: 10px 16px; } #zamknij { background: #3b3d49; color: var(--paper); }
 @media (max-width: 480px) { #ulicabox { grid-template-columns: 1fr 1fr; } #ulicabox input { grid-column: 1 / -1; } }
+#join a { color: var(--go); }

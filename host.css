@@ -108,3 +108,38 @@ body[data-phase=lobby] #hint, body[data-phase=results] #hint { display: none; }
 #ulicabox[hidden] { display: none; } #ulicabox :is(label, p) { flex: 1 1 100%; } #ulicabox input { flex: 1; min-width: 0; } #ulicabox p:empty { display: none; }
 
 body[data-phase=count] aside, body[data-phase=race] aside, body[data-phase=results] #join { display: none; }
+
+/* Gra na samym telefonie: obraz i sterowanie na jednym ekranie */
+#dotyk, #kierowanie, #duzy { display: none; }
+.telefon { overscroll-behavior: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.telefon :is(#join, #klawiatura, #keys, #pomoc, #hint, #bar kbd, .power, .who, #full) { display: none !important; }
+.telefon #duzy { display: block; font-size: 14px; } #duzy a { color: #c3c0b6; }
+.telefon #kierowanie { display: flex; } #kierowanie legend { float: none; } #kierowanie span { width: auto; padding: 0 12px; border-color: #4a4d5a; } #kierowanie input:checked + span { border-color: var(--go); }
+.telefon aside { width: 100%; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.telefon aside > header { padding: 10px 16px 6px; } .telefon #menu { padding: 4px 16px 10px; gap: 16px; } .telefon #go { margin: 8px 16px 10px; padding: .45em; }
+.telefon:not([data-phase=results]) #board { display: none; }
+.telefon:is([data-phase=lobby], [data-phase=results]) :is(#credit, #bar) { display: none; }
+.telefon #ulica, .telefon #cel { font-size: 16px; }
+.telefon #hud { --u: 1vmin; }
+.telefon #bar { top: calc(6px + env(safe-area-inset-top)); } .telefon #bar button { padding: 10px 12px; font-size: 14px; }
+.telefon .tl { left: calc(12px + env(safe-area-inset-left)); top: 8px; } .telefon .tl .of { font-size: 14px; }
+.telefon .bl { left: calc(12px + env(safe-area-inset-left)); bottom: auto; top: calc(var(--u) * 17); font-size: 15px; }
+.telefon .speed { right: auto; left: 50%; transform: translateX(-50%); bottom: 22px; } .telefon .speed b { font-size: 30px; } .telefon .speed small { font-size: 12px; }
+.telefon .mini { right: calc(10px + env(safe-area-inset-right)); top: 10px; bottom: auto; width: 30vmin; height: 30vmin; }
+.telefon #map { right: calc(10px + env(safe-area-inset-right)); left: auto; top: 10px; bottom: auto; width: 28vmin; height: auto; transform: none; }
+.telefon .msg { inset: 0 0 30%; font-size: calc(var(--u) * 20); } .telefon .msg.small { font-size: calc(var(--u) * 7); }
+.telefon[data-phase=count] #dotyk, .telefon[data-phase=race] #dotyk { display: block; }
+#dotyk > div { position: fixed; display: grid; place-items: center; touch-action: none; border-radius: 16px; font-weight: 700; font-size: 18px; text-align: center; color: #fff; text-shadow: 0 1px 3px #000a; border: 2px solid #ffffff50; }
+#dkier { left: calc(12px + env(safe-area-inset-left)); bottom: calc(14px + env(safe-area-inset-bottom)); width: min(38vw, 300px); height: min(46vh, 190px); background: #15161c40; }
+#dkier i { width: 33%; aspect-ratio: 1; max-height: 80%; border-radius: 50%; background: #ffffffa0; pointer-events: none; }
+[data-kier=tilt] #dkier { opacity: .45; height: 64px; pointer-events: none; } [data-kier=tilt] #dkier i { width: 48px; }
+#dgaz { right: calc(12px + env(safe-area-inset-right)); bottom: calc(14px + env(safe-area-inset-bottom)); width: min(19vw, 130px); height: min(46vh, 180px); background: #2e7d5999; }
+#dhamulec { right: calc(24px + min(19vw, 130px) + env(safe-area-inset-right)); bottom: calc(14px + env(safe-area-inset-bottom)); width: min(17vw, 115px); height: min(25vh, 96px); background: #a8332899; font-size: 15px !important; }
+#dmoc { right: calc(24px + min(19vw, 130px) + env(safe-area-inset-right)); bottom: calc(26px + min(25vh, 96px) + env(safe-area-inset-bottom)); width: min(17vw, 115px); height: min(18vh, 72px); background: var(--p, #ffc531); color: #15161c !important; text-shadow: none !important; font-size: 16px !important; }
+#dmoc.pusta { background: #15161c50; color: #fff9 !important; }
+#dotyk .on { filter: brightness(1.5); }
+.telefon #credit { font-size: 8px; max-width: 34vw; opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; bottom: 4px; }
+.telefon #planlegend { font-size: 11px; }
+@media (orientation: landscape) { .telefon #tracks { grid-template-columns: repeat(4, 1fr); } .telefon #auta { grid-template-columns: repeat(5, 1fr); } }
+#zrodla { font-size: 13px; color: #c3c0b6; }
+@media (orientation: portrait) { .telefon .speed { bottom: calc(30px + min(46vh, 190px) + env(safe-area-inset-bottom)); } }

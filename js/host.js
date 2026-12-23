@@ -3,6 +3,7 @@ import { FREE, TRACKS as RACES } from './tracks.js';
 import * as plan from './plan.js';
 import { loadZnaki, signCircles } from './pojazdy.js';
 import { loadRuch } from './ruch.js';
+import { TELEFON, makeDotyk } from './telefon.js';
 import { atFuel, loadSklepy, shopWalls } from './sklepy.js';
 import { loadMeble, mebleWalls } from './meble-dane.js';
 import { loadPodworka, podworkaWalls } from './podworka-dane.js';
@@ -117,6 +118,7 @@ function addLocal(id, name, extra) {
   const p = { id, slot, color: COLORS[slot], racer: null, input: {}, local: true, seen: Infinity, name, turn: 0, auto: picked('auto'), ...extra };
   players.set(id, p); if (phase === 'race' && sim.track.free) joinRide(p);
 }
+const dotyk = TELEFON ? makeDotyk() : null; if (TELEFON) { document.body.classList.add('telefon'); const z = $('credit').cloneNode(true); z.id = 'zrodla'; $('menu').append(z); }
 const kick = id => { const p = players.get(id); if (p) p.seen = -Infinity; }; // sweep() posprząta
 /** Ustawia liczbę graczy przy klawiaturze. Jeden gracz może używać obu zestawów klawiszy. */
 function setKeyboard(n) {
@@ -124,7 +126,7 @@ function setKeyboard(n) {
   const p = players.get('klawisze-0'); if (p) p.name = n > 1 ? 'WASD' : 'Gracz PC';
   document.querySelector(`[name=keyboard][value="${n}"]`).checked = true; drawPanel();
 }
-document.getElementById('auta').addEventListener('change', () => { for (const p of players.values()) if (p.keys !== undefined) p.auto = picked('auto'); });
+document.getElementById('auta').addEventListener('change', () => { for (const p of players.values()) if (p.keys !== undefined || p.touch) p.auto = picked('auto'); });
 function readLocal(dt) {
   const pads = navigator.getGamepads?.() ?? [];
   for (const g of pads) if (g && g.connected && !players.has(`pad-${g.index}`) && g.buttons.some(b => b.pressed)) addLocal(`pad-${g.index}`, `Pad ${g.index + 1}`, { pad: g.index });
@@ -133,7 +135,8 @@ function readLocal(dt) {
       const g = pads[p.pad]; if (!g) { kick(p.id); continue; }
       const b = i => g.buttons[i]?.value > 0.15; if (b(3) && !p.swap) swapCar(p); p.swap = b(3); const x = g.axes[0] ?? 0;
       p.input = { steer: b(14) ? -1 : b(15) ? 1 : Math.abs(x) < 0.12 ? 0 : x * Math.abs(x) ** 0.4, gas: b(7) || b(0), brake: b(6) || b(1), use: b(2) || b(5) };
-    } else if (p.keys !== undefined) {
+    } else if (p.touch) p.input = { ...dotyk.input };
+    else if (p.keys !== undefined) {
       const sets = players.has('klawisze-1') ? [KEYS[p.keys]] : KEYS, on = k => sets.some(s => down.has(s[k])), to = on('right') - on('left');
       // Klawisz jest zero-jedynkowy, więc kierownica dochodzi płynnie, a wraca szybciej
       const rate = (to === 0 || to * p.turn < 0 ? 9 : 4.5) * dt; p.turn += Math.max(-rate, Math.min(rate, to - p.turn));
@@ -214,7 +217,7 @@ function setGrid(humans, total, laps) {
   racers.forEach(r => { stage.scene.remove(r.model.root); r.model.dispose(); });
   players.forEach(p => { p.racer = null; });
   const track = TRACKS[trackIx], n = track.free ? Math.max(1, humans.length) : Math.max(humans.length, total);
-  sim = createWorld(track, laps); racers = []; if (track.free) sim.traffic = createTraffic();
+  sim = createWorld(track, laps); racers = []; if (track.free) sim.traffic = createTraffic(Math.random, TELEFON ? 18 : 40);
   const freeColors = COLORS.map((_, i) => i).filter(i => !humans.some(p => p.slot === i)), names = [...BOTS].sort(() => Math.random() - 0.5);
   for (let i = 0; i < n; i++) {
     const player = humans[i - (n - humans.length)] ?? null; // ludzie startują z tyłu, będzie kogo gonić
@@ -234,12 +237,13 @@ function remodel(r) {
 }
 /** Zmiana auta na następne albo na wskazane. W jeździe swobodnej działa od razu. */
 function swapCar(p, id = nextAuto(p.auto)) {
-  if (sim.track.free || !playing()) p.auto = auto(id).id; const r = p.racer; if (p.keys === 0) document.querySelector(`[name=auto][value="${p.auto}"]`).checked = true;
+  if (sim.track.free || !playing()) p.auto = auto(id).id; const r = p.racer; if (p.keys === 0 || p.touch) document.querySelector(`[name=auto][value="${p.auto}"]`).checked = true;
   if (r && sim.track.free && playing()) { const was = r.car.spec?.fly; remodel(r); if (r.car.spec?.fly === 'samolot' && was !== 'samolot') { const y = r.car.y; launch(r.car); r.car.y = Math.max(r.car.y, y); } if (p.cam) p.cam.back = 14; say(p, r.car.spec?.fly ? 'Gaz: do przodu, moc: w górę, hamulec: w dół' : auto(p.auto).name, r.car.spec?.fly ? 5 : 1.5); }
 }
 const demo = () => setGrid([], 5, Infinity);
 
 function start() {
+  if (TELEFON && !players.has('dotyk')) addLocal('dotyk', 'Ty', { touch: true });
   if (!present().length) setKeyboard(1); // nikt nie zeskanował kodu: gramy na klawiaturze
   document.activeElement?.blur(); down.clear();
   const humans = present();
@@ -422,6 +426,7 @@ function drawHud(list) {
     if (sim.track.free) { set(h.lap, c.street || 'Bydgoszcz'); set(h.of, c.spec?.fly ? `Wysokość ${Math.max(0, Math.round((c.hop ?? 0) / 2))} m` : c.dmg > 0.04 ? `Uszkodzenia ${Math.round(c.dmg * 100)}%` : ''); drawMini(h.mini, c); }
     else { set(h.pos, list.indexOf(p.racer) + 1); set(h.of, `/${list.length}`); set(h.lap, `Okrążenie ${lapOf(sim, c)}/${sim.laps}`); }
     set(h.power, POWERS[c.power] ? POWERS[c.power] + (p.keys === undefined ? '' : p.keys ? ' · Enter' : ' · Spacja') : ''); h.power.dataset.p = c.power ?? '';
+    if (p.touch) dotyk.label(c.spec?.fly ? 'W górę' : POWERS[c.power] ?? 'Moc', c.spec?.fly ? 'W dół' : 'Hamulec'), $('dmoc').classList.toggle('pusta', !c.spec?.fly && !c.power), $('dmoc').dataset.p = c.spec?.fly ? 'turbo' : c.power ?? '';
     set(h.kmh, Math.round(Math.abs(c.speed) * 1.8)); h.hp.style.setProperty('--hp', `${Math.round(100 - Math.min(1, c.dmg ?? 0) * 100)}%`); h.hp.hidden = !(c.dmg > 0.04);
     set(h.msg, isAway(p) ? 'Rozłączony' : phase === 'count' ? Math.min(3, Math.ceil(countdown)) : sim.time < 0.9 ? 'Start!' : c.finish !== null ? `Meta! ${list.indexOf(p.racer) + 1}. miejsce` : c.jam > 0 ? 'Zakłócenia' : c.fuse > 0 ? 'Auto się pali!' : p.say?.until > clock ? p.say.text : '');
     h.msg.classList.toggle('small', c.finish !== null || isAway(p) || c.fuse > 0 || p.say?.until > clock || (c.jam > 0 && phase === 'race'));
@@ -471,7 +476,7 @@ function drawPanel() {
     $('board').replaceChildren(...rows.map(([pos, color, name, info]) => { const li = el('li', ''), chip = el('span', 'chip'); chip.style.background = color; li.append(el('span', 'pos', pos), chip, el('span', 'name', name), el('span', 'info', info)); return li; }));
   }
   const n = present().length;
-  $('go').disabled = busy || !ready; set($('go'), !n ? 'Graj na klawiaturze' : phase === 'results' ? 'Jeszcze raz' : 'Start');
+  $('go').disabled = busy || !ready; set($('go'), TELEFON && phase !== 'results' ? 'Graj' : !n ? 'Graj na klawiaturze' : phase === 'results' ? 'Jeszcze raz' : 'Start');
 }
 
 for (const [i, t] of TRACKS.entries()) {
@@ -482,7 +487,8 @@ for (const [i, t] of TRACKS.entries()) {
 AUTA.forEach((a, i) => { const l = el('label', ''), inp = document.createElement('input'); Object.assign(inp, { type: 'radio', name: 'auto', value: a.id, checked: !i }); const s = el('span', '', a.name); s.append(el('small', '', `${a.kmh} km/h`)); l.append(inp, s); $('auta').append(l); });
 MIEJSCA.forEach(([name], i) => { const l = el('label', ''), inp = document.createElement('input'); Object.assign(inp, { type: 'radio', name: 'place', value: i, checked: !i }); l.append(inp, el('span', '', name)); $('places').append(l); inp.addEventListener('change', () => { startAt = null; $('ulica').value = ''; $('ulicawynik').textContent = ''; loadTrack(trackIx); }); });
 $('quit').addEventListener('click', () => { if (ready) sim.track.free ? loadTrack(trackIx) : toLobby(); });
-$('go').addEventListener('click', start);
+$('go').addEventListener('click', () => { dotyk?.start(); start(); });
+$('ulicanie').addEventListener('click', () => { $('ulicabox').hidden = true; $('cel').blur(); });
 // Najpierw wybór trybu, potem tylko to, co do niego pasuje
 const FREE_IX = TRACKS.findIndex(t => t.free);
 for (const i of document.querySelectorAll('[name=tryb]')) { i.checked = (i.value === 'swobodna') === (trackIx === FREE_IX); i.addEventListener('change', () => { const ix = i.value === 'swobodna' ? FREE_IX : +(sessionStorage.trasa ?? 0); document.querySelectorAll('[name=track]')[ix].checked = true; loadTrack(ix); }); }
@@ -538,5 +544,5 @@ try {
   await Promise.all([loadTerrain(), loadThings(), ...[loadZnaki, loadRuch, loadSklepy, loadMeble, loadPodworka, loadParkingi, loadPlace, loadDrzewa, loadUnilever, loadDrogi].map(f => f().catch(e => console.warn(e)))]); // bez dodatków miasto i tak działa
   setExtra(k => [...signCircles(k), ...shopWalls(k), ...mebleWalls(k), ...podworkaWalls(k)]); await loadTrack(trackIx); requestAnimationFrame(frame);
 } catch (e) { console.error(e); $('loading').textContent = 'Nie udało się uruchomić grafiki 3D. Włącz akcelerację sprzętową (WebGL 2) w przeglądarce.'; }
-openRoom();
+if (!TELEFON) openRoom();
 window.gra = { view, scena: () => stage.scene, sim: () => sim, gracze: () => racers, swiat: () => stage.world, info: () => ({ ...view.info(), ...stage.world.info(), phase, tor: sim.track.id, auta: racers.map(r => [r.name, +r.car.progress.toFixed(0), +r.car.speed.toFixed(0)]) }), kamera: c => { debugCam = c; } };

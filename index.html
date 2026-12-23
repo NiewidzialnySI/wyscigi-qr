@@ -2,7 +2,7 @@
 <html lang="pl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Wyścigi QR</title>
 <meta name="description" content="Wyścigi zdalnie sterowanych aut na dużym ekranie. Zeskanuj kod, a telefon staje się pilotem.">
 <link rel="icon" href="icon.svg">
@@ -28,12 +28,16 @@
     <fieldset id="tracks" class="race"><legend>Trasa</legend></fieldset>
     <fieldset id="places" hidden><legend>Skąd ruszamy?</legend>
       <form id="ulicaform"><label for="ulica">Albo z wybranej ulicy</label><input id="ulica" type="text" list="ulice" autocomplete="off" placeholder="np. Gdańska"><button>Ustaw</button><p id="ulicawynik" role="status"></p></form></fieldset>
-    <fieldset class="row"><legend>Gracze na klawiaturze</legend>
+    <fieldset id="kierowanie" class="row"><legend>Kierowanie</legend>
+      <label><input type="radio" name="kier" value="palec" checked><span>Kciukiem</span></label>
+      <label><input type="radio" name="kier" value="tilt"><span>Przechyłem</span></label>
+    </fieldset>
+    <fieldset id="klawiatura" class="row"><legend>Gracze na klawiaturze</legend>
       <label><input type="radio" name="keyboard" value="0" checked><span>0</span></label>
       <label><input type="radio" name="keyboard" value="1"><span>1</span></label>
       <label><input type="radio" name="keyboard" value="2"><span>2</span></label>
     </fieldset>
-    <fieldset id="auta" class="chips"><legend>Auto gracza na klawiaturze</legend></fieldset>
+    <fieldset id="auta" class="chips"><legend>Auto</legend></fieldset>
     <fieldset class="row race"><legend>Okrążenia</legend>
       <label><input type="radio" name="laps" value="1"><span>1</span></label>
       <label><input type="radio" name="laps" value="2" checked><span>2</span></label>
@@ -57,15 +61,17 @@
       </dl>
       <p>Auta <kbd>C</kbd> i przenoszenie <kbd>T</kbd> działają w jeździe swobodnej. Postój na stacji paliw naprawia auto. Samolot i dron: gaz do przodu, moc w górę, hamulec w dół. Pad dołącza po wciśnięciu przycisku.</p>
     </details>
+    <p id="duzy"><a href="?ekran=1">To urządzenie ma być dużym ekranem, a telefony pilotami</a></p>
   </div>
   <button id="go" disabled>Czekam na graczy</button>
 </aside>
 <a id="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">Mapa: © autorzy OpenStreetMap, Overture Maps, dane i drzewa 3D GUGiK (geoportal.gov.pl, CC BY 4.0), Bank Danych o Lasach, rozkłady ZDMiKP i PKP PLK</a>
 <div id="planbox" role="dialog" aria-label="Mapa Bydgoszczy" hidden><canvas id="plan"></canvas><div id="planlegend"></div><div id="plantools"><button id="planplus" type="button" aria-label="Przybliż">+</button><button id="planminus" type="button" aria-label="Oddal">−</button><button id="planend" type="button">Zamknij (M)</button></div></div>
 <datalist id="ulice"></datalist>
-<form id="ulicabox" hidden><label for="cel">Na jaką ulicę?</label><input id="cel" type="text" list="ulice" autocomplete="off" placeholder="np. Fordońska"><button>Przenieś</button><p id="ulicaerr" role="status"></p></form>
+<form id="ulicabox" hidden><label for="cel">Na jaką ulicę?</label><input id="cel" type="text" list="ulice" autocomplete="off" placeholder="np. Fordońska"><button>Przenieś</button><button id="ulicanie" type="button">Anuluj</button><p id="ulicaerr" role="status"></p></form>
 <nav id="bar" aria-label="W trakcie jazdy"><button id="zmien" type="button" hidden>Auto <kbd>C</kbd></button><button id="jedz" type="button" hidden>Ulica <kbd>T</kbd></button><button id="mapa" type="button">Mapa <kbd>M</kbd></button><button id="pomoc" type="button">Klawisze <kbd>H</kbd></button><button id="quit" type="button" hidden>Zakończ</button></nav>
 <div id="hint" hidden></div>
+<div id="dotyk"><div id="dkier" aria-label="Kierownica"><i></i></div><div id="dhamulec">Hamulec</div><div id="dmoc">Moc</div><div id="dgaz">Gaz</div></div>
 <div id="loading" role="status">Wczytuję Bydgoszcz…</div>
 <script src="vendor/peerjs.min.js"></script>
 <script src="vendor/qrcode.js"></script>

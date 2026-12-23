@@ -10,6 +10,7 @@ import { makeProps, makeTraffic } from './graty.js';
 import { makeGrass } from './trawa.js';
 import { mebleBin, mebleShared } from './meble.js';
 import { podworkaBin, podworkaShared } from './podworka.js';
+import { TELEFON } from './telefon.js';
 import { carMaterial, farCar, wholeCar } from './nadwozia.js';
 import { LAKIERY, RODZAJE, parkedKind } from './ulica.js';
 import { ZNAKI, drawPin } from './znaki.js';
@@ -20,7 +21,7 @@ const THEMES = {
   zachod: { sunDir: [-0.8, 0.27, 0.42], sun: '#ffb478', sunPower: 5.4, hemi: ['#b3aed0', '#7c5c4c', 1.0], env: 0.75, top: '#33539b', mid: '#dc957e', low: '#ffd096', ground: '#a07c6c', fog: ['#e3b097', 240, 1150], exposure: 0.98, clouds: 0.8, stars: 0 },
   wieczor: { sunDir: [-0.5, 0.55, -0.4], sun: '#a4b8f0', sunPower: 1.1, hemi: ['#5f73b4', '#3a3340', 1.35], env: 0.75, top: '#0a1130', mid: '#2c3566', low: '#8d6478', ground: '#2e2c40', fog: ['#4a4664', 160, 1000], exposure: 1.25, clouds: 0.4, stars: 1, dusk: true },
 };
-const VIEW = 1080, SHADOW = 120; // zasięg wczytywania miasta i połowa boku mapy cieni
+const VIEW = TELEFON ? 560 : 1080, SHADOW = TELEFON ? 80 : 120; // zasięg wczytywania miasta i połowa boku mapy cieni
 
 function skyMaterial(t) {
   return new THREE.ShaderMaterial({
@@ -57,7 +58,7 @@ function skyMaterial(t) {
 
 export function buildWorld(track, renderer) {
   const T = THEMES[track.sky], scene = new THREE.Scene(), H = track.half, updates = [], garbage = [];
-  scene.fog = new THREE.Fog(...T.fog);
+  scene.fog = new THREE.Fog(...T.fog); if (TELEFON) { scene.fog.far = Math.min(scene.fog.far, 640); scene.fog.near = Math.min(scene.fog.near, 260); }
 
   /* ---------- niebo i światło ---------- */
   const skyMat = skyMaterial(T), sky = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), skyMat);
@@ -123,8 +124,8 @@ export function buildWorld(track, renderer) {
       if (d > VIEW + 400) { drop(k, t); continue; }
       if (t.steps && d < near) { near = d; next = t; }
       for (const c of t.root?.userData.cells ?? []) {
-        const [x, z, r] = c.userData.at, e = Math.min(...pts.map(p => Math.hypot(Math.max(0, Math.abs(x - p[0]) - r), Math.max(0, Math.abs(z - p[1]) - r)))); c.visible = e < (c.userData.lim ?? 700) + (c.visible ? 15 : 0); // zapas, żeby na granicy nic nie migało
-        const n = c.userData.near, f = c.userData.far; if (n) { n.visible = e < (c.userData.close ?? 100) + (n.visible ? 8 : 0); f.visible = !n.visible; } // z daleka drzewo to dwie skrzyżowane plansze
+        const [x, z, r] = c.userData.at, e = Math.min(...pts.map(p => Math.hypot(Math.max(0, Math.abs(x - p[0]) - r), Math.max(0, Math.abs(z - p[1]) - r)))); c.visible = e < (c.userData.lim ?? 700) * (TELEFON ? 0.6 : 1) + (c.visible ? 15 : 0); // zapas, żeby na granicy nic nie migało
+        const n = c.userData.near, f = c.userData.far; if (n) { n.visible = e < (c.userData.close ?? 100) * (TELEFON ? 0.45 : 1) + (n.visible ? 8 : 0); f.visible = !n.visible; } // z daleka drzewo to dwie skrzyżowane plansze
       }
     }
     if (next) for (let end = performance.now() + (near < 200 ? 12 : 3); next.steps && performance.now() < end;) advance(next);

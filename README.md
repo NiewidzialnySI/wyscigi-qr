@@ -78,3 +78,7 @@ Tramwaje (`js/tramwaje.js`) to modele Pesa Swing, Pesa Tramicus i Konstal 805Na 
 Znaki (`tools/ruch.py`) stoją przy prawej krawędzi jezdni, poza ulicami, torami i budynkami. Zmienna `TYLKO_ZNAKI=1` przelicza same znaki, a `PAMIEC=plik` zapamiętuje wczytaną mapę.
 
 Szyldy (`js/sklepy.js`) mają nazwy z mapy oraz kolory i krój zbliżone do znanych sieci. W repozytorium nie ma plików z logo. Nazwy są znakami towarowymi właścicieli, a gra nie jest z nimi związana.
+
+## Gra na samym telefonie
+
+Na urządzeniu dotykowym strona główna sama włącza sterowanie na ekranie (`js/telefon.js`), kciukiem albo przechyłem, oraz lżejszą grafikę. `?ekran=1` wymusza tryb dużego ekranu z kodem QR, a `?telefon=1` pozwala obejrzeć tryb telefonu na komputerze.
