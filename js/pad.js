@@ -36,14 +36,18 @@ $('join').addEventListener('submit', async e => {
   document.body.dataset.view = 'pad';
   $('who').textContent = name;
   keepAwake();
-  try {
-    await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' });
-    await screen.orientation?.lock?.('landscape');
-  } catch { /* np. iPhone: zostaje zwykły widok */ }
+  fullscreen(); // bez czekania: niektóre przeglądarki nigdy nie odpowiadają na tę prośbę
   connect();
   setInterval(watch, 1000);
   setInterval(sendInput, 33);
 });
+
+async function fullscreen() {
+  try {
+    await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' });
+    await screen.orientation?.lock?.('landscape');
+  } catch { /* np. iPhone: zostaje zwykły widok */ }
+}
 
 async function enableTilt() {
   const toTouch = why => { mode = 'touch'; document.body.dataset.mode = 'touch'; note = why; paint(); };
