@@ -60,7 +60,7 @@ const TINT = {
   0: ['#e3c492', '#d3a07c', '#c8cbb0', '#e2d5bb', '#bcc6ca', '#d6b7a5', '#ebe0ca', '#c39272', '#b0b9a4', '#dcb869', '#cfc4b4', '#a98d7c'], 1: ['#e9e4d6', '#efe0b8', '#dfe5e2', '#e8cdb2', '#d5dfe8', '#f0ece2', '#e0d6c4'], 2: ['#f0e8d6', '#e9d6ae', '#f4f0e6', '#dcc6a4', '#e6dccb', '#d8dcd2'],
   3: ['#c3c9cd', '#a9b6c0', '#d8d6cf', '#b7bfb8'], 4: ['#b0563e', '#a34c37'], 5: ['#f1e8d6'], 6: ['#fff'], 7: ['#b2573f', '#a8503c'], 8: ['#b5aea2', '#a39d94', '#c0b6a4', '#8f8a84'], 9: ['#dfe3e6', '#c9d2d8', '#e4dfd6'],
 };
-const SHOPS = Array(16).fill(''), N_SHOP = 16; // witryny bez zmyślonych nazw: prawdziwe szyldy wieszają sklepy z mapy (sklepy.js)
+const N_SHOP = 16;
 /** Partery: witryny, bramy, zwykłe okna i drzwi. Szyldy prawdziwych sklepów wiszą osobno. */
 const shops = g => {
   const cols = ['#2c3a36', '#4a2a28', '#26303c', '#3d352c', '#2a2b2e', '#5a5348']; ink(g, '#cbc5bb'); g.fillRect(0, 0, 2048, 256);
@@ -74,7 +74,6 @@ const shops = g => {
     pane(g, x + 13, 74, door ? 58 : 102, 148, i * 2 + 1); if (door) { pane(g, x + 78, 74, 36, 166, i * 2); ink(g, c); g.fillRect(x + 78, 150, 36, 5); } else { ink(g, c); g.fillRect(x + 62, 74, 4, 148); } ink(g, c); g.fillRect(x + 13, 98, 102, 3);
     if (!night) { // wnętrze: półki, plakaty, światło
       for (let k = 0; k < 5; k++) { g.fillStyle = ['#c9a36a66', '#e8dcc055', '#8fb0a066', '#c0705a55'][(i + k) % 4]; g.fillRect(x + 18 + R() * 40, 150 + R() * 40, 8 + R() * 16, 20 + R() * 22); } g.fillStyle = '#ffe2ae38'; g.fillRect(x + 13, 101, door ? 58 : 102, 12); if (i % 4 === 0) { g.fillStyle = '#e9e4d8'; g.fillRect(x + 20, 128, 20, 30); } }
-    if (SHOPS[i]) { g.fillStyle = relief ? '#b4b4b4' : night ? '#d9b87c' : '#e9e0c8'; g.font = `600 19px ${i % 3 ? FONT : 'Georgia, serif'}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(SHOPS[i], x + 64, 54, 100); }
     if (kind === 4 && !night) for (let k = 0; k < 8; k++) { g.fillStyle = k % 2 ? '#e8e0cf' : c; g.fillRect(x + 6 + k * 14.5, 68, 14.5, 24); }
   }
 };
@@ -307,13 +306,21 @@ export function* buildTile(t, kit, { many, mat4, parked, clear, props }) {
         const e = Math.min(ya, yc), gf = shop && e > shop + 3 ? shop : 0, fl = Math.max(1, Math.round((e - gf) / FLOOR[kind])), bays = len < 3 ? 0 : Math.max(1, Math.round(len / BAY[kind])), o = (seed + i) % 4, SO = (seed * 3 + i * 5) % 16, u0 = o / 4 + 0.004, u1 = bays ? (o + bays) / 4 + 0.004 : u0, v0 = kind === 4 ? 0 : (seed % 4) / 4, v1 = v0 + (kind === 4 ? 1 : fl / 4);
         if (e < 0.4) continue;
         quad(key, [c.x, base + gf, c.y], [a.x, base + gf, a.y], [a.x, base + e, a.y], [c.x, base + e, c.y], [u0, v0, u1, v0, u1, v1, u0, v1], tint);
-        if (gf) quad('sklepy', [c.x, base, c.y], [a.x, base, a.y], [a.x, base + gf, a.y], [c.x, base + gf, c.y], bays ? [SO / 16, 0, (SO + bays) / 16, 0, (SO + bays) / 16, 1, SO / 16, 1] : [0.002, 0, 0.002, 0, 0.002, 1, 0.002, 1], C.set('#fff'));
+        if (gf) parter(c, a, base, base + gf, bays, seed + i);
         if (Math.abs(ya - yc) > 0.05) quad('gladki', [c.x, base + e, c.y], [a.x, base + e, a.y], [a.x, base + ya, a.y], [c.x, base + yc, c.y], Z8, tint);
         if (base - low > 0.05) quad('gladki', [c.x, low - 0.5, c.y], [a.x, low - 0.5, a.y], [a.x, base, a.y], [c.x, base, c.y], Z8, C.set('#8d857a'));
       }
     }
     if (top && !b.ratusz) block('gladki', top[0], top[1], 0, 1.4, 1.1, base + top[2] - 1, base + top[2] + 3.4, C.set('#8a5a48'));
   };
+  /** Parter kamienicy: okna i najwyżej jedna brama na ścianę. Witryny dokłada sklepy.js, tylko tam, gdzie na mapie jest sklep. */
+  function parter(q, p, y0, y1, bays, seed) {
+    const n = Math.max(1, bays), gate = bays > 2 ? seed % bays : -1, at = f => [q.x + (p.x - q.x) * f, q.y + (p.y - q.y) * f];
+    for (let j = 0; j < n; j++) {
+      const [ax, az] = at(j / n), [bx, bz] = at((j + 1) / n), u = bays ? (j === gate ? [3, 11] : [1, 6, 9, 14])[(seed + (j === gate ? 0 : seed >> 2)) % (j === gate ? 2 : 4)] / 16 : 0.002, w = bays ? 1 / 16 : 0;
+      quad('sklepy', [ax, y0, az], [bx, y0, bz], [bx, y1, bz], [ax, y1, az], [u, 0, u + w, 0, u + w, 1, u, 1], C.set('#fff'));
+    }
+  }
   for (const b of t.builds) {
     if (++count % 60 === 0) yield;
     const pts = pairs(b.r); if (THREE.ShapeUtils.isClockWise(pts)) pts.reverse();
@@ -328,7 +335,7 @@ export function* buildTile(t, kit, { many, mat4, parked, clear, props }) {
       const bays = len < 3 ? 0 : Math.max(1, Math.round(len / BAY[kind])), o = (seed + i) % 4, SO = (seed * 3 + i * 5) % 16, u0 = o / 4 + 0.004, u1 = bays ? (o + bays) / 4 + 0.004 : u0, v0 = kind === 4 ? 0 : (seed % 4) / 4, v1 = v0 + (kind === 4 ? 1 : floors / 4);
       quad(key, [q.x, gf, q.y], [p.x, gf, p.y], [p.x, h, p.y], [q.x, h, q.y], [u0, v0, u1, v0, u1, v1, u0, v1], tint);
       if (base - low > 0.05) quad('gladki', [q.x, low - 0.5, q.y], [p.x, low - 0.5, p.y], [p.x, base, p.y], [q.x, base, q.y], Z8, C.set('#8d857a'));
-      if (shop) quad('sklepy', [q.x, base, q.y], [p.x, base, p.y], [p.x, gf, p.y], [q.x, gf, q.y], bays ? [SO / 16, 0, (SO + bays) / 16, 0, (SO + bays) / 16, 1, SO / 16, 1] : [0.002, 0, 0.002, 0, 0.002, 1, 0.002, 1], C.set('#fff'));
+      if (shop) parter(q, p, base, gf, bays, seed + i);
       const e = kind === 0 ? 0.55 : kind === 6 ? 1.6 : kind === 1 || kind === 7 ? 0.25 : 0;
       if (e) { const nx = (q.y - p.y) / len * e, nz = -(q.x - p.x) / len * e, w = C.set(kind === 0 ? '#ded6c6' : kind === 6 ? '#cbc9c2' : '#b9b3a8'), y = h - (kind === 6 ? 2.4 : 0.9);
         for (const [y0, y1] of kind === 6 ? [[base + b.h * 0.48, base + b.h * 0.48 + 2], [y, h + 0.6]] : [[y, h + 0.15]]) { quad('gladki', [q.x + nx, y0, q.y + nz], [p.x + nx, y0, p.y + nz], [p.x + nx, y1, p.y + nz], [q.x + nx, y1, q.y + nz], Z8, w); quad('gladki', [q.x, y0, q.y], [p.x, y0, p.y], [p.x + nx, y0, p.y + nz], [q.x + nx, y0, q.y + nz], Z8, w); quad('gladki', [q.x + nx, y1, q.y + nz], [p.x + nx, y1, p.y + nz], [p.x, y1, p.y], [q.x, y1, q.y], Z8, w); } }

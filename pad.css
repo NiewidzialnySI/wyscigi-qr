@@ -21,10 +21,14 @@ button { font: inherit; font-weight: 700; font-size: 22px; padding: 14px 22px; b
 
 #pad { height: 100%; display: grid; gap: 10px; padding: 10px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none;
   grid-template: "head head" auto "gauge gauge" 14px "brake use" minmax(0, 2fr) "brake gas" minmax(0, 3fr) / 1fr 1fr; }
-header { grid-area: head; display: flex; align-items: center; gap: 12px; min-height: 52px; font-size: 20px; }
+header { grid-area: head; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 52px; font-size: 20px; }
 #who { color: var(--me); max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #info { margin-left: auto; text-align: right; font-variant-numeric: tabular-nums; }
-#start { padding: 10px 22px; }
+#koniec { padding: 10px 14px; font-size: 17px; background: #3b3d49; color: var(--paper); white-space: nowrap; }
+#wybor { grid-row: 2 / -1; grid-column: 1 / -1; z-index: 2; background: var(--ink); display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#wybor button { display: grid; align-content: center; gap: 6px; padding: 12px; border-radius: 14px; font-size: 26px; } #wybor small { font-size: 16px; font-weight: 400; }
+#wyscig { background: #3b3d49; color: var(--paper); } #wybor button:disabled { opacity: .5; }
+@media (orientation: portrait) { #wybor { grid-template-columns: 1fr; } header { flex-wrap: wrap; } }
 #auto { padding: 10px 14px; font-size: 17px; background: #3b3d49; color: var(--paper); }
 #gauge { grid-area: gauge; background: #3b3d49; border-radius: 7px; position: relative; }
 #gauge i { position: absolute; top: 0; bottom: 0; width: 44px; left: calc(50% - 22px); background: var(--me); border-radius: 7px; }

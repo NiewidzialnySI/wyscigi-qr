@@ -87,7 +87,8 @@ function accept(conn) {
       if (msg.t === 'in' && msg.n > player.inputSeq) { // kanał nie gwarantuje kolejności
         player.inputSeq = msg.n;
         player.input = { steer: Number(msg.s) || 0, gas: !!msg.g, brake: !!msg.b, use: !!msg.u };
-      } else if (msg.t === 'start') start();
+      } else if (msg.t === 'start') startMode(msg.m);
+      else if (msg.t === 'koniec') { if (ready && sim.track.free && playing()) loadTrack(trackIx); }
       else if (msg.t === 'auto') { swapCar(player, msg.k); sendState(player); }
       else if (msg.t === 'ulica') teleport(player, String(msg.n ?? '').slice(0, 60));
       else if (msg.t === 'bye') conn.close();
@@ -153,7 +154,7 @@ function sendState(p, list = order()) {
   p.conn.send({
     t: 'st', n: ++seq, phase, color: p.color, name: p.name, laps: sim.laps, count: Math.ceil(countdown),
     waiting: phase !== 'lobby' && !c, pos: list.indexOf(p.racer) + 1, of: list.length, lap: c ? lapOf(sim, c) : 0,
-    time: c?.finish ?? null, power: flying(p) ? 'turbo' : c?.power ?? null, powerName: flying(p) ? 'W górę' : POWERS[c?.power] ?? null, fly: flying(p), msg: p.say?.until > clock ? p.say.text : '', hit: !!c && c.spin > 0, jam: !!c && c.jam > 0, free: !!sim.track.free, auto: auto(p.auto).id, street: c?.street ?? '',
+    time: c?.finish ?? null, power: flying(p) ? 'turbo' : c?.power ?? null, powerName: flying(p) ? 'W górę' : POWERS[c?.power] ?? null, fly: flying(p), msg: p.say?.until > clock ? p.say.text : '', hit: !!c && c.spin > 0, jam: !!c && c.jam > 0, free: !!sim.track.free, load: !ready, auto: auto(p.auto).id, street: c?.street ?? '',
   });
 }
 
@@ -189,6 +190,7 @@ async function loadTrack(ix) {
   const mine = ++loading, track = TRACKS[ix]; ready = false;
   trackIx = ix; sessionStorage.tor = track.id; $('loading').textContent = 'Wczytuję Bydgoszcz…'; $('loading').hidden = false;
   for (const e of document.querySelectorAll('.race')) e.hidden = !!track.free; $('places').hidden = !track.free;
+  const beat = () => { if (mine === loading && !ready) { for (const p of players.values()) sendState(p, []); setTimeout(beat, 800); } }; if (sim) beat(); // telefony wiedzą, że gra żyje
   await new Promise(f => setTimeout(f, 30)); // najpierw napis, potem budowanie
   if (mine !== loading) return;
   stage?.world.dispose(); racers.forEach(r => r.model.dispose()); racers = [];
@@ -244,6 +246,16 @@ function start() {
   if (!ready || (phase !== 'lobby' && phase !== 'results') || !humans.length) return;
   setGrid(humans, Math.min(COLORS.length, humans.length + (+picked('bots'))), sim.track.free ? Infinity : +picked('laps'));
   countdown = sim.track.free ? 0.2 : 3.4; firstFinish = null; phase = 'count'; views = humans; buildHud(); drawPanel();
+}
+/** Start z telefonu: najpierw przełącza na wybrany tryb, potem rusza. */
+async function startMode(mode) {
+  if (!ready || playing()) return;
+  const free = TRACKS.findIndex(t => t.free), ix = mode === 'swobodna' ? free : mode === 'wyscig' && trackIx === free ? +(sessionStorage.trasa ?? 0) : trackIx;
+  if (ix !== trackIx) {
+    document.querySelectorAll('[name=track]')[ix].checked = true; document.querySelector(`[name=tryb][value=${ix === free ? 'swobodna' : 'wyscig'}]`).checked = true;
+    await loadTrack(ix); if (trackIx !== ix) return;
+  }
+  start();
 }
 function toLobby() { phase = 'lobby'; views = []; demo(); buildHud(); drawPanel(); audio.quiet(); }
 

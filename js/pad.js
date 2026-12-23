@@ -124,7 +124,10 @@ function receive(msg) {
   document.documentElement.style.setProperty('--me', msg.color);
   $('who').textContent = msg.name;
   paint();
+  if (chce && (performance.now() > chce.until || msg.phase === 'count' || msg.phase === 'race')) chce = null;
+  if (chce && !msg.load && conn?.open) conn.send({ t: 'start', m: chce.m }); // dotknięcie z chwili zerwanego łącza nie przepada
 }
+let chce = null;
 
 function sendInput() {
   if (!conn?.open || !state || state.full) return;
@@ -141,12 +144,14 @@ function paint() {
   if (!s || s.full) return;
   $('auto').hidden = !s.free && s.phase !== 'lobby'; if (s.auto && document.activeElement !== $('auto')) $('auto').value = s.auto;
   $('gdzie').hidden = !(s.free && s.phase === 'race' && !s.waiting);
-  $('start').hidden = !(s.phase === 'lobby' || s.phase === 'results');
-  $('start').textContent = s.phase === 'results' ? 'Jeszcze raz' : 'Start';
+  const menu = s.phase === 'lobby' || s.phase === 'results'; $('wybor').hidden = !menu;
+  for (const k of ['swobodna', 'wyscig']) $(k).disabled = !!s.load;
+  $('koniec').hidden = !(s.free && s.phase === 'race'); if ($('koniec').hidden) sure(false);
+  if (s.load) return info('Wczytuję Bydgoszcz…');
   if (note && s.phase !== 'race') return info(note);
   if (s.free && s.phase === 'race' && !s.waiting) return info(s.msg || s.street || 'Bydgoszcz');
   if (s.waiting) return info(s.phase === 'results' ? 'Możesz zacząć nowy wyścig' : 'Wyścig trwa, zagrasz w następnym');
-  if (s.phase === 'lobby') return info('Gotowe');
+  if (s.phase === 'lobby') return info('Wybierz, co robimy');
   if (s.phase === 'count') return info(`Start za ${s.count}`);
   if (s.time !== null) return info(`Meta: ${s.pos}. miejsce, ${s.time.toFixed(1)} s`);
   if (s.phase === 'results') return info('Koniec wyścigu');
@@ -158,7 +163,11 @@ $('auto').addEventListener('change', () => { conn?.open && conn.send({ t: 'auto'
 $('gdzie').addEventListener('click', () => { $('ulicabox').hidden = false; $('cel').value = ''; $('cel').focus(); loadUlice().then(l => { if (!$('ulice').children.length) $('ulice').append(...l.map(n => new Option('', n))); }).catch(e => console.warn(e)); });
 $('ulicabox').addEventListener('submit', e => { e.preventDefault(); const n = $('cel').value.trim(); if (n && conn?.open) conn.send({ t: 'ulica', n }); $('ulicabox').hidden = true; $('cel').blur(); });
 $('zamknij').addEventListener('click', () => { $('ulicabox').hidden = true; $('cel').blur(); });
-$('start').addEventListener('click', () => { note = ''; conn?.open && conn.send({ t: 'start' }); });
+for (const m of ['swobodna', 'wyscig']) $(m).addEventListener('click', () => { note = ''; chce = { m, until: performance.now() + 15000 }; conn?.open && conn.send({ t: 'start', m }); info('Startuję…'); });
+// Koniec jazdy dotyczy wszystkich graczy, więc trzeba stuknąć dwa razy
+let sureEnd = 0;
+function sure(on) { clearTimeout(sureEnd); sureEnd = on ? setTimeout(() => sure(false), 3000) : 0; $('koniec').textContent = on ? 'Na pewno?' : 'Zakończ'; }
+$('koniec').addEventListener('click', () => { if (!sureEnd) return sure(true); sure(false); conn?.open && conn.send({ t: 'koniec' }); });
 
 /* ---------- sterowanie ---------- */
 

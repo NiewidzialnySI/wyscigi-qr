@@ -3,10 +3,12 @@ import * as THREE from 'three';
 import { height } from './miasto.js';
 import { FONT, box, canvasTex, merge } from './models.js';
 
+/** Punkty bez nazwy na mapie (sama branża). Bez szyldu, bo „FRYZJER” na ścianie wygląda jak zmyślony. */
+const BEZ_NAZWY = new Set('SKLEP MARKET FRYZJER PIEKARNIA KWIATY MIĘSO ALKOHOLE ODZIEŻ OPTYK KOSMETYKA KIOSK PRASA WARSZTAT CZĘŚCI WARZYWA DROGERIA OBUWIE KSIĘGARNIA ZOOLOGICZNY JUBILER ROWERY OPONY PRALNIA CUKIERNIA MEBLE NARZĘDZIA AUTA TATUAŻ KSERO TYTOŃ TELEFONY ELEKTRONIKA MASAŻ ZABAWKI PAPIERNICZY UPOMINKI KOMPUTERY MATERACE FARBY DOM TKANINY KLUCZE KRAWIEC KRAWCOWA OGRÓD HURTOWNIA LOMBARD POGRZEBY PERFUMERIA RYBY SŁODYCZE E-PAPIEROSY BAR RESTAURACJA KAWIARNIA PUB LODY KANTOR KLUB KASYNO BANK SIŁOWNIA ELEKTRYK HYDRAULIK STOLARZ SZEWC FOTOGRAF SZKLARZ DRUKARNIA TAPICER ŚLUSARZ ZEGARMISTRZ SERWIS ADWOKAT NOTARIUSZ UBEZPIECZENIA NIERUCHOMOŚCI ARCHITEKT PRACA DENTYSTA WETERYNARZ'.split(' ').concat('BIURO PODRÓŻY', 'ODZIEŻ UŻYWANA', 'BIURO RACHUNKOWE', 'NAUKA JAZDY'));
 let store = null;
 export async function loadSklepy(read = () => fetch(new URL('../miasto/sklepy.json', import.meta.url), { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(`Sklepy: ${r.status}`); return r.json(); })) {
   if (store) return; const d = await read(), t = new Map(), at = p => { const k = `${Math.floor(p[0] / 1000)}_${Math.floor(p[1] / 1000)}`; if (!t.has(k)) t.set(k, { signs: [], lockers: [], fuel: [], totems: [], kiosks: [] }); return t.get(k); };
-  for (const k of ['signs', 'lockers', 'fuel', 'totems', 'kiosks']) for (const p of (d[k] ?? []).filter(p => k !== 'totems' || Math.hypot(p[0] - 150, p[1] + 700) > 1900)) at(p)[k].push(p); store = t;
+  for (const k of ['signs', 'lockers', 'fuel', 'totems', 'kiosks']) for (const p of (d[k] ?? []).filter(p => k === 'signs' ? !BEZ_NAZWY.has(p[4]) : k !== 'totems' || Math.hypot(p[0] - 150, p[1] + 700) > 1900)) at(p)[k].push(p); store = t;
 }
 // Ikony na szyldach i na semaforach wystających ze ściany
 const IKONA = { K: '🥙', P: '🍕', B: '🍔', S: '🍣', C: '☕', L: '🍦', R: '🍽️', U: '🍺', A: '✚', F: '✂️', W: '🥐', Q: '💐' }, LITERY = Object.keys(IKONA);
@@ -100,8 +102,8 @@ export function* shopTile(key, root, cx, cz, k, std, t, front, { many, mat4, cle
   const S = { v: [], uv: [], c: [], i: [] }, A = { v: [], c: [], i: [] }, I = { v: [], uv: [], i: [] }, C = new THREE.Color(), face = (q, i0, flip) => { const n = q.v.length / 3 - 4; q.i.push(...(flip ? [n, n + 1, n + 2, n, n + 2, n + 3] : [n, n + 2, n + 1, n, n + 3, n + 2])); };
   for (const p of plates) {
     if (p.base !== undefined || p.front === undefined) continue; const c = Math.cos(p.a), s = Math.sin(p.a), g0 = height(p.x, p.z), seed = Math.abs(Math.round(p.x * 7 + p.z * 13)), at = (out, e, y) => [p.x + c * out + s * e - cx, g0 + y, p.z + s * out - c * e - cz], w = p.w / 2, top = 5.6 - Math.min(1.7, p.w * 0.2) / 2 - 0.05;
-    if (p.front && Math.hypot(p.x - 150, p.z + 700) > 1560) { // w śródmieściu parter już ma witryny
-      const n = Math.max(1, Math.round(p.w / 5)), u = seed % 16; S.v.push(...at(0.14, -w, top), ...at(0.14, w, top), ...at(0.14, w, 0.05), ...at(0.14, -w, 0.05)); S.uv.push(u / 16, 1, (u + n) / 16, 1, (u + n) / 16, 0, u / 16, 0); for (let i = 0; i < 12; i++) S.c.push(1); face(S);
+    if (p.front) { // witryna i drzwi tylko pod prawdziwym szyldem
+      const n = Math.max(1, Math.round(p.w / 5)); for (let j = 0; j < n; j++) { const e0 = -w + j * p.w / n, e1 = e0 + p.w / n, u = (j ? [0, 4, 7, 8, 12, 15] : [2, 5, 10, 13])[(seed + j) % (j ? 6 : 4)]; S.v.push(...at(0.14, e0, top), ...at(0.14, e1, top), ...at(0.14, e1, 0.05), ...at(0.14, e0, 0.05)); S.uv.push(u / 16, 1, (u + 1) / 16, 1, (u + 1) / 16, 0, u / 16, 0); for (let i = 0; i < 12; i++) S.c.push(1); face(S); }
     }
     if (p.front && (p.l ? 'KPBSCLRW'.includes(p.l) : seed % 5 === 0)) { const [bg, fg] = colors(p.s, p.l), m = Math.max(4, Math.round(p.w / 0.9)); for (let j = 0; j < m; j++) { const e0 = -w + j * p.w / m, e1 = e0 + p.w / m; C.set(j % 2 ? '#f3eee2' : bg === '#e9e2d0' ? fg : bg); A.v.push(...at(0.2, e0, top), ...at(0.2, e1, top), ...at(1.9, e1, top - 0.75), ...at(1.9, e0, top - 0.75)); face(A); A.v.push(...at(1.9, e0, top - 0.75), ...at(1.9, e1, top - 0.75), ...at(1.9, e1, top - 1.1), ...at(1.9, e0, top - 1.1)); face(A); for (let i = 0; i < 8; i++) A.c.push(C.r, C.g, C.b); } }
     const j = LITERY.indexOf(p.l); if (j >= 0) { const u = (j % 6 * 170) / 1024, v1 = 1 - Math.floor(j / 6) * 170 / 512, du = 170 / 1024, dv = 170 / 512, e = w - 0.1, y = p.y + 0.9; I.v.push(...at(0.3, e, y + 1), ...at(2.3, e, y + 1), ...at(2.3, e, y - 1), ...at(0.3, e, y - 1)); I.uv.push(u, v1, u + du, v1, u + du, v1 - dv, u, v1 - dv); face(I); }
