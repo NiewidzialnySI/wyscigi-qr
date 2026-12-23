@@ -109,15 +109,22 @@ function lay(q, f, len, at, lift, turn = 9) {
 const aside = (q, d) => { const P = where(q.c, d); if (!q.shift) return P; const A = where(q.c, d - 3), B = where(q.c, d + 3), h = Math.atan2(B[1] - A[1], B[0] - A[0]); return [P[0] + Math.sin(h) * q.shift, P[1] - Math.cos(h) * q.shift, P[2]]; };
 const place = (q, run = 1e3) => lay(q, q.d + q.lead, q.c.len, d => aside(q, d), q.bus ? 0.05 : 0.12, run * 0.16 + 0.004); // przy zawracaniu w miejscu wóz obraca się stopniowo
 /** Ustawia wóz dokładnie według rozkładu. */
-function sync(q, t) { const { c } = q; q.d = travelled(c, t); q.v = Math.max(0, travelled(c, t + 0.1) - q.d) / 0.1; q.k = 0; while (q.k < c.at.length - 1 && c.at[q.k] <= q.d + 0.7) q.k++; q.stay = 9; q.wait = q.bold = q.shift = 0; place(q); }
+function sync(q, t) { const { c } = q; q.d = travelled(c, t); q.v = Math.max(0, travelled(c, t + 0.1) - q.d) / 0.1; q.k = 0; while (q.k < c.at.length - 1 && c.at[q.k] <= q.d + 0.7) q.k++; q.stay = 0; q.leave = 3.2; q.doors = q.sig = q.turn = 0; q.wait = q.bold = q.shift = 0; place(q); }
 const safe = (d, a, v = 0) => Math.sqrt(v * v + 2 * a * Math.max(0, d));
 /** Jazda za rozkładem: przystanki, zakręty, światła i to, co stoi z przodu; spóźniony wóz nadrabia. */
 function drive(q, t, dt, now, others) {
   const { c } = q, top = 27, plan = travelled(c, t), front = q.d + q.lead, head = q.cars[0]; let want = Math.min(top, Math.max(0, (travelled(c, t + 0.5) - plan) * 2 + (plan - q.d) * 0.4)), who = 0;
   while (q.k < c.at.length - 1 && c.at[q.k] < q.d - 1) { q.k++; q.stay = 0; }
-  const gap = c.at[q.k] - q.d; if (gap < 0.8 && q.v < 1) { q.stay += dt; if ((q.stay > 6 && plan > c.at[q.k] + 0.4) && q.k < c.at.length - 1) { do q.k++; while (q.k < c.at.length - 1 && c.at[q.k] < q.d + 0.8); q.stay = 0; } else want = 0; } else want = Math.min(want, Math.max(gap > 0.3 ? 0.9 : 0, safe(gap - 0.3, 3.2)));
+  // Przystanek: stań, otwórz drzwi, poczekaj, zamknij, lewy kierunkowskaz i dopiero wtedy ruszaj
+  const gap = c.at[q.k] - q.d, halt = gap < 0.8 && q.v < 1; let open = false; q.rusza = false;
+  if (halt) {
+    q.stay += dt; const go = q.stay > 7 && plan > c.at[q.k] + 0.4 && q.k < c.at.length - 1; want = 0;
+    if (!go) { q.leave = 3.2; open = q.v < 0.05 && q.stay > 0.7 && q.stay < 40; } else { q.leave -= dt; if (q.leave < 2.2) { q.sig = 2.6; q.rusza = q.bus; } if (q.leave <= 0 && q.doors <= 0) { do q.k++; while (q.k < c.at.length - 1 && c.at[q.k] < q.d + 0.8); q.stay = 0; } }
+  } else want = Math.min(want, Math.max(gap > 0.3 ? 0.9 : 0, safe(gap - 0.3, 3.2)));
+  q.sig = Math.max(0, (q.sig ?? 0) - dt); if (q.sig > 0 && q.v > 0.2 && q.v < 9) q.rusza = q.bus; q.doors = Math.max(0, Math.min(1, (q.doors ?? 0) + (open ? dt : -dt) / 1.3)); let turn = q.sig > 0 ? -1 : gap < 42 && gap > 0.8 && q.v > 2 ? 1 : 0;
   c.leg = 0; { let a = 0, b = c.from.length; while (b - a > 1) { const m = (a + b) >> 1; if (c.from[m] <= q.d) a = m; else b = m; } c.leg = a; }
-  let A = where(c, front - 5), B = where(c, front + 3), h = Math.atan2(B[1] - A[1], B[0] - A[0]); for (const j of [11, 20, 32]) { const C = where(c, front + j), g = Math.atan2(C[1] - B[1], C[0] - B[0]), w = Math.abs(wrap(g - h)); if (w > 0.12 && Math.hypot(C[0] - B[0], C[1] - B[1]) > 2) want = Math.min(want, safe(j - 12, 4, Math.max(5.5, Math.sqrt(7 * (j === 11 ? 8 : j === 20 ? 9 : 12) / w)))); B = C; h = g; }
+  let A = where(c, front - 5), B = where(c, front + 3), h = Math.atan2(B[1] - A[1], B[0] - A[0]); for (const j of [11, 20, 32]) { const C = where(c, front + j), g = Math.atan2(C[1] - B[1], C[0] - B[0]), w = Math.abs(wrap(g - h)); if (w > 0.45 && !turn && Math.hypot(C[0] - B[0], C[1] - B[1]) > 2) turn = Math.sign(wrap(g - h)); if (w > 0.12 && Math.hypot(C[0] - B[0], C[1] - B[1]) > 2) want = Math.min(want, safe(j - 12, 4, Math.max(5.5, Math.sqrt(7 * (j === 11 ? 8 : j === 20 ? 9 : 12) / w)))); B = C; h = g; }
+  q.hint = turn ? 0.8 : Math.max(0, (q.hint ?? 0) - dt); if (turn) q.turn = turn; else if (!q.hint) q.turn = q.bold > 0 && q.bus ? -1 : 0;
   if (q.bus) { const s = lampAhead(c, front, 70); if (s && (now + s[1] * 12) % 24 >= 9 && s[0] > q.v * q.v / 16 - 2) want = Math.min(want, safe(s[0] - 4, 5)); }
   const cs = Math.cos(head.a), sn = Math.sin(head.a), way = [4, 10, 17, 25, 34, 44, 55].map(j => [j, where(c, front + j)]);
   for (const o of others) {

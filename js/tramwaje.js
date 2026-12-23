@@ -112,9 +112,25 @@ const UKLAD = {
 };
 const NUMERY = { swing: s => 101 + s % 22, swing3: s => 171 + s % 2, tramicus: s => 364 + s % 2, konstal: s => 210 + s % 90 };
 
+/** Ruchome drzwi na prawej burcie: xs to środki drzwi w układzie członu. Zamkniętych nie rysujemy, bo są na malowaniu pudła. */
+export function makeDoors(o, key, xs, half, w, h, { memo, geo, mats, std, mesh }) {
+  if (!xs.length) return null; const y0 = Y0 + 0.08, H = (h - Y0) * 0.76, g = new THREE.Group(); g.position.z = w / 2; g.visible = false; o.add(g);
+  const inside = memo(mats, 'wnetrze', () => std({ roughness: 0.8, emissive: '#fff', emissiveIntensity: 0.18, ...(m => ({ map: m, emissiveMap: m }))(canvasTex(128, 256, c => { c.fillStyle = '#3b4148'; c.fillRect(0, 0, 128, 256); c.fillStyle = '#6a7178'; c.fillRect(0, 0, 128, 70); c.fillStyle = '#20252a'; c.fillRect(8, 40, 112, 74); c.fillStyle = '#27407f'; for (const x of [14, 74]) { c.beginPath(); c.roundRect(x, 118, 40, 74, 8); c.fill(); } c.fillStyle = '#8b8f92'; c.fillRect(0, 222, 128, 34); c.fillStyle = '#e8bd2a'; c.fillRect(0, 218, 128, 5); for (const x of [30, 94]) c.fillRect(x, 0, 5, 222); })) }));
+  const pane = memo(mats, 'skrzydlo_drzwi', () => std({ roughness: 0.2, metalness: 0.1, map: canvasTex(64, 256, c => { c.fillStyle = '#14181c'; c.fillRect(0, 0, 64, 256); const q = c.createLinearGradient(0, 0, 0, 256); q.addColorStop(0, '#54646f'); q.addColorStop(1, '#1a2127'); c.fillStyle = q; c.fillRect(7, 9, 50, 236); c.fillStyle = '#e0b421'; c.fillRect(46, 110, 4, 60); }) }));
+  mesh(memo(geo, `dw${key}`, () => merge(xs.map(x => box(half * 2, H, 0.04, x, y0 + H / 2, 0.03)))), inside, g, false);
+  const leaf = [-1, 1].map(e => mesh(memo(geo, `ds${key}${e}`, () => merge(xs.map(x => box(half * 0.97, H, 0.07, x + e * half / 2, y0 + H / 2, 0.07)))), pane, g));
+  return k => { g.visible = k > 0.01; const out = Math.min(1, k * 4), t = Math.max(0, k * 1.25 - 0.25); leaf.forEach((m, i) => { m.position.set((i ? 1 : -1) * half * 0.94 * t, 0, 0.13 * out); }); };
+}
+/** Kierunkowskazy w rogach pojazdu: jedna siatka na każdą stronę. list: [człon, x, wysokość, połowa szerokości]. */
+export function makeBlinkers(list, key, { memo, geo, mats, std, mesh }) {
+  const off = memo(mats, 'migacz0', () => std({ color: '#8a4a10', roughness: 0.4 })), on = memo(mats, 'migacz1', () => std({ color: '#ff9a1a', emissive: '#ff8a00', emissiveIntensity: 5, roughness: 0.4 }));
+  const m = [-1, 1].map(e => list.map(([o, x, y, z], i) => mesh(memo(geo, `mg${key}${i}${e}`, () => merge([box(0.12, 0.3, 0.3, x, y, e * (z - 0.42)), box(0.34, 0.16, 0.07, x - Math.sign(x) * 1.7, y + 0.2, e * (z + 0.02))])), off, o, false))); let was = 0;
+  return (turn, lit) => { const s = lit ? turn : 0; if (s === was) return; was = s; m.forEach((l, i) => l.forEach(q => { q.material = s === 2 || s === (i ? 1 : -1) ? on : off; })); };
+}
+
 /** Buduje cały tramwaj: korzeń i człony w kolejności od przodu. */
 export function makeTram(q, { std, memo, geo, mats, dark, mesh }) {
-  const { K, r } = q, type = K.typ, look = type === 'swing3' ? 'swing' : type, S = KSZTALT[look], root = new THREE.Group(), n = K.cars.length, no = NUMERY[type](Math.round(q.t0 / 60)), leds = [], glow = (k, c, i) => memo(mats, k, () => std({ color: c, emissive: c, emissiveIntensity: i, roughness: 0.3 }));
+  const kit = { std, memo, geo, mats, mesh }, doors = [], { K, r } = q, type = K.typ, look = type === 'swing3' ? 'swing' : type, S = KSZTALT[look], root = new THREE.Group(), n = K.cars.length, no = NUMERY[type](Math.round(q.t0 / 60)), leds = [], glow = (k, c, i) => memo(mats, k, () => std({ color: c, emissive: c, emissiveIntensity: i, roughness: 0.3 }));
   const board = (key, w, h, f) => memo(mats, key, () => new THREE.MeshBasicMaterial({ toneMapped: false, map: canvasTex(w, h, f) }));
   const led = () => board(`nr${r.line}|${r.head}`, 512, 96, g => { g.fillStyle = '#07080a'; g.fillRect(0, 0, 512, 96); g.fillStyle = '#ffa31a'; g.textBaseline = 'middle'; g.font = `700 72px ${FONT}`; g.fillText(r.line, 12, 52); g.font = `700 50px ${FONT}`; g.fillText(r.head.toUpperCase(), 104, 52, 396); });
   const white = memo(mats, 'tdach', () => std({ color: '#dfe2e4', roughness: 0.5 })), grey = memo(mats, 'tszary', () => std({ color: '#6d7276', roughness: 0.6, metalness: 0.3 }));
@@ -130,6 +146,7 @@ export function makeTram(q, { std, memo, geo, mats, dark, mesh }) {
   };
   const parts = K.cars.map((len, i) => {
     const o = new THREE.Group(); o.rotation.order = 'YZX'; root.add(o);
+    { const L = look === 'konstal', D = L ? [...[0.24, 0.8].map(d => (d - 0.5) * len / 2 + len / 4), ...[0.2, 0.76].map(d => (d - 0.5) * len / 2 - len / 4)] : UKLAD[type][i].doors.map(d => (d - 0.5) * len), f = makeDoors(o, `${type}${i}`, D, L ? 0.075 * len / 2 : (i === 0 || i === n - 1 ? 0.095 : 0.125) * len, K.w, K.h, kit); if (f) doors.push(f); }
     if (look === 'konstal') {
       const L = len / 2, num = String(no + i); end(o, L, true, { doors: [0.24, 0.8], bogie: null, no: num, key: num }, false, L / 2); end(o, L, false, { doors: [0.2, 0.76], bogie: null, no: num, key: num }, true, -L / 2);
       mesh(memo(geo, 'kwoz', () => wheels([-len * 0.27, len * 0.27], K.w)), dark, o); mesh(memo(geo, 'kdach', () => merge([-7, 0, 6.5].map(x => pod(3.4, 2.2, 0.5, x, K.h)))), white, o); mesh(memo(geo, 'kspod', () => merge([box(len * 0.24, 0.6, K.w * 0.8, 0, 0.6, 0), box(1, 0.25, 0.3, len / 2 + 0.3, 0.75, 0), box(1, 0.25, 0.3, -len / 2 - 0.3, 0.75, 0)])), dark, o);
@@ -144,5 +161,6 @@ export function makeTram(q, { std, memo, geo, mats, dark, mesh }) {
     if (i < n - 1) { const m = -len / 2 - K.gap / 2; mesh(memo(geo, 'tmiech', () => merge(Array.from({ length: 6 }, (_, k) => { const e = k % 2 * 0.1, a = K.w / 2 * 0.95 - e, t = K.h - 0.12 - e, s = new THREE.Shape([[-a, Y0 + 0.25], [a, Y0 + 0.25], [a, K.h * 0.76], [a * 0.92, K.h * 0.88], [a * 0.72, t - 0.1], [a * 0.5, t], [-a * 0.5, t], [-a * 0.72, t - 0.1], [-a * 0.92, K.h * 0.88], [-a, K.h * 0.76]].map(p => new THREE.Vector2(...p))); return new THREE.ExtrudeGeometry(s, { depth: 0.13, bevelEnabled: false }).rotateY(Math.PI / 2).translate((k - 2.5) * 0.24 - 0.065, 0, 0); }))), dark, o).position.x = m; }
     return o;
   });
-  return { root, parts, label() { for (const m of leds) m.material = led(); } };
+  const flash = makeBlinkers([[parts[0], K.cars[0] / 2 - 0.75, K.h * 0.3, K.w / 2 - 0.1], [parts[n - 1], -K.cars[n - 1] / 2 + 0.75, K.h * 0.3, K.w / 2 - 0.1]], type, kit);
+  return { root, parts, flash, doors(k) { for (const f of doors) f(k); }, label() { for (const m of leds) m.material = led(); } };
 }

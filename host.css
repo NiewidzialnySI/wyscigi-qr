@@ -61,6 +61,7 @@ button { font: inherit; cursor: pointer; border: 0; border-radius: 8px; }
 .power:empty { display: none; }
 [data-p=turbo] { --p: #48c8ff; } [data-p=rakieta] { --p: #ff7a5c; } [data-p=olej] { --p: #c9b7e8; } [data-p=tarcza] { --p: #7df0d0; } [data-p=emp] { --p: #c39bff; }
 .msg { position: absolute; inset: 0 0 24%; display: grid; place-items: center; text-align: center; font-weight: 700; font-size: calc(var(--u) * 26); }
+.seria { position: absolute; left: 0; right: 0; top: 17%; text-align: center; font-weight: 700; font-size: calc(var(--u) * 5.4); color: #ffd23a; font-variant-numeric: tabular-nums; }
 .msg.small { font-size: calc(var(--u) * 8); }
 .cell.jam::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, #c39bff38 0 2px, #0000 2px 6px); animation: jam .18s steps(3) infinite; }
 @keyframes jam { to { background-position: 0 14px; } }

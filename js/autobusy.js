@@ -2,7 +2,7 @@
 // Bryły i malowanie zrobione od zera na podstawie zdjęć z Wikimedia Commons. Przód w stronę +x, prawa burta to +z, 1 jednostka = 0,5 m.
 import * as THREE from 'three';
 import { FONT, box, canvasTex, merge } from './models.js';
-import { FRONT, Y0, bar, crest, disc, patch, shell, skinAt } from './tramwaje.js';
+import { FRONT, Y0, bar, crest, disc, makeBlinkers, makeDoors, patch, shell, skinAt } from './tramwaje.js';
 
 const KSZTALT = {
   solaris: { nose: [[0, 0.3], [0.08, 0.05], [0.2, 0], [0.3, 0.06], [0.36, 0.16], [0.6, 0.4], [0.84, 0.66], [0.95, 0.95], [1, 1.5]], side: [[0, 0.96], [0.08, 1], [0.84, 0.99], [0.93, 0.955], [0.975, 0.88], [1, 0.76]], deep: 1.25, pow: 3.6 },
@@ -52,10 +52,10 @@ const hub = (x, w) => [-1, 1].flatMap(e => [new THREE.CylinderGeometry(0.58, 0.5
 
 /** Buduje autobus: korzeń, człony od przodu i funkcja zmieniająca napis na wyświetlaczach. */
 export function makeBus(q, { std, memo, geo, mats, dark, mesh }) {
-  const { K } = q, sol = K.typ === 'solaris', S = KSZTALT[K.typ], root = new THREE.Group(), layout = CZESCI[K.long ? 'long' : 'solo'], no = String((sol ? 640 : 800) + Math.round(q.t0 / 60) % 97), glow = (k, c, i) => memo(mats, k, () => std({ color: c, emissive: c, emissiveIntensity: i, roughness: 0.3 })), leds = [], stops = [];
+  const kit = { std, memo, geo, mats, mesh }, doors = [], { K } = q, sol = K.typ === 'solaris', S = KSZTALT[K.typ], root = new THREE.Group(), layout = CZESCI[K.long ? 'long' : 'solo'], no = String((sol ? 640 : 800) + Math.round(q.t0 / 60) % 97), glow = (k, c, i) => memo(mats, k, () => std({ color: c, emissive: c, emissiveIntensity: i, roughness: 0.3 })), leds = [], stops = [];
   const parts = K.cars.map(() => { const o = new THREE.Group(); o.rotation.order = 'YZX'; root.add(o); return o; }), chrome = memo(mats, 'bfelga', () => std({ color: '#b9bec3', roughness: 0.35, metalness: 0.7 })), white = memo(mats, 'tdach', () => std({ color: '#dfe2e4', roughness: 0.5 }));
   layout.forEach((part, i) => {
-    const front = i === 0, id = `${K.typ}${part.len}`, P = skinAt(S, part.len, K.w, K.h, true), o = new THREE.Group(); o.position.x = part.x; if (!front) o.rotation.y = Math.PI; parts[K.long ? i : 0].add(o);
+    const front = i === 0, id = `${K.typ}${part.len}`, P = skinAt(S, part.len, K.w, K.h, true), o = new THREE.Group(); o.position.x = part.x; if (!front) o.rotation.y = Math.PI; parts[K.long ? i : 0].add(o); { const f = makeDoors(parts[K.long ? i : 0], `${K.typ}${part.len}${i}`, part.doors.map(t => part.x + (front ? 1 : -1) * (t - 0.5) * part.len), DOOR, K.w, K.h, kit); if (f) doors.push(f); }
     mesh(memo(geo, `b${id}`, () => shell(P, true)), memo(mats, `b${id}${front ? 'p' : 't'}${no}`, () => std({ map: paint(K.typ, part, { front, no, h: K.h }), roughness: 0.22, metalness: 0.08, envMapIntensity: 1.3 })), o);
     const xs = [part.axle, part.second].filter(v => v !== undefined).map(t => (t - 0.5) * part.len);
     mesh(memo(geo, `bk${id}${i}`, () => merge([...xs.flatMap(x => wheel(x, K.w)), box(part.len * 0.9, 0.5, K.w * 0.7, 0, 0.7, 0)])), dark, o); mesh(memo(geo, `bf${id}${i}`, () => merge(xs.flatMap(x => hub(x, K.w)))), chrome, o, false);
@@ -72,5 +72,6 @@ export function makeBus(q, { std, memo, geo, mats, dark, mesh }) {
   const sign = (line, head, small) => memo(mats, `bn${line}|${small ? '' : head}`, () => new THREE.MeshBasicMaterial({ toneMapped: false, map: canvasTex(small ? 128 : 512, small ? 80 : 72, (g, w, h) => {
     g.fillStyle = '#07080a'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffa820'; g.textBaseline = 'middle'; g.font = `700 ${h * 0.86}px ${FONT}`; if (small) { g.textAlign = 'center'; g.fillText(line, w / 2, h / 2 + 4, w - 8); return; } g.fillText(line, 10, h / 2 + 4, 110); g.font = `700 ${h * 0.62}px ${FONT}`; g.textAlign = 'center'; g.fillText(head.toUpperCase(), 316, h / 2 + 3, 376);
   }) })), hot = glow('bstop', '#ff2a22', 3.2), calm = glow('ttyl', '#d5141c', 1.3);
-  return { root, parts, label(line, head) { for (const [m, k] of leds) m.material = sign(line, head, k === 't'); }, brake(on) { for (const m of stops) m.material = on ? hot : calm; } };
+  const last = parts.length - 1, flash = makeBlinkers([[parts[0], (K.long ? K.cars[0] / 2 : 12) - 0.32, 1.95, K.w / 2 - 0.1], [parts[last], (K.long ? -K.cars[last] / 2 : -12) + 0.3, 1.95, K.w / 2 - 0.1]], `b${K.typ}${K.long}`, kit);
+  return { root, parts, flash, doors(k) { for (const f of doors) f(k); }, label(line, head) { for (const [m, k] of leds) m.material = sign(line, head, k === 't'); }, brake(on) { for (const m of stops) m.material = on ? hot : calm; } };
 }

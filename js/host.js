@@ -11,6 +11,8 @@ import { ZNAKI, drawPin } from './znaki.js';
 import { MIEJSCA, height, inBuilding, loadDrzewa, loadParkingi, loadPlace, loadTerrain, loadThings, place, street, setExtra, tileAt } from './miasto.js';
 import { AUTA, auto, nextAuto } from './auta.js';
 import { createTraffic, loadDrogi } from './ulica.js';
+import { migacz } from './migacz.js';
+import { licz, nowePunkty } from './punkty.js';
 import { grupa, nasluchuj } from './lacze.js';
 import { createEkipa, czytajKod, nowyKod, spakuj } from './ekipa.js';
 import { POWERS, STEP, createCar, createWorld, lapOf, launch, moveTo, rank, step, zderz } from './sim.js';
@@ -113,6 +115,8 @@ for (const ev of ['keydown', 'keyup']) addEventListener(ev, e => {
   e.preventDefault(); if (ev === 'keydown') down.add(e.code);
 });
 addEventListener('keydown', e => { if (typing(e) || e.repeat || e.ctrlKey || e.altKey || e.metaKey || !['KeyC', 'Slash'].includes(e.code)) return; const p = players.get(e.code === 'Slash' && players.has('klawisze-1') ? 'klawisze-1' : 'klawisze-0'); if (p && playing()) swapCar(p); });
+// Kierunkowskazy: Q lewy, E prawy, X awaryjne; bez wciskania włączają się same przy wolnym skręcaniu
+addEventListener('keydown', e => { const w = { KeyQ: -1, KeyE: 1, KeyX: 2 }[e.code]; if (!w || typing(e) || e.repeat || e.ctrlKey || e.altKey || e.metaKey || !playing()) return; const p = players.get('klawisze-0'); if (p) p.mig = w; });
 addEventListener('blur', () => down.clear());
 function addLocal(id, name, extra) {
   const slot = COLORS.findIndex((_, i) => ![...players.values()].some(p => p.slot === i)); if (slot < 0 || players.has(id)) return;
@@ -280,7 +284,7 @@ function tick(dt) {
   }
   inputs.clear(); readLocal(dt);
   for (const r of racers) if (r.player) inputs.set(r.car.slot, isAway(r.player) ? {} : r.player.input);
-  sim.now = clock; step(sim, inputs, dt);
+  sim.now = clock; step(sim, inputs, dt); if (sim.track.free) for (const r of racers) if (r.player) { migacz(r.car, dt, r.player.mig); r.player.mig = null; punktuj(r, dt); }
   if (pokoj && sim.track.free) for (const g of ekipa.goscie.values()) for (const r of racers) if (r.player) zderz(sim, r.car, g.car);
   handleEvents();
   if (phase !== 'race' || sim.track.free) return;
@@ -288,6 +292,16 @@ function tick(dt) {
   if (firstFinish === null && people.some(r => r.car.finish !== null)) firstFinish = sim.time;
   if (people.every(r => r.car.finish !== null || isAway(r.player)) || (firstFinish !== null && sim.time - firstFinish > FINISH_WAIT)) {
     phase = 'results'; resultsAt = performance.now(); views = []; buildHud(); drawPanel(); audio.quiet();
+  }
+}
+
+/** Punkty za styl i rekordy zapisane w przeglądarce. */
+const rekordy = (() => { try { return JSON.parse(localStorage.rekordy ?? '{}'); } catch { return {}; } })();
+function punktuj(r, dt) {
+  const p = r.player, st = p.pkt ??= nowePunkty(), hit = sim.events.some(e => e.slot === r.car.slot && (e.type === 'dent' || (e.type === 'crash')));
+  for (const e of licz(st, r.car, dt, sim.traffic?.cars ?? [], hit)) {
+    if (e.typ === 'strata') { say(p, 'Seria stracona', 1.6); continue; }
+    const best = e.punkty > (rekordy.seria ?? 0); if (best) { rekordy.seria = e.punkty; try { localStorage.rekordy = JSON.stringify(rekordy); } catch { /* bez zapisu */ } } say(p, `${best && e.punkty > 300 ? 'Rekord! ' : ''}+${e.punkty.toLocaleString('pl')} pkt`, 2.2); if (e.punkty > 300) audio.sfx.pickup();
   }
 }
 
@@ -332,6 +346,10 @@ function trail(r) {
   if (c.fuse > 0) fire(c.x + cs * 1.1, c.y + 1, c.z + sn * 1.1, c.vx, c.vz, 0.8);
   if (c.drift && !c.air) for (const s of [-0.8, 0.8]) P.spawn(bx - sn * s, c.y + 0.3, bz + cs * s, { color: '#e4e1e4', jitter: 1.8, vy: 1.8, vx: c.vx * 0.2, vz: c.vz * 0.2, life: 1.3, size: 0.7, grow: 4, alpha: 0.24, drag: 1.4 });
   if (c.spec?.fly) return;
+  if (c.burn > 0.12 && !c.air) { // dym spod tylnych kół i czarne ślady
+    const k = Math.min(1, c.burn); if (Math.abs(c.steer) > 0.2) stage.skid(c); else if (Math.random() < 0.2) stage.skid(c);
+    for (const s of [-0.8, 0.8]) P.spawn(bx - sn * s, c.y + 0.25, bz + cs * s, { color: Math.random() < 0.3 ? '#c9c6ca' : '#efedf0', jitter: 2.2, vy: 2.4, vx: -cs * 7 * k, vz: -sn * 7 * k, life: 1.9, size: 0.8, grow: 5.5, alpha: 0.3 * k, drag: 1.5 });
+  }
   if (!c.air && Math.abs(c.speed) > 8) {
     if (c.slip > 8 || c.spin > 0) { stage.skid(c); if (Math.random() < 0.6) P.spawn(bx, c.y + 0.3, bz, { color: '#d9d6dc', jitter: 1.6, vy: 1.6, life: 0.9, size: 0.6, grow: 2.8, alpha: 0.26, drag: 1.5 }); }
   }
@@ -455,10 +473,10 @@ function buildHud() {
   hud.dataset.n = views.length;
   for (const p of views) {
     const cell = el('div', 'cell'); cell.style.setProperty('--c', p.color);
-    p.hud = { pos: el('b', 'pos'), of: el('span', 'of'), name: el('span', 'who', p.name), lap: el('span', 'lap'), power: el('div', 'power'), msg: el('div', 'msg'), speed: el('span', 'speed'), kmh: el('b', ''), hp: el('i', 'hp'), mini: el('canvas', 'mini'), cell };
+    p.hud = { pos: el('b', 'pos'), of: el('span', 'of'), name: el('span', 'who', p.name), lap: el('span', 'lap'), power: el('div', 'power'), msg: el('div', 'msg'), seria: el('div', 'seria'), speed: el('span', 'speed'), kmh: el('b', ''), hp: el('i', 'hp'), mini: el('canvas', 'mini'), cell };
     p.hud.mini.width = p.hud.mini.height = MINI; p.hud.mini.hidden = !sim.track.free; cell.append(p.hud.mini);
     const tl = el('div', 'tl'), bl = el('div', 'bl'); tl.append(p.hud.pos, p.hud.of); bl.append(p.hud.name, p.hud.lap);
-    p.hud.speed.append(p.hud.kmh, el('small', '', 'km/h'), p.hud.hp); cell.append(tl, bl, p.hud.power, p.hud.speed, p.hud.msg); hud.append(cell);
+    p.hud.speed.append(p.hud.kmh, el('small', '', 'km/h'), p.hud.hp); cell.append(tl, bl, p.hud.power, p.hud.speed, p.hud.msg, p.hud.seria); hud.append(cell);
   }
   const n = views.length; $('map').hidden = !n || !!sim.track.free; $('quit').hidden = !n; $('jedz').hidden = $('zmien').hidden = !n || !sim.track.free; hint(n > 0); $('ulicabox').hidden = true; $('map').dataset.place = n === 1 ? 'corner' : n === 2 ? 'bottom' : n === 3 || n === 5 ? 'cell' : 'none';
 }
@@ -467,7 +485,7 @@ let hintEnd = 0;
 /** Pasek z klawiszami: sam znika po kilkunastu sekundach; H albo przycisk pokazuje go na stałe. */
 function hint(on, stay = false) {
   const b = $('hint'), keys = views.filter(p => p.keys !== undefined); clearTimeout(hintEnd); b.hidden = !on || (!keys.length && !stay); if (b.hidden) return;
-  const two = keys.length > 1, free = sim.track.free, list = [[two ? 'WASD / strzałki' : 'WASD', 'jazda'], [two ? 'Spacja / Enter' : 'Spacja', free ? 'turbo, drugi raz: skok, w locie: skrzydła' : 'moc'], ['skręt + gaz + hamulec', 'drift'], ...(free ? [['C', 'auto'], ['T', 'ulica'], ['M', 'mapa']] : [])];
+  const two = keys.length > 1, free = sim.track.free, list = [[two ? 'WASD / strzałki' : 'WASD', 'jazda'], [two ? 'Spacja / Enter' : 'Spacja', free ? 'turbo, drugi raz: skok, w locie: skrzydła' : 'moc'], ['skręt + gaz + hamulec', free ? 'drift, na postoju: palenie gumy' : 'drift'], ...(free ? [['C', 'auto'], ['Q / E', 'kierunkowskazy'], ['X', 'awaryjne'], ['T', 'ulica'], ['M', 'mapa']] : [])];
   b.replaceChildren(...list.map(([k, t]) => { const s = el('span', ''); s.append(el('kbd', '', k), t); return s; })); if (!stay) hintEnd = setTimeout(() => { b.hidden = true; }, 14000);
 }
 
@@ -481,7 +499,7 @@ function drawHud(list) {
     set(h.kmh, Math.round(Math.abs(c.speed) * 1.8)); h.hp.style.setProperty('--hp', `${Math.round(100 - Math.min(1, c.dmg ?? 0) * 100)}%`); h.hp.hidden = !(c.dmg > 0.04);
     set(h.msg, isAway(p) ? 'Rozłączony' : phase === 'count' ? Math.min(3, Math.ceil(countdown)) : sim.time < 0.9 ? 'Start!' : c.finish !== null ? `Meta! ${list.indexOf(p.racer) + 1}. miejsce` : c.jam > 0 ? 'Zakłócenia' : c.fuse > 0 ? 'Auto się pali!' : p.say?.until > clock ? p.say.text : '');
     h.msg.classList.toggle('small', c.finish !== null || isAway(p) || c.fuse > 0 || p.say?.until > clock || (c.jam > 0 && phase === 'race'));
-    h.cell.classList.toggle('jam', c.jam > 0);
+    h.cell.classList.toggle('jam', c.jam > 0); { const s = p.pkt, on = sim.track.free && s?.seria > 12; h.seria.hidden = !on; if (on) set(h.seria, `${s.co}  ${Math.round(s.seria)}${s.razy > 1 ? ` × ${s.razy}` : ''}`); }
   }
 }
 

@@ -69,7 +69,7 @@ export function buildWorld(track, renderer) {
   updates.push(t => { skyMat.uniforms.time.value = t; });
   const sun = new THREE.DirectionalLight(T.sun, T.sunPower), dir = new THREE.Vector3(...T.sunDir).normalize(), side = new THREE.Vector3(0, 1, 0).cross(dir).normalize(), top = dir.clone().cross(side);
   sun.castShadow = true; sun.shadow.mapSize.set(renderer.shadowSize, renderer.shadowSize); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.12;
-  Object.assign(sun.shadow.camera, { near: 10, far: 900 }); scene.add(sun, sun.target, new THREE.HemisphereLight(...T.hemi));
+  sun.userData.miejsce = ''; sun.userData.zmiana = 0; Object.assign(sun.shadow.camera, { near: 10, far: 900 }); scene.add(sun, sun.target, new THREE.HemisphereLight(...T.hemi));
 
   /* ---------- pomocnicze ---------- */
   const std = o => new THREE.MeshStandardMaterial({ roughness: 0.85, alphaToCoverage: !!o.alphaTest, ...o }); // liście i siatki mają miękkie krawędzie
@@ -115,9 +115,10 @@ export function buildWorld(track, renderer) {
       shown.set(k, t); t.load = loadTile(i, j).then(d => { if (!t.gone) t.steps = buildTile(d, kit, tools); }, e => { console.warn(e); setTimeout(() => shown.delete(k), 3000); });
     }
   };
-  const advance = t => { const r = t.steps.next(); if (r.done) { t.steps = null; t.root = r.value; scene.add(t.root); } };
+  let eyes = [[0, 0]]; // warstwa 1: nieruchome rzeczy, których cień można zapamiętać
+  const advance = t => { const r = t.steps.next(); if (r.done) { t.steps = null; t.root = r.value; t.root.traverse(o => { if (o.isMesh && o.castShadow) o.layers.set(1); }); scene.add(t.root); if (Math.min(...eyes.map(p => away(t, p))) < 260) sun.userData.zmiana++; } };
   function stream(pts) {
-    want(pts, VIEW);
+    want(pts, VIEW); eyes = pts;
     let next = null, near = 1e9;
     for (const [k, t] of shown) {
       const d = Math.min(...pts.map(p => away(t, p)));
@@ -220,13 +221,13 @@ export function buildWorld(track, renderer) {
     focus(cam) {
       const c = sun.shadow.camera, floor = height(cam.position.x, cam.position.z), want = Math.min(420, SHADOW + Math.max(0, cam.position.y - floor - 12) * 1.6), half = Math.min(420, SHADOW * 1.25 ** Math.ceil(Math.log(want / SHADOW) / Math.log(1.25) - 1e-6)), d = cam.getWorldDirection(new THREE.Vector3()), k = half * 0.62, u = half * 2 / renderer.shadowSize;
       // Cień przesuwa się o całe piksele swojej siatki, więc jego krawędzie nie drgają podczas jazdy
-      const p = new THREE.Vector3(cam.position.x + d.x * k, 0, cam.position.z + d.z * k); p.y = height(p.x, p.z); const a = p.dot(side), b = p.dot(top); p.addScaledVector(side, Math.round(a / u) * u - a).addScaledVector(top, Math.round(b / u) * u - b);
+      const p = new THREE.Vector3(Math.round((cam.position.x + d.x * k) / 14) * 14, 0, Math.round((cam.position.z + d.z * k) / 14) * 14); sun.userData.miejsce = `${p.x},${p.z},${half}`; p.y = height(p.x, p.z); const a = p.dot(side), b = p.dot(top); p.addScaledVector(side, Math.round(a / u) * u - a).addScaledVector(top, Math.round(b / u) * u - b);
       sun.target.position.copy(p); sun.position.copy(p).addScaledVector(dir, 420); sun.target.updateMatrixWorld(); sun.updateMatrixWorld();
       if (c.right !== half) { Object.assign(c, { left: -half, right: half, top: half, bottom: -half }); c.updateProjectionMatrix(); }
       sky.position.copy(cam.position); sky.updateMatrixWorld();
     },
     update(t, w, pts) {
-      updates.forEach(f => f(t)); stream(pts); label(pts); traffic = ruch?.update(pts, w.now ?? w.time, [...(w.traffic?.cars ?? []).map(c => ({ x: c.x, y: c.y, z: c.z, a: c.a, v: c.v, len: c.kind.len, wreck: c.wreck })), ...w.cars.map(c => ({ x: c.x, y: c.y, z: c.z, a: c.a, v: c.speed ?? 0, len: 4, player: true }))]); if (w.traffic) street?.update(w.traffic.cars); grass.step(pts.slice(0, 2).map(p => ({ x: p[0], z: p[1] }))); props?.update(Math.min(0.1, Math.max(0, t - was))); was = t;
+      updates.forEach(f => f(t)); stream(pts); label(pts); traffic = ruch?.update(pts, w.now ?? w.time, [...(w.traffic?.cars ?? []).map(c => ({ x: c.x, y: c.y, z: c.z, a: c.a, v: c.v, len: c.kind.len, wreck: c.wreck })), ...w.cars.map(c => ({ x: c.x, y: c.y, z: c.z, a: c.a, v: c.speed ?? 0, len: 4, player: true }))]); if (w.traffic) street?.update(w.traffic.cars, t); grass.step(pts.slice(0, 2).map(p => ({ x: p[0], z: p[1] }))); props?.update(Math.min(0.1, Math.max(0, t - was))); was = t;
       if (boxes) { w.boxes.forEach((b, i) => boxes.setMatrixAt(i, b.wait > 0 ? zero : mat4(b.x, b.y + 1.9 + Math.sin(t * 2.4 + i) * 0.25, b.z, t * 1.7 + i, 1, 0.5, 0))); boxes.instanceMatrix.needsUpdate = true; }
     },
     props, traffic: () => traffic, info: () => ({ ...ruch?.info(), ...props?.info(), kafle: shown.size, gotowe: [...shown.values()].filter(t => t.root).length }),

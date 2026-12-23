@@ -220,13 +220,15 @@ function stepCar(w, c, input, dt) {
     if (c.drift) { // drift trwa, dopóki auto jedzie bokiem; długi nagradza krótkim turbo
       c.drift += dt; if (!me || u < 9 || (c.drift > 0.5 && angle < 0.09) || (brake && !gas && c.drift > 0.55)) { if (c.drift > 1.1 && me && u > 12) { c.boost = Math.max(c.boost, c.drift > 2.4 ? 1.3 : 0.65); emit(w, 'drift', c, { power: c.drift }); } c.drift = 0; }
     }
+    // Gaz z hamulcem na postoju: koła buksują, a skręt kręci bączki; po puszczeniu hamulca auto wystrzeliwuje
+    const burn = track.free && me && !c.drift && gas && brake && Math.abs(u) < 12; if (burn) c.burn = (c.burn ?? 0) + dt; else { if (c.burn > 0.7 && gas && !brake) c.boost = Math.max(c.boost, Math.min(1.1, 0.35 + c.burn * 0.25)); c.burn = 0; }
     const slide = c.drift > 0, grip = !free ? 14 : slide ? S.g * 0.4 : S.g;
-    if (c.boost > 0 || (gas && (!brake || slide))) u += (c.boost > 0 ? S.ba : S.a) * (1 - (Math.max(0, u) / vmax) ** 2) * dt;
+    if (burn) { const to = Math.abs(c.steer) > 0.2 ? 6.5 : 0; u += clamp(to - u, -34 * dt, 16 * dt); } else if (c.boost > 0 || (gas && (!brake || slide))) u += (c.boost > 0 ? S.ba : S.a) * (1 - (Math.max(0, u) / vmax) ** 2) * dt;
     else if (brake && !slide) u = u > 0.5 ? Math.max(0, u - S.b * dt) : Math.max(-16, u - 16 * dt);
     else u -= Math.sign(u) * Math.min(Math.abs(u), (2.5 + Math.abs(u) * 0.16) * dt);
     if (gas || Math.abs(u) > 1.5) u -= 13 * Math.sin(climb) * dt; // pod górę ciężej, z góry szybciej
     if (u > vmax) u -= (u - vmax) * 1.4 * dt;
-    const yaw = c.steer * turnLimit(u, S.g) * (slide ? (angle > 0.72 && Math.sign(c.steer) === -Math.sign(s) ? 0.35 : 1.7) : 1) * Math.sign(u);
+    const yaw = burn ? c.steer * 3.4 * Math.min(1, c.burn * 2) : c.steer * turnLimit(u, S.g) * (slide ? (angle > 0.72 && Math.sign(c.steer) === -Math.sign(s) ? 0.35 : 1.7) : 1) * Math.sign(u);
     c.yaw += (yaw - c.yaw) * Math.min(1, dt * 12);
     // Obrót nosa, potem opony ściągają prędkość z powrotem w kierunku jazdy
     const cs = Math.cos(c.a), sn = Math.sin(c.a), vx = u * cs - s * sn, vz = u * sn + s * cs;

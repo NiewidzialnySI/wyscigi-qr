@@ -12,9 +12,22 @@ export function createView(canvas) {
   renderer.autoClear = false;
   // Zintegrowane karty dostają lżejsze cienie i wygładzanie
   const gl = renderer.getContext(), dbg = gl.getExtension('WEBGL_debug_renderer_info'), light = /Intel|Mali|Adreno|SwiftShader|Basic Render/i.test(dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : '');
-  renderer.shadowSize = TELEFON ? 1024 : light ? 1536 : 3072;
+  renderer.shadowSize = TELEFON ? 1024 : light ? 2048 : 3072;
   const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: TELEFON ? 0 : light ? 2 : 4 });
   rt.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType);
+  // Cienie miasta (warstwa 1) rysujemy raz na kawałek drogi i zapamiętujemy, a co klatkę dochodzą do kopii tylko auta i inne ruchome rzeczy.
+  const draw = renderer.shadowMap.render.bind(renderer.shadowMap), kept = []; let owner = null;
+  const forgetShadows = () => { for (const k of kept) { k?.map?.depthTexture?.dispose(); k?.map?.dispose(); } kept.length = 0; };
+  const copyDepth = (from, to) => { const fb = t => renderer.properties.get(t).__webglFramebuffer, S = renderer.state; S.bindFramebuffer(gl.READ_FRAMEBUFFER, fb(from)); S.bindFramebuffer(gl.DRAW_FRAMEBUFFER, fb(to)); gl.blitFramebuffer(0, 0, from.width, from.height, 0, 0, to.width, to.height, gl.DEPTH_BUFFER_BIT, gl.NEAREST); S.bindFramebuffer(gl.READ_FRAMEBUFFER, null); S.bindFramebuffer(gl.FRAMEBUFFER, fb(to)); };
+  let eye = 0, frame = 0;
+  renderer.shadowMap.render = (lights, scene, cam) => {
+    const sun = lights.find(l => l.userData.miejsce !== undefined); if (!sun || !renderer.shadowMap.needsUpdate) return draw(lights, scene, cam);
+    if (owner !== sun) { forgetShadows(); owner = sun; }
+    const sh = sun.shadow, live = sh.map, k = kept[eye] ??= { map: null, key: '', at: 0 }, key = `${sun.userData.miejsce}|${sun.userData.zmiana}`, mask = cam.layers.mask;
+    if (k.key !== key || frame - k.at > 90 + eye * 7) { sh.map = k.map; cam.layers.mask = 2; draw(lights, scene, cam); k.map = sh.map; k.key = key; k.at = frame; renderer.shadowMap.needsUpdate = true; }
+    sh.map = live; cam.layers.mask = 1; const clear = renderer.clear; renderer.clear = () => copyDepth(k.map, sh.map);
+    try { draw(lights, scene, cam); } finally { renderer.clear = clear; cam.layers.mask = mask; }
+  };
   // Cienie w zakamarkach (SSAO) w połowie rozdzielczości: pod autami, przy ścianach, we wnękach
   const ao = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
   const aoQuad = new FullScreenQuad(new THREE.ShaderMaterial({
@@ -60,7 +73,7 @@ export function createView(canvas) {
   const ceiling = Math.min(devicePixelRatio || 1, 1.5);
   function size() {
     const w = Math.max(2, Math.round(canvas.clientWidth * ceiling * scale)), h = Math.max(2, Math.round(canvas.clientHeight * ceiling * scale));
-    if (w === W && h === H) return; W = w; H = h; renderer.setSize(w, h, false); rt.setSize(w, h); bloom.setSize(w, h); ao.setSize(w >> 1, h >> 1); ldr.setSize(w, h); quad.material.uniforms.px.value.set(1 / w, 1 / h);
+    if (w === W && h === H) return; W = w; H = h; renderer.setSize(w, h, false); rt.setSize(w, h); bloom.setSize(w >> 1, h >> 1); ao.setSize(w >> 1, h >> 1); ldr.setSize(w, h); quad.material.uniforms.px.value.set(1 / w, 1 / h);
   }
   return {
     renderer,
@@ -82,8 +95,8 @@ export function createView(canvas) {
       size(); renderer.info.autoReset = false; renderer.info.reset();
       const [cols, rows] = layout(cams.length);
       renderer.setClearColor(0x15161c, 1); rt.scissorTest = false; rt.viewport.set(0, 0, W, H); renderer.setRenderTarget(rt); renderer.clear();
-      cams.forEach((cam, i) => {
-        const x = Math.round((i % cols) * W / cols), y = Math.round((rows - 1 - ((i / cols) | 0)) * H / rows), w = Math.round(W / cols), h = Math.round(H / rows);
+      frame++; cams.forEach((cam, i) => {
+        eye = i; cam.layers.enable(1); const x = Math.round((i % cols) * W / cols), y = Math.round((rows - 1 - ((i / cols) | 0)) * H / rows), w = Math.round(W / cols), h = Math.round(H / rows);
         cam.aspect = w / h; cam.updateProjectionMatrix();
         rt.viewport.set(x, y, w, h); rt.scissor.set(x, y, w, h); rt.scissorTest = true;
         renderer.setRenderTarget(rt); before(i, h); renderer.shadowMap.needsUpdate = true; renderer.render(scene, cam);

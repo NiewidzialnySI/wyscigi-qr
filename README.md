@@ -11,6 +11,8 @@ Można też grać bez telefonu: WASD i spacja, strzałki i Enter (dwie osoby na 
 W jeździe swobodnej można rozbić latarnie, znaki, światła i inne auta. Uszkodzone auto jest wolniejsze. Naprawia je postój na stacji paliw albo zmiana auta. Całkiem rozbite zapala się i wybucha.
 
 - Drift: gaz i hamulec naraz podczas skrętu.
+- Palenie gumy: gaz i hamulec na postoju, ze skrętem bączki. Punkty dają drift, skoki, palenie gumy i mijanie na styk (`js/punkty.js`).
+- Kierunkowskazy: `Q` i `E`, awaryjne: `X`.
 - Samolot i dron są na liście pojazdów w jeździe swobodnej.
 - T albo przycisk „Przenieś na ulicę” (na telefonie „Ulica”) przenosi na wpisaną ulicę.
 
@@ -53,6 +55,8 @@ Wysokości terenu, piętra, bryły i dachy budynków oraz kolory pochodzą z dan
 
 - Autobusy i tramwaje jadą według rozkładu ZDMiKP (CC0): prawdziwe linie, trasy, przystanki i godziny (`tools/linie.py`, `miasto/linie.json`). Stają na przystankach i światłach, hamują przed autami, a na dużej mapie widać je na żywo z numerem linii. Pociągi jadą według rozkładu PKP PLK, oba ze strony [mkuran.pl/gtfs](https://mkuran.pl/gtfs/). Między 22:45 a 5:00 gra pokazuje godziny o 12 późniejsze, żeby coś jeździło.
 - Znaki, światła, sklepy, stacje paliw i paczkomaty pochodzą z OpenStreetMap, część firm także z [Overture Maps](https://overturemaps.org) (CDLA-Permissive-2.0, Apache-2.0, CC0). Część znaków wynika z danych o ulicy (np. ograniczenie prędkości stoi tam, gdzie zmienia się na mapie), więc ich dokładne miejsce może się różnić.
+- Na przystanku autobus otwiera drzwi, czeka, włącza lewy kierunkowskaz i rusza, a auta go wpuszczają (`js/ruch.js`).
+- Auta ustępują według znaków, ronda, rangi drogi i zasady prawej ręki, stają na STOP i włączają kierunkowskazy (`js/ulica.js`). Jeżdżą też Ubery oraz kurierzy Glovo na skuterach i rowerach; potrąceni się przewracają.
 - Auta miejskie jeżdżą po ulicach z OpenStreetMap: prawą stroną, zgodnie z kierunkami i ograniczeniami prędkości, i stają na czerwonym. Natężenie ruchu jest umowne.
 - Loty są umowne: samoloty co kilka minut lądują i startują na prawdziwym pasie, bez rozkładu.
 

@@ -99,7 +99,7 @@ export function engine(key, c, on, share = 1) {
   const fire = e.rpm / 30, mix = Math.max(0, Math.min(1, (e.rpm - 1300) / 1500)), wob = 1 + Math.sin(t * 9.1) * 0.004 + Math.sin(t * 23.7) * 0.003;
   set(e.motor.s.playbackRate, fire / FIRE * wob); set(e.motor.g.gain, (e.idle ? Math.sqrt(mix) : 1) * (0.3 + e.load * 0.34)); set(e.tone.frequency, 480 + e.rpm * 0.16 + e.load * (900 + e.rpm * 0.42), 0.06);
   if (e.idle) { set(e.idle.s.playbackRate, fire / 42.8 * wob); set(e.idle.g.gain, Math.sqrt(1 - mix) * (0.3 + e.load * 0.2)); }
-  const skid = c.air ? 0 : Math.min(1, Math.max(0, (Math.max(c.slip, c.spin > 0 ? 14 : 0) - 6) / 14)); set(e.tyre.g.gain, skid * 0.3, 0.05); set(e.tyre.s.playbackRate, 0.86 + Math.min(0.3, v * 0.004));
+  const skid = c.air ? 0 : Math.min(1, Math.max(0, (Math.max(c.slip, c.spin > 0 ? 14 : 0, c.burn > 0.1 ? 19 : 0) - 6) / 14)); set(e.tyre.g.gain, skid * 0.3, 0.05); set(e.tyre.s.playbackRate, 0.86 + Math.min(0.3, v * 0.004));
   set(e.wind.g.gain, Math.min(0.4, (v / 74) ** 2 * 0.34) * (c.air ? 1.3 : 1), 0.1); set(e.wind.s.playbackRate, 0.7 + v * 0.012);
   set(e.out.gain, 0.62 * share, 0.08);
 }

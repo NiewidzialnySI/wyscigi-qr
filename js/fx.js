@@ -110,6 +110,14 @@ export function makeCar(color, name, number, auto = autoOf('rc')) {
     }), depthWrite: false, fog: false }));
   label.scale.set(6.4, 1.2, 1); label.position.y = 3.1; root.add(label);
 
+  // Kierunkowskazy w rogach auta; miejsce bierzemy z rozmiaru widocznego modelu
+  const orange = new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 1.7, 0.1) }), amber = [-1, 1].map(() => { const g = new THREE.Group(); g.visible = false; root.add(g); return g; }); let fitted = '';
+  const fit = () => {
+    const key = body.children.filter(o => o.visible).length + '|' + (rims?.length ?? 0); if (key === fitted) return; fitted = key; const B = new THREE.Box3(), b = new THREE.Box3(), rel = new THREE.Matrix4(), inv = root.matrixWorld.clone().invert(); amber.forEach(g => g.clear());
+    body.traverseVisible(o => { if (!o.isMesh || flames.includes(o) || o === ant) return; o.geometry.boundingBox ?? o.geometry.computeBoundingBox(); B.union(b.copy(o.geometry.boundingBox).applyMatrix4(rel.multiplyMatrices(inv, o.matrixWorld))); }); if (B.isEmpty()) return;
+    const y = B.min.y + (B.max.y - B.min.y) * 0.42, z = (B.max.z - B.min.z) / 2; amber.forEach((g, i) => { for (const x of [B.min.x + 0.1, B.max.x - 0.16]) mesh(box(0.12, 0.1, 0.26, x, y, (i ? 1 : -1) * z * 0.74), orange, g, false); });
+  };
+
   // Suspension state tracking for smooth animation
   const suspState = [0, 0, 0, 0];
   let bounce = 0, bv = 0, wasVy = 0, spin = 0, lean = 0, last = null;
@@ -154,6 +162,8 @@ export function makeCar(color, name, number, auto = autoOf('rc')) {
 
       // Brake lights
       tailMat.emissiveIntensity = (c.braking || (c.slip > 5 && c.speed > 0)) ? 6 : 2; if (lakier) lakier.userData.lampy.y = tailMat.emissiveIntensity > 3 ? 4 : 0.7;
+
+      const lit = c.turn && !air && t % 0.8 < 0.45; if (lit) fit(); amber.forEach((g, i) => { g.visible = !!lit && (c.turn === 2 || c.turn === (i ? 1 : -1)); });
 
       // Shield
       shield.visible = c.shield > 0; shield.material.uniforms.t.value = t; shield.material.uniforms.k.value = Math.min(1, c.shield);
