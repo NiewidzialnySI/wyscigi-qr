@@ -1,4 +1,5 @@
 // Dane całej Bydgoszczy w kaflach 500 m: wczytywanie, kolizje, woda, nazwy ulic. Bez DOM i three.js.
+import { DODATKI, skoraBudynku } from './galerie-dane.js';
 import { tunel, ulozTunele } from './tunele.js';
 import { KAFLE, ULICE } from './miasto-dane.js';
 
@@ -29,6 +30,7 @@ function decode(key, d) {
   const t = { key, tx, tz, ox, oz, land: P('l'), water: P('w'), green: P('g'), wood: P('f'), asphalt: P('a'), cobble: P('c'), paths: P('p'), walk: P('s'), deck: P('m'), quay: L('q'), rail: L('e'), dash: L('d'), tram: L('t'), train: L('r'),
     zebra: (d.z ?? []).map(([x, z, a, w]) => [x * q + ox, z * q + oz, a, w * q]), names: (d.n ?? []).map(([n, w, l]) => ({ name: ULICE[n], w: w * q, l: f(l) })),
     builds: (d.b ?? []).map(([h, kind, roof, r, tint, parts, orto]) => ({ orto: orto === 1, tint: tint < 0 ? undefined : tint, parts: parts?.map(p => { const o = []; for (let i = 0; i < p.length; i += 3) o.push([p[i] * q + ox, p[i + 1] * q + oz, p[i + 2] * q]); return o; }), h: h * q, kind, roof: roof ? f(roof) : null, r: f(r) })), trees: [], lamps: [], parked: [] };
+  t.builds.forEach(skoraBudynku);
   for (const b of t.builds) if (isRatusz(b.r)) { b.ratusz = true; b.r = Float64Array.from(RATUSZ.wall); }
   const R = random(tx * 7349 + tz * 91193 + 5), o = f(d.o ?? []);
   // Prawdziwe drzewa z pomiaru laserowego. Na skraju miasta pomiar się kończy, tam zostają drzewa ze zdjęć i z map.
@@ -62,6 +64,7 @@ function decode(key, d) {
   t.parked.forEach(p => { const all = []; for (const e of [-2.7, 0, 2.7]) { const x = p[0] + Math.cos(p[2]) * e, z = p[1] + Math.sin(p[2]) * e; const o = Object.assign([x, z, 1.8], { kind: 'parked', p, all }); all.push(o); put(x, z, o); } });
   extra(key).forEach(p => put(p[0], p[1], p));
   const wall = (ax, az, bx, bz, h = 2.4) => { const n = Math.ceil(Math.hypot(bx - ax, bz - az) / CELL * 2), seen = new Set(), v = Object.assign([ax, az, bx, bz], { h }); for (let i = 0; i <= n; i++) { const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n, k = `${Math.floor(x / CELL)}:${Math.floor(z / CELL)}`; if (!seen.has(k)) { seen.add(k); put(x, z, v); } } };
+  for (const b of t.builds) for (const s of DODATKI[b.skora] ?? []) wall(...s, 38);
   for (const b of t.builds) { b.box = box(b.r); for (let i = 0, j = b.r.length - 2; i < b.r.length; j = i, i += 2) wall(b.r[j], b.r[j + 1], b.r[i], b.r[i + 1], b.h + 1); }
   for (const l of t.rail) for (let i = 0; i + 3 < l.length; i += 2) wall(l[i], l[i + 1], l[i + 2], l[i + 3]);
   return t;

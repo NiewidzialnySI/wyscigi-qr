@@ -13,6 +13,7 @@ import { przystanki, sciezki, wewnetrzne } from './meble-dane.js';
 import { linieBoisk, podworkaKit, podworkaTile } from './podworka.js';
 import { podworka } from './podworka-dane.js';
 import { linie } from './jezdnia.js';
+import { galerieMats, galerieTile, skoraDane } from './galerie.js';
 import { naZdjeciu, plac, unileverTile } from './unilever.js';
 
 const R = rng(77), tile = (w, h, f) => canvasTex(w, h, f, { repeat: [1, 1] });
@@ -134,7 +135,7 @@ export function cityKit(std) {
   };
   const mats = {
     ...Object.fromEntries(Object.entries(FACADE).map(([k, f]) => [k, wall(k, 512, 512, f, { roughness: k === 'biuro' ? 0.35 : 0.85 })])),
-    ratusz: townHall(), sklepy: wall('s', 2048, 256, shops, { roughness: 0.6 }), gladki: std({ vertexColors: true }), dachowka: std({ map: photo('dachowka'), normalMap: photo('dachowka_n', false), vertexColors: true, side: THREE.DoubleSide }), papa: std({ vertexColors: true, roughness: 0.95 }), unilever: std({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }),
+    ...galerieMats(std, noca, TELEFON ? 0.5 : 1), ratusz: townHall(), sklepy: wall('s', 2048, 256, shops, { roughness: 0.6 }), gladki: std({ vertexColors: true }), dachowka: std({ map: photo('dachowka'), normalMap: photo('dachowka_n', false), vertexColors: true, side: THREE.DoubleSide }), papa: std({ vertexColors: true, roughness: 0.95 }), unilever: std({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }),
   };
   for (const m of Object.values(mats)) m.shadowSide = THREE.DoubleSide;
   const water = std({ defines: { STANDARD: '', BEZ_POGODY: 1 }, color: '#34514a', roughness: 0.16, metalness: 0.3, bumpMap: detail.clone(), bumpScale: 0.7 }); water.bumpMap.needsUpdate = true;
@@ -308,7 +309,7 @@ export function* buildTile(t, kit, { many, mat4, parked, clear, props }) {
       let nx = 0, ny = 0, nz = 0; p.forEach((a, i) => { const c = p[(i + 1) % p.length]; nx += (a[2] - c[2]) * (a[1] + c[1]); ny += (a[1] - c[1]) * (a[0] + c[0]); nz += (a[0] - c[0]) * (a[2] + c[2]); });
       const l = Math.hypot(nx, ny, nz); if (l < 0.5) continue; if (ny < 0) { nx = -nx; ny = -ny; nz = -nz; } if (ny / l < 0.05) continue;
       const pts = p.map(a => new THREE.Vector2(a[0], a[1])), y = p.map(a => a[2]); if (THREE.ShapeUtils.isClockWise(pts)) { pts.reverse(); y.reverse(); }
-      const steep = ny / l < 0.985, k = b.orto ? 'unilever' : steep && (warm || b.ratusz) ? 'dachowka' : 'papa', q = bk(k), m = q.v.length / 3, h = Math.hypot(nx, nz) || 1, ux = nx / h, uz = nz / h; C.copy(real); if (b.orto) C.set('#fff'); if (b.ratusz) C.set('#5b4a40'); if (k === 'dachowka') C.multiplyScalar(1.25);
+      const steep = ny / l < 0.985, k = b.orto ? 'unilever' : !b.skora && steep && (warm || b.ratusz) ? 'dachowka' : 'papa', q = bk(k), m = q.v.length / 3, h = Math.hypot(nx, nz) || 1, ux = nx / h, uz = nz / h; C.copy(real); if (b.orto) C.set('#fff'); if (b.ratusz) C.set('#5b4a40'); if (b.skora === 'mcdonalds' || b.skora === 'kfc') C.set(skoraDane(b.skora)[3]); if (k === 'dachowka') C.multiplyScalar(1.25);
       pts.forEach((a, i) => { q.v.push(a.x - cx, base + y[i], a.y - cz); if (b.orto) q.uv.push(...naZdjeciu(a.x, a.y)); else q.uv.push((-a.x * uz + a.y * ux) / 5, -(a.x * ux + a.y * uz) / 5 * l / ny); q.c.push(C.r, C.g, C.b); });
       for (const [e, f, g] of THREE.ShapeUtils.triangulateShape(pts, [])) q.i.push(m + e, m + g, m + f);
       if (steep && kind < 3 && l > 80 && (!top || l > top[3])) { const e = p.reduce((s, a) => [s[0] + a[0] / p.length, s[1] + a[1] / p.length, s[2] + a[2] / p.length], [0, 0, 0]); top = [...e, l]; }
@@ -316,13 +317,14 @@ export function* buildTile(t, kit, { many, mat4, parked, clear, props }) {
         const a = pts[i], c = pts[(i + 1) % pts.length], ya = y[i], yc = y[(i + 1) % pts.length], len = a.distanceTo(c); if (len < 0.1 || b.ratusz || edges.get(id([a.x, a.y, ya], [c.x, c.y, yc])) > 1) continue;
         const e = Math.min(ya, yc), gf = shop && e > shop + 3 ? shop : 0, fl = Math.max(1, Math.round((e - gf) / FLOOR[kind])), bays = len < 3 ? 0 : Math.max(1, Math.round(len / BAY[kind])), o = (seed + i) % 4, SO = (seed * 3 + i * 5) % 16, u0 = o / 4 + 0.004, u1 = bays ? (o + bays) / 4 + 0.004 : u0, v0 = kind === 4 ? 0 : (seed % 4) / 4, v1 = v0 + (kind === 4 ? 1 : fl / 4);
         if (e < 0.4) continue;
+        if (b.skora) { const [W, H, cok] = skoraDane(b.skora), s0 = (i % 4) * 0.25; quad('g_' + b.skora, [c.x, base, c.y], [a.x, base, a.y], [a.x, base + ya, a.y], [c.x, base + yc, c.y], [s0, 0, s0 + len / W, 0, s0 + len / W, ya / H, s0, yc / H], C.set('#fff')); if (base - low > 0.05) quad('gladki', [c.x, low - 0.5, c.y], [a.x, low - 0.5, a.y], [a.x, base, a.y], [c.x, base, c.y], Z8, C.set(cok)); continue; }
         quad(key, [c.x, base + gf, c.y], [a.x, base + gf, a.y], [a.x, base + e, a.y], [c.x, base + e, c.y], [u0, v0, u1, v0, u1, v1, u0, v1], tint);
         if (gf) parter(c, a, base, base + gf, bays, seed + i);
         if (Math.abs(ya - yc) > 0.05) quad('gladki', [c.x, base + e, c.y], [a.x, base + e, a.y], [a.x, base + ya, a.y], [c.x, base + yc, c.y], Z8, tint);
         if (base - low > 0.05) quad('gladki', [c.x, low - 0.5, c.y], [a.x, low - 0.5, a.y], [a.x, base, a.y], [c.x, base, c.y], Z8, C.set('#8d857a'));
       }
     }
-    if (top && !b.ratusz) block('gladki', top[0], top[1], 0, 1.4, 1.1, base + top[2] - 1, base + top[2] + 3.4, C.set('#8a5a48'));
+    if (top && !b.ratusz && !b.skora) block('gladki', top[0], top[1], 0, 1.4, 1.1, base + top[2] - 1, base + top[2] + 3.4, C.set('#8a5a48'));
   };
   /** Parter kamienicy: okna i najwyżej jedna brama na ścianę. Witryny dokłada sklepy.js, tylko tam, gdzie na mapie jest sklep. */
   function parter(q, p, y0, y1, bays, seed) {
@@ -343,6 +345,7 @@ export function* buildTile(t, kit, { many, mat4, parked, clear, props }) {
     if (b.parts) { solid(b, base, low, shop, kind, key, tint, seed); continue; }
     for (let i = 0; i < n; i++) {
       const p = pts[i], q = pts[(i + 1) % n], len = Math.hypot(q.x - p.x, q.y - p.y); if (len < 0.05) continue;
+      if (b.skora) { const [W, H, cok] = skoraDane(b.skora), s0 = (i % 4) * 0.25; quad('g_' + b.skora, [q.x, base, q.y], [p.x, base, p.y], [p.x, h, p.y], [q.x, h, q.y], [s0, 0, s0 + len / W, 0, s0 + len / W, b.h / H, s0, b.h / H], C.set('#fff')); quad('gladki', [q.x, low - 0.5, q.y], [p.x, low - 0.5, p.y], [p.x, base, p.y], [q.x, base, q.y], Z8, C.set(cok)); continue; }
       const bays = len < 3 ? 0 : Math.max(1, Math.round(len / BAY[kind])), o = (seed + i) % 4, SO = (seed * 3 + i * 5) % 16, u0 = o / 4 + 0.004, u1 = bays ? (o + bays) / 4 + 0.004 : u0, v0 = kind === 4 ? 0 : (seed % 4) / 4, v1 = v0 + (kind === 4 ? 1 : floors / 4);
       quad(key, [q.x, gf, q.y], [p.x, gf, p.y], [p.x, h, p.y], [q.x, h, q.y], [u0, v0, u1, v0, u1, v1, u0, v1], tint);
       if (base - low > 0.05) quad('gladki', [q.x, low - 0.5, q.y], [p.x, low - 0.5, p.y], [p.x, base, p.y], [q.x, base, q.y], Z8, C.set('#8d857a'));
@@ -421,7 +424,7 @@ for (const f of [1, -1]) quad('gladki', at(L / 2 * e, -D / 2 * f, h), at(L / 2 *
   yield* signTile(t.key, root, cx, cz, kit.signs, { many, mat4, clear, props }); yield;
   facades(t, root, cx, cz, kit.std);
   yield* shopTile(t.key, root, cx, cz, kit.shops, kit.std, t, kit.mats.sklepy, { many, mat4, clear }); yield;
-  yield* unileverTile(t, root, cx, cz, kit.std, kit.mats.unilever); yield;
+  yield* galerieTile(t, root, cx, cz, kit.std, kit.mats, TELEFON); yield* unileverTile(t, root, cx, cz, kit.std, kit.mats.unilever); yield;
   yield* mebleTile(t.key, t, root, cx, cz, kit.meble, { many, mat4, clear, props }, cells);
   yield* podworkaTile(t, root, cx, cz, kit.podworka, { many, mat4, clear, props }, cells);
   /* drzewa w kratkach 5 × 5: z bliska pełne korony i pnie, z daleka lekkie plansze */
