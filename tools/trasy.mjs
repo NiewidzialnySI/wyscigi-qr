@@ -1,0 +1,38 @@
+// Układa trasy wyścigów: zamknięte pętle po prawdziwych jezdniach, z miejscem na bandy i bez budynków. Użycie: node tools/trasy.mjs --zapisz [nazwa…]
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import * as M from '../js/miasto.js'; import { drogi, loadDrogi } from '../js/ulica.js';
+const file = k => JSON.parse(readFileSync(new URL(`../miasto/${k}.json`, import.meta.url), 'utf8')), b = readFileSync(new URL('../miasto/teren.bin', import.meta.url));
+await M.loadTerrain(async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); await M.loadThings(async () => file('obiekty')); await loadDrogi(async () => file('drogi'));
+const done = new Map(), need = (x, z) => { const l = []; for (const [dx, dz] of [[0, 0], [70, 0], [-70, 0], [0, 70], [0, -70]]) { const i = Math.floor((x + dx) / M.TILE), j = Math.floor((z + dz) / M.TILE), k = `${i}_${j}`; if (!done.has(k)) done.set(k, existsSync(new URL(`../miasto/${k}.json`, import.meta.url)) ? M.loadTile(i, j, async q => file(q)) : null); if (done.get(k)?.then) l.push(done.get(k)); } return Promise.all(l); };
+const { edges } = drogi(), HALF = 8, rnd = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(77), wrap = d => Math.atan2(Math.sin(d), Math.cos(d));
+/** Czy kawałek ulicy pomieści tor z bandami. */
+const fits = async e => { if (e.fit !== undefined) return e.fit; e.fit = e.rank >= 2 || e.w >= 10; for (let i = 1; i < e.p.length && e.fit; i++) { const [ax, az] = e.p[i - 1], [bx, bz] = e.p[i], L = Math.hypot(bx - ax, bz - az) || 1; for (let s = 0; s <= L && e.fit; s += 4) { const x = ax + (bx - ax) * s / L, z = az + (bz - az) * s / L; await need(x, z); if (!M.tileAt(x, z) || Math.abs((M.bridge(x, z, 999)?.y ?? M.height(x, z)) - M.height(x, z)) > 0.6) { e.fit = false; break; } for (const l of [-9.2, 0, 9.2]) if (M.inBuilding(x - (bz - az) / L * l, z + (bx - ax) / L * l)) { e.fit = false; break; } } } return e.fit; };
+const node = new Map(); for (const e of edges) { for (const [n, p] of [[e.a, e.p[0]], [e.b, e.p.at(-1)]]) { if (!node.has(n)) node.set(n, { p, l: [] }); node.get(n).l.push(e); } }
+async function path(a, b, used) { // najkrótsza droga; szersze ulice są tańsze, a już użyte zakazane
+  const D = new Map([[a, 0]]), from = new Map(), open = new Set([a]); while (open.size) { let u = null; for (const n of open) if (u === null || D.get(n) < D.get(u)) u = n; open.delete(u); if (u === b) break; if (D.get(u) > 9000) return null; for (const e of node.get(u).l) { if (used.has(e) || !(await fits(e))) continue; const v = e.a === u ? e.b : e.a, d = D.get(u) + e.len * (e.rank >= 4 ? 0.8 : 1); if (d < (D.get(v) ?? 1e9)) { D.set(v, d); from.set(v, [u, e]); open.add(v); } } }
+  if (!from.has(b)) return null; const out = []; for (let n = b; n !== a;) { const [u, e] = from.get(n); out.push([e, e.b === n ? 1 : -1]); n = u; } return out.reverse();
+}
+const even = (P, step, closed = true) => { const q = closed ? [...P, P[0]] : P, c = [0]; for (let i = 1; i < q.length; i++) c.push(c[i - 1] + Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1])); const L = c.at(-1), n = Math.round(L / step), out = []; for (let k = 0, j = 0; k < n; k++) { const w = k * L / n; while (c[j + 1] < w) j++; const f = (w - c[j]) / (c[j + 1] - c[j] || 1); out.push([q[j][0] + (q[j + 1][0] - q[j][0]) * f, q[j][1] + (q[j + 1][1] - q[j][1]) * f]); } return out; };
+/** Wygładza zakręty, potem sprawdza budynki, wodę, ciasnotę i czy pętla nie zbliża się do siebie. */
+function check(P) {
+  let q = even(P, 4); for (let r = 0; r < 26; r++) { const n = q.length; q = q.map((p, i) => { const a = q[(i + n - 1) % n], c = q[(i + 1) % n]; return [p[0] * 0.5 + (a[0] + c[0]) * 0.25, p[1] * 0.5 + (a[1] + c[1]) * 0.25]; }); } q = even(q, 4); const n = q.length; let curv = 0;
+  for (let i = 0; i < n; i++) { const a = q[(i + n - 3) % n], p = q[i], c = q[(i + 3) % n], h0 = Math.atan2(p[1] - a[1], p[0] - a[0]), h1 = Math.atan2(c[1] - p[1], c[0] - p[0]), h = Math.atan2(c[1] - a[1], c[0] - a[0]); curv = Math.max(curv, Math.abs(wrap(h1 - h0)) / 12); if (curv > 0.066) return null; for (let l = -9.6; l <= 9.6; l += 1.6) { const x = p[0] - Math.sin(h) * l, z = p[1] + Math.cos(h) * l; if (M.inBuilding(x, z) || (M.inWater(x, z))) return null; } if (Math.abs(M.height(c[0], c[1]) - M.height(p[0], p[1])) > 2.2) return null;
+    for (let j = i + 12; j < n; j += 2) if (Math.min(j - i, n - j + i) >= 12 && (q[j][0] - p[0]) ** 2 + (q[j][1] - p[1]) ** 2 < 23 ** 2) return null; }
+  return { q, curv, len: n * 2 };
+}
+const CEL = [['stare-miasto', 0, 200, 1700, 1000, 2800], ['srodmiescie', 500, -1900, 1300, 1500, 2800], ['jagiellonska', 2100, -900, 1600, 1500, 3200], ['dworzec', -1300, -2300, 1500, 1300, 2800], ['fordon', 15500, -5600, 3200, 2000, 3600], ['kapusciska', 5200, 2600, 2600, 1800, 3400]], ONLY = process.argv.slice(2).filter(a => !a.startsWith('-')), F = new URL('../js/trasy-dane.js', import.meta.url), out = existsSync(F) ? { ...(await import(F)).TRASY } : {}; // podane nazwy: tylko te trasy, reszta bez zmian
+for (const [id, cx, cz, R, lo, hi] of CEL) {
+  if (ONLY.length && !ONLY.includes(id)) continue;
+  const near = [...node].filter(([, n]) => Math.hypot(n.p[0] - cx, n.p[1] - cz) < R && n.l.length > 2).map(q => q[0]); for (const n of near) for (const e of node.get(n).l) await fits(e); const good = near.filter(n => node.get(n).l.filter(e => e.fit).length > 1); let best = null, tries = 0, loops = 0; const t0 = Date.now();
+  while (Date.now() - t0 < 14000) {
+    tries++; const used = new Set(), W = [0, 1, 2].map(() => good[Math.floor(rnd() * good.length)]), legs = []; let ok = new Set(W).size === 3; for (let i = 0; i < 3 && ok; i++) { const l = await path(W[i], W[(i + 1) % 3], used); if (!l) ok = false; else { l.forEach(([e]) => used.add(e)); legs.push(...l); } } if (!ok) continue;
+    const m = legs.reduce((a, [e]) => a + e.len, 0) / 2; if (m < lo || m > hi) continue; loops++; const P = legs.flatMap(([e, d]) => (d > 0 ? e.p : [...e.p].reverse()).slice(0, -1)), c = check(P); if (!c) continue; let turns = 0; for (let i = 0; i < c.q.length; i += 8) { const n = c.q.length, a = c.q[i], p = c.q[(i + 8) % n], z = c.q[(i + 16) % n]; if (Math.abs(wrap(Math.atan2(z[1] - p[1], z[0] - p[0]) - Math.atan2(p[1] - a[1], p[0] - a[0]))) > 0.35) turns++; }
+    const score = m / hi + Math.min(turns, 14) * 0.1 + legs.reduce((a, [e]) => a + e.len * e.rank, 0) / m / 24; if (!best || score > best.score) best = { ...c, score, turns, m };
+  }
+  if (!best) { console.log(id, 'brak', { good: good.length, tries, loops }); continue; }
+  // Start na najdłuższej prostej
+  const n = best.q.length, h = i => Math.atan2(best.q[(i + 1) % n][1] - best.q[i % n][1], best.q[(i + 1) % n][0] - best.q[i % n][0]); let s0 = 0, top = 0; for (let i = 0; i < n; i++) { let k = 0; while (k < 90 && Math.abs(wrap(h(i + k) - h(i))) < 0.12) k++; if (k > top) { top = k; s0 = i + Math.floor(k * 0.45); } }
+  const q = Array.from({ length: n }, (_, i) => best.q[(i + s0) % n]), names = new Map(); for (const p of q) { const s = M.street(...p)?.name; if (s) names.set(s, (names.get(s) ?? 0) + 1); }
+  out[id] = q.filter((_, i) => i % 3 === 0 && i < n - 1).map(p => p.map(v => +v.toFixed(1))); console.log(id, Math.round(best.len), 'm, zakręty', best.turns, 'krzywizna', best.curv.toFixed(3), 'ulice:', [...names].sort((a, b) => b[1] - a[1]).slice(0, 7).map(q => q.join(' ')).join(', '));
+}
+if (process.argv.includes('--zapisz')) writeFileSync(F, `// Wygenerowane przez tools/trasy.mjs z sieci ulic. Dane mapy: (c) autorzy OpenStreetMap, licencja ODbL.\nexport const TRASY = ${JSON.stringify(out)};\n`);

@@ -199,8 +199,9 @@ function glide(c, S, dt) {
 
 function stepCar(w, c, input, dt) {
   if (w.track.free && c.spec?.fly) return stepFly(w, c, input, dt);
-  const { track } = w, S = (track.free && c.spec) || SLOW;
+  const { track } = w, base = (track.free && c.spec) || SLOW, W = w.warunki?.grip ?? 1, S = W < 1 ? { ...base, g: base.g * W, a: base.a * (0.35 + 0.65 * W), b: base.b * W ** 0.85, ba: base.ba * (0.5 + 0.5 * W) } : base; // na mokrym, śniegu i lodzie opony trzymają słabiej
   for (const k of ['boost', 'shield', 'jam', 'spin', 'safe']) c[k] = Math.max(0, c[k] - dt);
+  c.trzyma = W;
   const free = c.spin <= 0, brake = !!input.brake, gas = free && !!input.gas;
   c.gas = gas && !brake; // dla dźwięku silnika
   let steer = free ? clamp(+input.steer || 0, -1, 1) : 0;
@@ -223,12 +224,12 @@ function stepCar(w, c, input, dt) {
     // Gaz z hamulcem na postoju: koła buksują, a skręt kręci bączki; po puszczeniu hamulca auto wystrzeliwuje
     const burn = track.free && me && !c.drift && gas && brake && Math.abs(u) < 12; if (burn) c.burn = (c.burn ?? 0) + dt; else { if (c.burn > 0.7 && gas && !brake) c.boost = Math.max(c.boost, Math.min(1.1, 0.35 + c.burn * 0.25)); c.burn = 0; }
     const slide = c.drift > 0, grip = !free ? 14 : slide ? S.g * 0.4 : S.g;
-    if (burn) { const to = Math.abs(c.steer) > 0.2 ? 6.5 : 0; u += clamp(to - u, -34 * dt, 16 * dt); } else if (c.boost > 0 || (gas && (!brake || slide))) u += (c.boost > 0 ? S.ba : S.a) * (1 - (Math.max(0, u) / vmax) ** 2) * dt;
-    else if (brake && !slide) u = u > 0.5 ? Math.max(0, u - S.b * dt) : Math.max(-16, u - 16 * dt);
+    if (burn) { const to = Math.abs(c.steer) > 0.2 ? 6.5 : 0; u += clamp(to - u, -34 * W * dt, 16 * dt); } else if (c.boost > 0 || (gas && (!brake || slide))) u += (c.boost > 0 ? S.ba : S.a) * (1 - (Math.max(0, u) / vmax) ** 2) * dt;
+    else if (brake && !slide) u = u > 0.5 ? Math.max(0, u - S.b * dt) : Math.max(-16, u - 16 * (0.4 + 0.6 * W) * dt);
     else u -= Math.sign(u) * Math.min(Math.abs(u), (2.5 + Math.abs(u) * 0.16) * dt);
     if (gas || Math.abs(u) > 1.5) u -= 13 * Math.sin(climb) * dt; // pod górę ciężej, z góry szybciej
     if (u > vmax) u -= (u - vmax) * 1.4 * dt;
-    const yaw = burn ? c.steer * 3.4 * Math.min(1, c.burn * 2) : c.steer * turnLimit(u, S.g) * (slide ? (angle > 0.72 && Math.sign(c.steer) === -Math.sign(s) ? 0.35 : 1.7) : 1) * Math.sign(u);
+    const yaw = burn ? c.steer * 3.4 * Math.min(1, c.burn * 2) : c.steer * turnLimit(u, base.g * W ** 0.6) * (slide ? (angle > 0.72 && Math.sign(c.steer) === -Math.sign(s) ? 0.35 : 1.7) : 1) * Math.sign(u);
     c.yaw += (yaw - c.yaw) * Math.min(1, dt * 12);
     // Obrót nosa, potem opony ściągają prędkość z powrotem w kierunku jazdy
     const cs = Math.cos(c.a), sn = Math.sin(c.a), vx = u * cs - s * sn, vz = u * sn + s * cs;
@@ -337,7 +338,7 @@ function stepCar(w, c, input, dt) {
 
 /** Bot: hamuje przed zakrętem według jego promienia i omija innych. */
 export function botInput(w, c, dt = STEP) {
-  const { track } = w, u = Math.max(1, Math.abs(c.speed)), wide = track.half - 2.6;
+  const { track } = w, slisko = w.warunki?.grip ?? 1, u = Math.max(1, Math.abs(c.speed)), wide = track.half - 2.6;
   let lat = clamp((c.bot?.lane ?? 0) * 4, -3.5, 3.5);
   const ahead = track.pts[mod(Math.round(c.progress + 8 + u * 0.3), track.N)].curv;
   lat += clamp(ahead * 90, -2.5, 2.5); // ścina zakręt od środka
@@ -348,9 +349,9 @@ export function botInput(w, c, dt = STEP) {
   lat = clamp(lat, -wide, wide);
 
   const look = (5 + u * 0.2) / SPACING, p = pointAt(track, c.progress + look, lat), d = wrap(Math.atan2(p.z - c.z, p.x - c.x) - c.a);
-  const steer = clamp(2 * u * Math.sin(d) / (look * SPACING) / turnLimit(u), -1, 1);
+  const steer = clamp(2 * u * Math.sin(d) / (look * SPACING) / turnLimit(u, GRIP * slisko ** 0.6), -1, 1);
   let want = 99;
-  for (let k = 1; k < 45; k += 2) { const q = Math.abs(track.pts[mod(Math.round(c.progress) + k, track.N)].curv); if (q > 0.004) want = Math.min(want, Math.sqrt(GRIP * 0.72 / q + 2 * 34 * k * SPACING * 0.8)); }
+  for (let k = 1; k < 45; k += 2) { const q = Math.abs(track.pts[mod(Math.round(c.progress) + k, track.N)].curv); if (q > 0.004) want = Math.min(want, Math.sqrt(GRIP * slisko * 0.72 / q + 2 * 34 * slisko ** 0.85 * k * SPACING * 0.8)); }
 
   let use = false;
   if (c.power && (c.botWait -= dt) <= 0 && (c.power !== 'turbo' || want > 80)) { use = true; c.botWait = 1.5 + w.rng() * 4; }

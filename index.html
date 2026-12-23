@@ -28,6 +28,8 @@
     <fieldset id="tracks" class="race"><legend>Trasa</legend></fieldset>
     <fieldset id="places" hidden><legend>Skąd ruszamy?</legend>
       <form id="ulicaform"><label for="ulica">Albo z wybranej ulicy</label><input id="ulica" type="text" list="ulice" autocomplete="off" placeholder="np. Gdańska"><button>Ustaw</button><p id="ulicawynik" role="status"></p></form></fieldset>
+    <fieldset id="pogoda" class="chips"><legend>Pogoda</legend></fieldset>
+    <fieldset id="pora" class="chips"><legend>Pora dnia</legend></fieldset>
     <section id="pokoj" hidden><h2>Jedź ze znajomymi</h2>
       <p class="opis">Każdy gra na swoim telefonie albo komputerze, wszyscy w tym samym mieście.</p>
       <label for="imie">Twoje imię</label><input id="imie" type="text" maxlength="14" autocomplete="off" placeholder="np. Ola">
@@ -64,6 +66,8 @@
         <dt>skręt + gaz + hamulec</dt><dd>drift</dd>
         <dt><kbd>C</kbd></dt><dd>następne auto (drugi gracz: <kbd>/</kbd>)</dd>
         <dt><kbd>M</kbd></dt><dd>mapa miasta</dd>
+        <dt><kbd>P</kbd></dt><dd>pogoda: sucho, deszcz, śnieg, gołoledź</dd>
+        <dt><kbd>N</kbd></dt><dd>pora dnia</dd>
         <dt><kbd>T</kbd></dt><dd>przenieś na ulicę</dd>
         <dt><kbd>H</kbd></dt><dd>pokaż lub schowaj podpowiedzi</dd>
       </dl>
@@ -77,7 +81,7 @@
 <div id="planbox" role="dialog" aria-label="Mapa Bydgoszczy" hidden><canvas id="plan"></canvas><div id="planlegend"></div><div id="plantools"><button id="planplus" type="button" aria-label="Przybliż">+</button><button id="planminus" type="button" aria-label="Oddal">−</button><button id="planend" type="button">Zamknij (M)</button></div></div>
 <datalist id="ulice"></datalist>
 <form id="ulicabox" hidden><label for="cel">Na jaką ulicę?</label><input id="cel" type="text" list="ulice" autocomplete="off" placeholder="np. Fordońska"><button>Przenieś</button><button id="ulicanie" type="button">Anuluj</button><p id="ulicaerr" role="status"></p></form>
-<nav id="bar" aria-label="W trakcie jazdy"><button id="zmien" type="button" hidden>Auto <kbd>C</kbd></button><button id="jedz" type="button" hidden>Ulica <kbd>T</kbd></button><button id="ekipa" type="button" hidden>Do ekipy</button><button id="mapa" type="button">Mapa <kbd>M</kbd></button><button id="pomoc" type="button">Klawisze <kbd>H</kbd></button><button id="quit" type="button" hidden>Zakończ</button></nav>
+<nav id="bar" aria-label="W trakcie jazdy"><button id="zmien" type="button" hidden>Auto <kbd>C</kbd></button><button id="jedz" type="button" hidden>Ulica <kbd>T</kbd></button><button id="aura" type="button">Pogoda <kbd>P</kbd></button><button id="doba" type="button">Pora <kbd>N</kbd></button><button id="ekipa" type="button" hidden>Do ekipy</button><button id="mapa" type="button">Mapa <kbd>M</kbd></button><button id="pomoc" type="button">Klawisze <kbd>H</kbd></button><button id="quit" type="button" hidden>Zakończ</button></nav>
 <div id="hint" hidden></div>
 <div id="dotyk"><div id="dkier" aria-label="Kierownica"><i></i></div><div id="dhamulec">Hamulec</div><div id="dmoc">Moc</div><div id="dgaz">Gaz</div></div>
 <div id="loading" role="status">Wczytuję Bydgoszcz…</div>

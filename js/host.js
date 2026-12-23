@@ -12,6 +12,7 @@ import { MIEJSCA, height, inBuilding, loadDrzewa, loadParkingi, loadPlace, loadT
 import { AUTA, auto, nextAuto } from './auta.js';
 import { createTraffic, loadDrogi } from './ulica.js';
 import { migacz } from './migacz.js';
+import { PORY, POGODY } from './warunki.js';
 import { licz, nowePunkty } from './punkty.js';
 import { grupa, nasluchuj } from './lacze.js';
 import { createEkipa, czytajKod, nowyKod, spakuj } from './ekipa.js';
@@ -204,7 +205,7 @@ async function loadTrack(ix) {
   await new Promise(f => setTimeout(f, 30)); // najpierw napis, potem budowanie
   if (mine !== loading) return;
   zdejmijGosci(); stage?.world.dispose(); racers.forEach(r => r.model.dispose()); racers = [];
-  const world = buildWorld(track, view.renderer);
+  const world = buildWorld(track, view.renderer, { pora: aura.pora ?? track.sky, pogoda: aura.pogoda });
   stage = { world, scene: world.scene, shots: makeShots(world.scene), parts: makeParticles(world.scene), skid: makeSkids(world.scene) };
   try { await world.ready([track.free ? startPlace() : [track.pts[0].x, track.pts[0].z]]); } catch (e) { console.error(e); }
   if (mine !== loading) return;
@@ -212,9 +213,19 @@ async function loadTrack(ix) {
   toLobby(); ready = true; last = performance.now(); $('loading').hidden = true;
 }
 
+/** Pogoda i pora dnia: wybrane w menu albo przełączane w trakcie jazdy; pora null to ta, którą proponuje trasa. */
+const aura = { pogoda: 'sucho', pora: null };
+function ustawAure(o, glosno = false) {
+  Object.assign(aura, o); if (sim) { sim.warunki = POGODY[aura.pogoda]; sim.traffic?.pogoda(POGODY[aura.pogoda].tempo); } if (stage) stage.world.ustaw(o);
+  for (const k of ['pogoda', 'pora']) for (const i of document.querySelectorAll(`[name=${k}]`)) i.checked = i.value === (aura[k] ?? TRACKS[trackIx].sky);
+  if (glosno) for (const p of views) say(p, o.pogoda ? POGODY[o.pogoda].name : PORY[o.pora], 1.6);
+}
+const dalej = (lista, id) => { const k = Object.keys(lista); return k[(k.indexOf(id) + 1) % k.length]; };
+const nextPogoda = () => ustawAure({ pogoda: dalej(POGODY, aura.pogoda) }, true), nextPora = () => ustawAure({ pora: dalej(PORY, aura.pora ?? TRACKS[trackIx].sky) }, true);
+
 function addRacer(car, player, slot, name) {
   let kind = player ? auto(player.auto) : auto(['szybkie', 'sedan', 'hatchback', 'suv', 'kombi', 'rc'][slot % 6]); if (kind.fly && !sim.track.free) kind = auto('szybkie'); car.spec = kind.spec; car.mass = kind.mass; if (player && sim.track.free) launch(car); const model = makeCar(COLORS[slot], name, slot + 1, kind);
-  model.beam.visible = false; model.night = !!stage.world.theme.dusk; stage.scene.add(model.root); sim.cars.push(car);
+  model.beam.visible = false;  stage.scene.add(model.root); sim.cars.push(car);
   const r = { car, model, name, color: COLORS[slot], player, prev: { x: car.x, y: car.y, z: car.z, a: car.a } };
   if (player) { player.racer = r; player.input = {}; player.cam = null; }
   racers.push(r); return r;
@@ -226,6 +237,7 @@ function setGrid(humans, total, laps) {
   const track = TRACKS[trackIx], n = track.free ? Math.max(1, humans.length) : Math.max(humans.length, total);
   sim = createWorld(track, laps); racers = []; if (track.free) sim.traffic = createTraffic(Math.random, TELEFON ? 18 : 40);
   const freeColors = COLORS.map((_, i) => i).filter(i => !humans.some(p => p.slot === i)), names = [...BOTS].sort(() => Math.random() - 0.5);
+  ustawAure({});
   for (let i = 0; i < n; i++) {
     const player = humans[i - (n - humans.length)] ?? null; // ludzie startują z tyłu, będzie kogo gonić
     const slot = player ? player.slot : freeColors.shift();
@@ -240,14 +252,14 @@ function joinRide(player) {
 }
 /** Nowy model auta gracza, od razu bez wgnieceń. */
 function remodel(r) {
-  const kind = auto(r.player.auto); stage.scene.remove(r.model.root); r.model.dispose(); r.car.spec = kind.spec; r.car.mass = kind.mass; r.car.dmg = 0; r.model = makeCar(r.color, r.name, r.player.slot + 1, kind); r.model.beam.visible = false; r.model.night = !!stage.world.theme.dusk; stage.scene.add(r.model.root); r.car.pitch = r.car.roll = 0; r.car.fuse = 0;
+  const kind = auto(r.player.auto); stage.scene.remove(r.model.root); r.model.dispose(); r.car.spec = kind.spec; r.car.mass = kind.mass; r.car.dmg = 0; r.model = makeCar(r.color, r.name, r.player.slot + 1, kind); r.model.beam.visible = false; stage.scene.add(r.model.root); r.car.pitch = r.car.roll = 0; r.car.fuse = 0;
 }
 /** Zmiana auta na następne albo na wskazane. W jeździe swobodnej działa od razu. */
 function swapCar(p, id = nextAuto(p.auto)) {
   if (sim.track.free || !playing()) p.auto = auto(id).id; const r = p.racer; if (p.keys === 0 || p.touch) document.querySelector(`[name=auto][value="${p.auto}"]`).checked = true;
   if (r && sim.track.free && playing()) { const was = r.car.spec?.fly; remodel(r); if (r.car.spec?.fly === 'samolot' && was !== 'samolot') { const y = r.car.y; launch(r.car); r.car.y = Math.max(r.car.y, y); } if (p.cam) p.cam.back = 14; say(p, r.car.spec?.fly ? 'Gaz: do przodu, moc: w górę, hamulec: w dół' : auto(p.auto).name, r.car.spec?.fly ? 5 : 1.5); }
 }
-const demo = () => setGrid([], 5, Infinity);
+const demo = () => { setGrid([], 5, Infinity); audio.deszcz(false); };
 
 function start() {
   if (TELEFON && !players.has('dotyk')) addLocal('dotyk', 'Ty', { touch: true });
@@ -286,7 +298,7 @@ function tick(dt) {
   for (const r of racers) if (r.player) inputs.set(r.car.slot, isAway(r.player) ? {} : r.player.input);
   sim.now = clock; step(sim, inputs, dt); if (sim.track.free) for (const r of racers) if (r.player) { migacz(r.car, dt, r.player.mig); r.player.mig = null; punktuj(r, dt); }
   if (pokoj && sim.track.free) for (const g of ekipa.goscie.values()) for (const r of racers) if (r.player) zderz(sim, r.car, g.car);
-  handleEvents();
+  handleEvents(); audio.deszcz(aura.pogoda === 'deszcz');
   if (phase !== 'race' || sim.track.free) return;
   const people = racers.filter(r => r.player);
   if (firstFinish === null && people.some(r => r.car.finish !== null)) firstFinish = sim.time;
@@ -392,8 +404,8 @@ function pokojKlatka(dt) {
   if (!jade) return;
   for (const [k, g] of ekipa.goscie) {
     let m = modele.get(k); if (m && (m.auto !== g.auto || m.imie !== g.imie)) { m.model.root.removeFromParent(); m.model.dispose(); modele.delete(k); m = null; }
-    if (!m) { const zajete = new Set([...racers.map(r => r.color), ...[...modele.values()].map(q => q.color)]), color = COLORS.find(c => !zajete.has(c)) ?? COLORS[modele.size % COLORS.length], kind = auto(g.auto); m = { auto: g.auto, imie: g.imie, color, model: makeCar(color, g.imie, modele.size + 2, kind) }; m.model.beam.visible = false; m.model.night = !!stage.world.theme.dusk; stage.scene.add(m.model.root); modele.set(k, m); }
-    g.color = m.color; g.car.spec = auto(g.auto).spec; g.car.hop = g.car.y - height(g.car.x, g.car.z); m.model.pose(g.car, g.car.a, dt, clock); if (!m.model.night) m.model.beam.visible = false; trail({ car: g.car });
+    if (!m) { const zajete = new Set([...racers.map(r => r.color), ...[...modele.values()].map(q => q.color)]), color = COLORS.find(c => !zajete.has(c)) ?? COLORS[modele.size % COLORS.length], kind = auto(g.auto); m = { auto: g.auto, imie: g.imie, color, model: makeCar(color, g.imie, modele.size + 2, kind) }; m.model.beam.visible = false; m. stage.scene.add(m.model.root); modele.set(k, m); }
+    g.color = m.color; g.car.spec = auto(g.auto).spec; g.car.hop = g.car.y - height(g.car.x, g.car.z); m.model.pose(g.car, g.car.a, dt, clock); if (stage.world.theme.noc < 0.3) m.model.beam.visible = false; trail({ car: g.car });
   }
 }
 /** Przenosi gracza na ulicę obok kolejnej osoby z pokoju. */
@@ -485,7 +497,7 @@ let hintEnd = 0;
 /** Pasek z klawiszami: sam znika po kilkunastu sekundach; H albo przycisk pokazuje go na stałe. */
 function hint(on, stay = false) {
   const b = $('hint'), keys = views.filter(p => p.keys !== undefined); clearTimeout(hintEnd); b.hidden = !on || (!keys.length && !stay); if (b.hidden) return;
-  const two = keys.length > 1, free = sim.track.free, list = [[two ? 'WASD / strzałki' : 'WASD', 'jazda'], [two ? 'Spacja / Enter' : 'Spacja', free ? 'turbo, drugi raz: skok, w locie: skrzydła' : 'moc'], ['skręt + gaz + hamulec', free ? 'drift, na postoju: palenie gumy' : 'drift'], ...(free ? [['C', 'auto'], ['Q / E', 'kierunkowskazy'], ['X', 'awaryjne'], ['T', 'ulica'], ['M', 'mapa']] : [])];
+  const two = keys.length > 1, free = sim.track.free, list = [[two ? 'WASD / strzałki' : 'WASD', 'jazda'], [two ? 'Spacja / Enter' : 'Spacja', free ? 'turbo, drugi raz: skok, w locie: skrzydła' : 'moc'], ['skręt + gaz + hamulec', free ? 'drift, na postoju: palenie gumy' : 'drift'], ...(free ? [['C', 'auto'], ['Q / E', 'kierunkowskazy'], ['X', 'awaryjne'], ['P', 'pogoda'], ['N', 'pora dnia'], ['T', 'ulica'], ['M', 'mapa']] : [['P', 'pogoda']])];
   b.replaceChildren(...list.map(([k, t]) => { const s = el('span', ''); s.append(el('kbd', '', k), t); return s; })); if (!stay) hintEnd = setTimeout(() => { b.hidden = true; }, 14000);
 }
 
@@ -553,6 +565,9 @@ for (const [i, t] of TRACKS.entries()) {
   const s = el('span', ''); s.append(el('b', '', t.name), el('small', '', t.note)); l.append(inp, s); $('tracks').append(l); l.hidden = !!t.free;
   inp.addEventListener('change', () => { if (!t.free) sessionStorage.trasa = i; loadTrack(i); });
 }
+for (const [k, lista] of [['pogoda', POGODY], ['pora', PORY]]) for (const [id, v] of Object.entries(lista)) { const l = el('label', ''), inp = document.createElement('input'); Object.assign(inp, { type: 'radio', name: k, value: id }); inp.addEventListener('change', () => ustawAure({ [k]: id })); l.append(inp, el('span', '', v.name ?? v)); $(k).append(l); }
+$('aura').addEventListener('click', () => { nextPogoda(); $('aura').blur(); }); $('doba').addEventListener('click', () => { nextPora(); $('doba').blur(); });
+addEventListener('keydown', e => { if (typing(e) || e.repeat || e.ctrlKey || e.altKey || e.metaKey || !playing()) return; if (e.code === 'KeyP') nextPogoda(); else if (e.code === 'KeyN') nextPora(); });
 AUTA.forEach((a, i) => { const l = el('label', ''), inp = document.createElement('input'); Object.assign(inp, { type: 'radio', name: 'auto', value: a.id, checked: !i }); const s = el('span', '', a.name); s.append(el('small', '', `${a.kmh} km/h`)); l.append(inp, s); $('auta').append(l); });
 MIEJSCA.forEach(([name], i) => { const l = el('label', ''), inp = document.createElement('input'); Object.assign(inp, { type: 'radio', name: 'place', value: i, checked: !i }); l.append(inp, el('span', '', name)); $('places').append(l); inp.addEventListener('change', () => { startAt = null; $('ulica').value = ''; $('ulicawynik').textContent = ''; loadTrack(trackIx); }); });
 $('quit').addEventListener('click', () => { if (ready) sim.track.free ? loadTrack(trackIx) : toLobby(); });
@@ -603,7 +618,7 @@ function frame(now) {
     const c = r.car, q = r.prev; r.pos = { x: mix(q.x, c.x), y: mix(q.y, c.y), z: mix(q.z, c.z) };
     if (Math.hypot(c.x - q.x, c.z - q.z) > 6) r.pos = c;
     r.model.pose({ ...c, ...r.pos, braking: r.player?.input.brake }, q.a + wrap(c.a - q.a) * f, dt, clock);
-    if (!r.model.night) r.model.beam.visible = false;
+    if (stage.world.theme.noc < 0.3) r.model.beam.visible = false;
     if (phase !== 'count') trail(r);
     if (r.player && (phase === 'race' || phase === 'count')) audio.engine(r.player.id, c, true, 1 / Math.sqrt(views.length));
   }

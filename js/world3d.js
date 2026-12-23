@@ -13,14 +13,10 @@ import { podworkaBin, podworkaShared } from './podworka.js';
 import { TELEFON } from './telefon.js';
 import { carMaterial, farCar, wholeCar } from './nadwozia.js';
 import { LAKIERY, RODZAJE, parkedKind } from './ulica.js';
+import { STAN, makeOpad } from './pogoda.js';
+import { POGODY, THEMES, oGodzinie, zPogoda } from './warunki.js';
 import { ZNAKI, drawPin } from './znaki.js';
 
-const THEMES = {
-  rano: { sunDir: [0.6, 0.42, 0.45], sun: '#ffd49a', sunPower: 5.5, hemi: ['#b9cbe6', '#957d62', 1.15], env: 0.6, top: '#2f70bf', mid: '#8fbbe2', low: '#eadfce', ground: '#a39b90', fog: ['#d2d3d2', 340, 1350], exposure: 0.9, clouds: 0.75, stars: 0 },
-  dzien: { sunDir: [0.62, 0.6, 0.5], sun: '#ffe9c8', sunPower: 5.4, hemi: ['#bcd0ea', '#94866e', 1.2], env: 0.6, top: '#2466b4', mid: '#82b2de', low: '#dfe4e6', ground: '#a3a5a4', fog: ['#c3d3e2', 380, 1450], exposure: 0.88, clouds: 0.6, stars: 0 },
-  zachod: { sunDir: [-0.8, 0.27, 0.42], sun: '#ffb478', sunPower: 5.4, hemi: ['#b3aed0', '#7c5c4c', 1.0], env: 0.75, top: '#33539b', mid: '#dc957e', low: '#ffd096', ground: '#a07c6c', fog: ['#e3b097', 240, 1150], exposure: 0.98, clouds: 0.8, stars: 0 },
-  wieczor: { sunDir: [-0.5, 0.55, -0.4], sun: '#a4b8f0', sunPower: 1.1, hemi: ['#5f73b4', '#3a3340', 1.35], env: 0.75, top: '#0a1130', mid: '#2c3566', low: '#8d6478', ground: '#2e2c40', fog: ['#4a4664', 160, 1000], exposure: 1.25, clouds: 0.4, stars: 1, dusk: true },
-};
 const VIEW = TELEFON ? 560 : 1080, SHADOW = TELEFON ? 80 : 120; // zasięg wczytywania miasta i połowa boku mapy cieni
 
 function skyMaterial(t) {
@@ -56,20 +52,32 @@ function skyMaterial(t) {
   });
 }
 
-export function buildWorld(track, renderer) {
-  const T = THEMES[track.sky], scene = new THREE.Scene(), H = track.half, updates = [], garbage = [];
+export function buildWorld(track, renderer, { pora = track.sky, pogoda = 'sucho' } = {}) {
+  let warunki = POGODY[pogoda], opis = pogoda, godzina = 8, krok = -1; const niebo = () => zPogoda(pora === 'zmienna' ? oGodzinie(godzina) : THEMES[pora], opis), T = { ...niebo() }, scene = new THREE.Scene(), H = track.half, updates = [], garbage = [];
   scene.fog = new THREE.Fog(...T.fog); if (TELEFON) { scene.fog.far = Math.min(scene.fog.far, 640); scene.fog.near = Math.min(scene.fog.near, 260); }
 
   /* ---------- niebo i światło ---------- */
   const skyMat = skyMaterial(T), sky = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), skyMat);
-  const pm = new THREE.PMREMGenerator(renderer), envScene = new THREE.Scene();
-  envScene.add(sky); const env = pm.fromScene(envScene, 0.02); pm.dispose(); garbage.push(env);
-  sky.scale.setScalar(2500); sky.frustumCulled = false; sky.renderOrder = -30; scene.add(sky);
+  const pm = new THREE.PMREMGenerator(renderer), envScene = new THREE.Scene(); envScene.add(new THREE.Mesh(sky.geometry, skyMat)); let env = pm.fromScene(envScene, 0.02); garbage.push(pm, { dispose: () => env.dispose() });
+  sky.scale.setScalar(2500); sky.frustumCulled = false; sky.renderOrder = 10; // na końcu, tylko tam, gdzie widać niebo
+  scene.add(sky);
   scene.environment = env.texture; scene.environmentIntensity = T.env;
   updates.push(t => { skyMat.uniforms.time.value = t; });
   const sun = new THREE.DirectionalLight(T.sun, T.sunPower), dir = new THREE.Vector3(...T.sunDir).normalize(), side = new THREE.Vector3(0, 1, 0).cross(dir).normalize(), top = dir.clone().cross(side);
-  sun.castShadow = true; sun.shadow.mapSize.set(renderer.shadowSize, renderer.shadowSize); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.12;
-  sun.userData.miejsce = ''; sun.userData.zmiana = 0; Object.assign(sun.shadow.camera, { near: 10, far: 900 }); scene.add(sun, sun.target, new THREE.HemisphereLight(...T.hemi));
+  sun.castShadow = true; sun.shadow.mapSize.set(renderer.shadowSize, renderer.shadowSize); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.12; const hemi = new THREE.HemisphereLight(...T.hemi);
+  sun.userData.miejsce = ''; sun.userData.zmiana = 0; Object.assign(sun.shadow.camera, { near: 10, far: 900 }); scene.add(sun, sun.target, hemi);
+  /** Przestawia niebo, słońce, mgłę i światła miasta bez budowania świata od nowa. */
+  const nastaw = (odbicia = true) => {
+    Object.assign(T, niebo()); const U = skyMat.uniforms; for (const k of ['top', 'mid', 'low', 'ground', 'sun']) U[k].value.set(T[k]); U.clouds.value = T.clouds; U.stars.value = T.stars; dir.set(...T.sunDir).normalize(); U.dir.value.copy(dir); side.set(0, 1, 0).cross(dir).normalize(); top.copy(dir).cross(side);
+    sun.color.set(T.sun); sun.intensity = T.sunPower; hemi.color.set(T.hemi[0]); hemi.groundColor.set(T.hemi[1]); hemi.intensity = T.hemi[2]; scene.fog.color.set(T.fog[0]); scene.fog.near = Math.min(T.fog[1], TELEFON ? 260 : 1e9); scene.fog.far = Math.min(T.fog[2], TELEFON ? 640 : 1e9);
+    if (odbicia) { const was = env; env = pm.fromScene(envScene, 0.02); scene.environment = env.texture; was.dispose(); } scene.environmentIntensity = T.env; sun.userData.zmiana++; kit.noc(T.noc);
+  };
+  const opad = makeOpad(scene); garbage.push(opad); STAN.set([warunki.mokro, warunki.snieg, warunki.lod, T.noc]);
+  updates.push((t, dt) => {
+    ['mokro', 'snieg', 'lod'].forEach((k, i) => { const d = warunki[k] - STAN[i]; STAN[i] += Math.sign(d) * Math.min(Math.abs(d), dt * (k === 'snieg' ? 0.14 : 0.3)); }); STAN[3] = T.noc; // śnieg przybywa i topnieje stopniowo
+    opad.update(t, opis === 'deszcz' ? 1 : 0, opis === 'snieg' ? 1 : 0, T.noc);
+    if (pora === 'zmienna') { godzina = (godzina + dt / 30) % 24; const k = Math.floor(godzina * 15); if (k !== krok) { krok = k; nastaw(k % 5 === 0); } } // doba trwa 12 minut
+  });
 
   /* ---------- pomocnicze ---------- */
   const std = o => new THREE.MeshStandardMaterial({ roughness: 0.85, alphaToCoverage: !!o.alphaTest, ...o }); // liście i siatki mają miękkie krawędzie
@@ -102,9 +110,9 @@ export function buildWorld(track, renderer) {
   const dist = (x, z) => { let d = 1e9; for (let i = 0; i < track.pts.length; i += 2) d = Math.min(d, (track.pts[i].x - x) ** 2 + (track.pts[i].z - z) ** 2); return Math.sqrt(d); };
 
   /* ---------- miasto w kaflach ---------- */
-  const kit = cityKit(std, T.dusk), shown = new Map(), tools = { many, mat4, parked, props, clear: (x, z) => track.free || dist(x, z) > H + 4 };
+  const kit = cityKit(std), shown = new Map(), tools = { many, mat4, parked, props, clear: (x, z) => track.free || dist(x, z) > H + 4 };
   const shared = new Set([...RODZAJE.filter(k => k.body).map(k => wholeCar(k.body)), kit.crown, kit.trunk, kit.spruce, kit.pine, kit.mast, kit.cross, kit.lamp, kit.head, kit.poolGeo, kit.tread, kit.pillar, ...signShared(kit.signs), ...kit.shops.shared(), ...mebleShared(kit.meble), ...podworkaShared(kit.podworka)]);
-  updates.push(t => kit.water.bumpMap.offset.set(t * 0.03, t * 0.02));
+  kit.noc(T.noc); updates.push(t => kit.water.bumpMap.offset.set(t * 0.03, t * 0.02));
   updates.push(t => blink(kit.signs, t)); const ruch = track.free && airport() ? makeRuch(scene, std, { many, mat4, grass: kit.flat.lawn }) : null; let traffic = null, was = 0;
   const away = (t, p) => Math.hypot(Math.max(0, Math.abs(t.x - p[0]) - TILE / 2), Math.max(0, Math.abs(t.z - p[1]) - TILE / 2));
   const drop = (k, t) => { shown.delete(k); t.gone = true; if (t.root) { scene.remove(t.root); t.root.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.userData.own) { o.material.map?.dispose(); o.material.dispose(); } if (o.geometry && !shared.has(o.geometry)) o.geometry.dispose(); }); } forget(k); };
@@ -116,7 +124,7 @@ export function buildWorld(track, renderer) {
     }
   };
   let eyes = [[0, 0]]; // warstwa 1: nieruchome rzeczy, których cień można zapamiętać
-  const advance = t => { const r = t.steps.next(); if (r.done) { t.steps = null; t.root = r.value; t.root.traverse(o => { if (o.isMesh && o.castShadow) o.layers.set(1); }); scene.add(t.root); if (Math.min(...eyes.map(p => away(t, p))) < 260) sun.userData.zmiana++; } };
+  const advance = t => { const r = t.steps.next(); if (r.done) { t.steps = null; t.root = r.value; t.root.traverse(o => { if (o.isMesh && o.castShadow) o.layers.set(1); }); scene.add(t.root); t.root.updateMatrixWorld(true); t.root.updateMatrixWorld = () => {}; if (Math.min(...eyes.map(p => away(t, p))) < 260) sun.userData.zmiana++; } };
   function stream(pts) {
     want(pts, VIEW); eyes = pts;
     let next = null, near = 1e9;
@@ -212,6 +220,8 @@ export function buildWorld(track, renderer) {
 
   return {
     scene, theme: T, terrain: height,
+    /** Zmiana pogody i pory dnia w trakcie jazdy. */
+    ustaw(o) { if (o.pogoda) { opis = o.pogoda; warunki = POGODY[opis]; } if (o.pora) { pora = o.pora; if (pora === 'zmienna') krok = -1; } nastaw(); }, godzina: () => pora === 'zmienna' ? godzina : null,
     /** Czeka, aż okolica podanych miejsc będzie gotowa. */
     async ready(pts, reach = 520) {
       want(pts, reach); await Promise.all([...shown.values()].map(t => t.load));
@@ -227,7 +237,7 @@ export function buildWorld(track, renderer) {
       sky.position.copy(cam.position); sky.updateMatrixWorld();
     },
     update(t, w, pts) {
-      updates.forEach(f => f(t)); stream(pts); label(pts); traffic = ruch?.update(pts, w.now ?? w.time, [...(w.traffic?.cars ?? []).map(c => ({ x: c.x, y: c.y, z: c.z, a: c.a, v: c.v, len: c.kind.len, wreck: c.wreck })), ...w.cars.map(c => ({ x: c.x, y: c.y, z: c.z, a: c.a, v: c.speed ?? 0, len: 4, player: true }))]); if (w.traffic) street?.update(w.traffic.cars, t); grass.step(pts.slice(0, 2).map(p => ({ x: p[0], z: p[1] }))); props?.update(Math.min(0.1, Math.max(0, t - was))); was = t;
+      updates.forEach(f => f(t, Math.min(0.1, Math.max(0, t - was)))); stream(pts); label(pts); traffic = ruch?.update(pts, w.now ?? w.time, [...(w.traffic?.cars ?? []).map(c => ({ x: c.x, y: c.y, z: c.z, a: c.a, v: c.v, len: c.kind.len, wreck: c.wreck })), ...w.cars.map(c => ({ x: c.x, y: c.y, z: c.z, a: c.a, v: c.speed ?? 0, len: 4, player: true }))]); if (w.traffic) street?.update(w.traffic.cars, t, T.noc > 0.3); grass.step(pts.slice(0, 2).map(p => ({ x: p[0], z: p[1] }))); props?.update(Math.min(0.1, Math.max(0, t - was))); was = t;
       if (boxes) { w.boxes.forEach((b, i) => boxes.setMatrixAt(i, b.wait > 0 ? zero : mat4(b.x, b.y + 1.9 + Math.sin(t * 2.4 + i) * 0.25, b.z, t * 1.7 + i, 1, 0.5, 0))); boxes.instanceMatrix.needsUpdate = true; }
     },
     props, traffic: () => traffic, info: () => ({ ...ruch?.info(), ...props?.info(), kafle: shown.size, gotowe: [...shown.values()].filter(t => t.root).length }),

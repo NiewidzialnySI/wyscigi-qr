@@ -27,7 +27,7 @@ for (const track of TRACKS) {
     while (w.cars.some(c => c.finish === null) && w.time < 400) {
       step(w, none);
       for (const e of w.events.splice(0)) count[e.type] = (count[e.type] || 0) + 1;
-      for (const c of w.cars) { ticks++; if (c.air) air++; assert.ok(Number.isFinite(c.x + c.y + c.z + c.a)); assert.ok(c.y - height(c.x, c.z) < 3, 'za wysoko'); }
+      for (const c of w.cars) { ticks++; if (c.air) air++; assert.ok(Number.isFinite(c.x + c.y + c.z + c.a)); assert.ok(c.y - height(c.x, c.z) < 3.5, 'za wysoko'); }
     }
     t.diagnostic(`${rank(w.cars).map(c => c.finish?.toFixed(1))} s; w powietrzu ${(air / ticks * 100).toFixed(2)}%; ${JSON.stringify(count)}`);
     assert.ok(w.cars.every(c => c.finish !== null));

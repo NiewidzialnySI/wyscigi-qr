@@ -1,14 +1,16 @@
 // Trasy wyścigów po prawdziwych ulicach Bydgoszczy i geometria toru. Bez DOM i three.js.
-import { TRASY } from './miasto-dane.js';
+import { TRASY } from './trasy-dane.js';
 import { height } from './miasto.js';
 
 export const SPACING = 2;
 // at = ułamek okrążenia od startu; lat = przesunięcie w poprzek (+ prawo)
 const DEFS = [
-  { id: 'stare-miasto', name: 'Stare Miasto', note: 'Stary Rynek, Mostowa, bulwar i Wyspa Młyńska', sky: 'rano', hop: 0.36 },
-  { id: 'srodmiescie', name: 'Śródmieście', note: 'Gdańska, Plac Wolności i Dworcowa', sky: 'dzien', hop: 0.4 },
-  { id: 'jagiellonska', name: 'Jagiellońska i Brda', note: 'Rondo Jagiellonów i mosty na Brdzie', sky: 'zachod', hop: 0.4 },
-  { id: 'dworzec', name: 'Dworzec Główny', note: 'Ulice wokół dworca wieczorem', sky: 'wieczor', hop: 0.4 },
+  { id: 'stare-miasto', name: 'Stare Miasto', note: 'Bernardyńska, Rondo Jagiellonów i Most Bernardyński', sky: 'rano', hop: 0.36 },
+  { id: 'srodmiescie', name: 'Śródmieście', note: 'Mickiewicza, Świętojańska i Sienkiewicza', sky: 'dzien', hop: 0.4 },
+  { id: 'jagiellonska', name: 'Jagiellońska', note: 'Ogińskiego, Rondo Wielkopolskie i Rondo Jagiellonów', sky: 'zachod', hop: 0.4 },
+  { id: 'dworzec', name: 'Bocianowo', note: 'Hetmańska, Sienkiewicza i Warszawska wieczorem', sky: 'wieczor', hop: 0.4 },
+  { id: 'fordon', name: 'Fordon', note: 'Korfantego, Rydygiera i Twardzickiego', sky: 'dzien', hop: 0.4 },
+  { id: 'kapusciska', name: 'Kapuściska', note: 'Wojska Polskiego, Szpitalna i Łomżyńska', sky: 'zachod', hop: 0.4 },
 ];
 
 const mod = (i, n) => ((i % n) + n) % n;

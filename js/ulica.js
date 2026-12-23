@@ -51,7 +51,7 @@ function lane(e, dir, n) {
 }
 
 export function createTraffic(rng = Math.random, count = 40) {
-  const cars = [], events = []; let id = 0, tick = 0; const total = RODZAJE.reduce((a, r) => a + r.n, 0);
+  const cars = [], events = []; let tempo = 1, id = 0, tick = 0; const total = RODZAJE.reduce((a, r) => a + r.n, 0);
   const pick = () => { let r = rng() * total; for (const k of RODZAJE) if ((r -= k.n) <= 0) return k; return RODZAJE[0]; };
   const push = (c, x, z, v) => { const l = c.path.at(-1), d = l ? l[2] + Math.hypot(x - l[0], z - l[1]) : 0; if (!l || d - l[2] > 0.05) c.path.push([x, z, d, v]); };
   /** Dokłada kolejny odcinek trasy, a skrzyżowanie wygładza łukiem. */
@@ -107,7 +107,7 @@ export function createTraffic(rng = Math.random, count = 40) {
   let drivers = [];
   function drive(c, dt, now, players, wide) {
     while (c.path.at(-1)[2] - c.d < 90) if (!extend(c)) { if (c.path.at(-1)[2] - c.d < 3) return false; break; }
-    let want = Math.min(c.kind.max ?? 99, c.path[0][3]) * c.nerve, end = c.path.at(-1)[2]; for (const p of c.path) { if (p[2] > c.d + 80) break; if (p[2] > c.d) want = Math.min(want, safe(p[2] - c.d, p[3])); }
+    let want = Math.min(c.kind.max ?? 99, c.path[0][3]) * c.nerve * tempo, end = c.path.at(-1)[2]; for (const p of c.path) { if (p[2] > c.d + 80) break; if (p[2] > c.d) want = Math.min(want, safe(p[2] - c.d, p[3])); }
     if (net.out[c.on[1] > 0 ? c.on[0].b : c.on[0].a].length === 0) want = Math.min(want, safe(end - c.d, 4));
     c.stops = c.stops.filter(s => s[0] > c.d - 1); for (const [s, g] of c.stops) { const u = (now + g * 12) % 24, gap = s - c.d; if (RED(u) && gap < 70 && (u >= 11 || gap > c.v * c.v / 30)) want = Math.min(want, safe(gap - 1.5)); }
     // skrzyżowanie: znak stop, pierwszeństwo i kierunkowskaz
@@ -168,6 +168,8 @@ export function createTraffic(rng = Math.random, count = 40) {
       return best;
     },
     /** now: ten sam zegar, według którego świecą sygnalizatory. */
+    /** Na śliskim auta z miasta jadą wolniej. */
+    pogoda(k) { tempo = k; },
     step(dt, now, players, smash = () => false) {
       if (!net || !players.length) return; tick++; const wide = buses(); const pts = players.map(p => [p.x, p.z]), max = Math.min(64, count + (pts.length - 1) * 12), run = cars.filter(c => !c.wreck).length;
       drivers = players.filter(p => (p.hop ?? 0) < 2 && !p.spec?.fly).map(p => { const D = p.droga = drogaPod(p.x, p.z, p.a ?? 0, p.droga, p.y); return D && { x: p.x, y: p.y, z: p.z, v: Math.max(0, p.speed ?? 0), d: D.s, gates: [{ s: D.e.len - D.e.w / 2 - 4, end: D.e.len + 14, node: D.node, e: D.e, out: null, h: p.a ?? 0, side: p.turn === 2 ? 0 : p.turn ?? 0, mark: D.mark, lamp: D.e.lights.some(l => l[1] === D.dir && D.e.len - l[0] < 60) }] }; }).filter(Boolean);
