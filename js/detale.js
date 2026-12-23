@@ -26,11 +26,12 @@ export const detaleShared = k => Object.values(k).filter(q => q.isBufferGeometry
 export function* detale(sciany, dachy, k, t, { many, mat4, root, parent, cells, szyldy, lekko }) {
   const L = {}, K = {}, put = (n, m, c) => { (L[n] ??= []).push(m); if (c) (K[n] ??= []).push(c); };
   const siatka = new Map(), C = 40, kom = (x, z) => Math.floor(x / C) * 65536 + Math.floor(z / C); for (const b of t.builds) for (let x = Math.floor(b.box[0] / C); x <= Math.floor(b.box[1] / C); x++) for (let z = Math.floor(b.box[2] / C); z <= Math.floor(b.box[3] / C); z++) { const q = x * 65536 + z; siatka.has(q) ? siatka.get(q).push(b) : siatka.set(q, [b]); }
+  yield;
   const wBudynku = (x, z) => { for (const b of siatka.get(kom(x, z)) ?? []) { if (x < b.box[0] || x > b.box[1] || z < b.box[2] || z > b.box[3]) continue; let q = false; const r = b.r; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (r[i + 1] > z !== r[j + 1] > z && x < (r[j] - r[i]) * (z - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i]) q = !q; if (q) return true; } return false; };
   const znak = new Set(); for (const p of szyldy) for (const u of [-4, 0, 4]) for (const v of [-4, 0, 4]) znak.add(`${Math.round((p[0] + u) / 4)}_${Math.round((p[1] + v) / 4)}`); const wolne = (x, z) => !znak.has(`${Math.round(x / 4)}_${Math.round(z / 4)}`);
   let n = 0;
   for (const [ax, az, bx, bz, dol, gora, osie, pietra, rodz, ziarno, o, fl, parter, ziemia] of sciany) {
-    if (++n % 250 === 0) yield; if (osie < 2 || gora - dol < 4) continue;
+    if (++n % 80 === 0) yield; if (osie < 2 || gora - dol < 4) continue;
     const len = Math.hypot(bx - ax, bz - az), nx = (bz - az) / len, nz = -(bx - ax) / len, a = Math.atan2(nz, nx), mx = (ax + bx) / 2, mz = (az + bz) / 2; if (wBudynku(mx + nx * 3, mz + nz * 3)) continue;
     const os = j => { const f = 1 - (j + 0.5) / osie; return [ax + (bx - ax) * f, az + (bz - az) * f]; }, naZiemi = parter ? false : Math.abs(dol - ziemia) < 1.5, h = (gora - dol) / pietra; // tekstura biegnie od punktu b do a
     if (rodz === 0) {
@@ -46,12 +47,13 @@ export function* detale(sciany, dachy, k, t, { many, mat4, root, parent, cells, 
   yield;
   for (const [x, y, z, pole, rodz, s] of dachy) { if (pole > 90) put('went', mat4(x, y, z, s % 6, 0.8 + s % 3 * 0.2)); if (rodz < 2 && !lekko && s % 2) put('antena', mat4(x + 1.8, y, z + 1.5, s)); }
   const M = { rura: 'blacha', plyta: 'jasny', kraty: 'krata', loggia: 'kolor', loggiaL: 'zelazo', porecz: 'blacha', klatka: 'blacha', drzwi: 'kolor', szybka: 'szklo', dom: 'jasny', dDrzwi: 'kolor', brama: 'zaluzja', odboj: 'zelazo', went: 'blacha', antena: 'zelazo', talerz: 'jasny' };
+  yield;
   // Grupy po ok. 165 m: drobiazgi tylko z bliska, reszta znika dopiero w oddali
   const DUZE = ['loggia', 'plyta', 'klatka', 'dom', 'went', 'brama'], W = 1000 / 3, G = new Map();
   for (const [q, l] of Object.entries(L)) l.forEach((m, i) => { const x = Math.max(0, Math.min(2, Math.floor((m.elements[12] - t.ox) / W))), z = Math.max(0, Math.min(2, Math.floor((m.elements[14] - t.oz) / W))), id = x * 3 + z; if (!G.has(id)) G.set(id, {}); const o = G.get(id)[q] ??= [[], []]; o[0].push(m); if (K[q]) o[1].push(K[q][i]); });
   for (const [id, o] of G) {
     const g = new THREE.Group(), near = new THREE.Group(), far = new THREE.Group(); g.position.copy(parent.position); g.add(near, far); near.visible = false;
     for (const [q, [l, c]] of Object.entries(o)) { const duze = DUZE.includes(q); many(k[q === 'loggiaL' ? 'loggia' : q], k[M[q]], l, { parent: duze ? g : near, colors: c.length ? c : undefined, cast: duze && q !== 'brama' }); }
-    g.userData = { at: [t.ox + (Math.floor(id / 3) + 0.5) * W, t.oz + (id % 3 + 0.5) * W, W / 2], near, far, close: 110, lim: 520 }; root.add(g); cells.push(g);
+    g.userData = { at: [t.ox + (Math.floor(id / 3) + 0.5) * W, t.oz + (id % 3 + 0.5) * W, W / 2], near, far, close: 110, lim: 520 }; root.add(g); cells.push(g); yield;
   }
 }

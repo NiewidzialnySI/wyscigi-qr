@@ -312,8 +312,8 @@ export function* buildTile(t, kit, { many, mat4, parked, clear, props }) {
       const pts = p.map(a => new THREE.Vector2(a[0], a[1])), y = p.map(a => a[2]); if (THREE.ShapeUtils.isClockWise(pts)) { pts.reverse(); y.reverse(); }
       const steep = ny / l < 0.985, k = !b.skora && !b.orto && steep && (warm || b.ratusz) ? 'dachowka' : 'papa', q = bk(k), m = q.v.length / 3, h = Math.hypot(nx, nz) || 1, ux = nx / h, uz = nz / h; C.copy(real); if (b.orto) C.set('#bfc4c7'); if (b.ratusz) C.set('#5b4a40'); if (b.skora === 'mcdonalds' || b.skora === 'kfc') C.set(skoraDane(b.skora)[3]); if (k === 'dachowka') C.multiplyScalar(1.25);
       pts.forEach((a, i) => { q.v.push(a.x - cx, base + y[i], a.y - cz); if (k === 'papa') q.uv.push(a.x / 24, a.y / 24); else q.uv.push((-a.x * uz + a.y * ux) / 5, -(a.x * ux + a.y * uz) / 5 * l / ny); q.c.push(C.r, C.g, C.b); });
-      for (const [e, f, g] of THREE.ShapeUtils.triangulateShape(pts, [])) q.i.push(m + e, m + g, m + f);
-      if (!steep && !b.ratusz) { let bA = 0, bT; for (const f of THREE.ShapeUtils.triangulateShape(pts, [])) { const [u, w, v] = f.map(i => pts[i]), A = Math.abs((w.x - u.x) * (v.y - u.y) - (v.x - u.x) * (w.y - u.y)) / 2; if (A > bA) { bA = A; bT = f; } } if (bA > 40) DA.push([bT.reduce((s, i) => s + pts[i].x / 3, 0), base + bT.reduce((s, i) => s + y[i] / 3, 0), bT.reduce((s, i) => s + pts[i].y / 3, 0), bA, kind, seed]); }
+      const TR = THREE.ShapeUtils.triangulateShape(pts, []); for (const [e, f, g] of TR) q.i.push(m + e, m + g, m + f);
+      if (!steep && !b.ratusz) { let bA = 0, bT; for (const f of TR) { const [u, w, v] = f.map(i => pts[i]), A = Math.abs((w.x - u.x) * (v.y - u.y) - (v.x - u.x) * (w.y - u.y)) / 2; if (A > bA) { bA = A; bT = f; } } if (bA > 40) DA.push([bT.reduce((s, i) => s + pts[i].x / 3, 0), base + bT.reduce((s, i) => s + y[i] / 3, 0), bT.reduce((s, i) => s + pts[i].y / 3, 0), bA, kind, seed]); }
       if (steep && kind < 3 && l > 80 && (!top || l > top[3])) { const e = p.reduce((s, a) => [s[0] + a[0] / p.length, s[1] + a[1] / p.length, s[2] + a[2] / p.length], [0, 0, 0]); top = [...e, l]; }
       for (let i = 0; i < pts.length; i++) {
         const a = pts[i], c = pts[(i + 1) % pts.length], ya = y[i], yc = y[(i + 1) % pts.length], len = a.distanceTo(c); if (len < 0.1 || b.ratusz || edges.get(id([a.x, a.y, ya], [c.x, c.y, yc])) > 1) continue;
@@ -338,7 +338,7 @@ export function* buildTile(t, kit, { many, mat4, parked, clear, props }) {
     }
   }
   for (const b of t.builds) {
-    if (++count % 60 === 0) yield;
+    if (++count % 25 === 0) yield;
     const pts = pairs(b.r); if (THREE.ShapeUtils.isClockWise(pts)) pts.reverse();
     const seed = Math.abs(Math.round(b.r[0] * 7 + b.r[1] * 13)), kind = b.kind, key = KIND[kind], tint = new THREE.Color(b.orto && kind !== 1 ? '#e9ebec' : TINT[kind][seed % TINT[kind].length]);
     // Budynek stoi na średniej wysokości gruntu, a cokół schodzi do najniższego rogu
