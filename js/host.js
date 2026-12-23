@@ -40,8 +40,8 @@ let relayFor = '', relayStop = null;
 function openRoom(code = (sessionStorage.room?.length === 12 && sessionStorage.room) || newCode()) {
   let ready = false;
   const me = new Peer(PREFIX + code);
-  me.on('open', () => {
-    ready = true; if (relayFor !== code) { relayFor = code; relayStop?.(); nasluchuj(code, accept).then(f => { relayStop = f; }, e => console.warn(e)); } // telefony z innych sieci
+  const show = () => { // kod QR i nasłuch przez pośrednika; działa też, gdy zawiedzie połączenie bezpośrednie
+    if (relayFor !== code) { relayFor = code; relayStop?.(); nasluchuj(code, accept).then(f => { relayStop = f; }, e => console.warn(e)); } // telefony z innych sieci
     sessionStorage.room = code; // po odświeżeniu strony kod QR zostaje ten sam
     const url = new URL(`pad.html#${code}`, location.href).href, qr = qrcode(0, 'M');
     qr.addData(url); qr.make();
@@ -50,16 +50,16 @@ function openRoom(code = (sessionStorage.room?.length === 12 && sessionStorage.r
     $('status').textContent = ['localhost', '127.0.0.1'].includes(location.hostname)
       ? 'Strona działa lokalnie, więc telefon nie otworzy tego kodu. Kliknij kod, żeby otworzyć pilota tutaj.'
       : 'Zeskanuj kod telefonem. Telefon będzie pilotem.';
-  });
-  me.on('connection', accept);
+  };
+  me.on('open', () => { ready = true; show(); });
+  setTimeout(() => { if (!ready && !me.destroyed) show(); }, 4000); // serwer PeerJS bywa wolny, a pośrednik już działa
+  me.on('connection', c => { setTimeout(() => { if (!c.open) c.close(); }, 15000); accept(c); }); // nieudane próby zamykamy, bo przeglądarka ma limit połączeń
   me.on('disconnected', () => { if (!me.destroyed) setTimeout(() => !me.destroyed && me.disconnected && me.reconnect(), 1500); });
   me.on('error', e => {
     console.warn('peer', e.type, e.message);
     if (e.type === 'unavailable-id' && !ready) { me.destroy(); openRoom(newCode()); }
     else if (!ready) {
-      const old = e.type === 'browser-incompatible';
-      $('status').textContent = old ? 'Ta przeglądarka nie obsługuje WebRTC. Otwórz stronę w Chrome, Edge, Firefoksie lub Safari.' : 'Nie udało się utworzyć pokoju. Sprawdź internet, próbuję ponownie…';
-      if (!old) { me.destroy(); setTimeout(() => openRoom(code), 4000); }
+      show(); if (e.type !== 'browser-incompatible') { me.destroy(); setTimeout(() => openRoom(code), 8000); }
     }
   });
 }
