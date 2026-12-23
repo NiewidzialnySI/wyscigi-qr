@@ -117,3 +117,17 @@ test('parkowanie: żadne auto nie stoi w budynku ani w wodzie, a prawdziwe drzew
 test('Unilever: wysoki magazyn, zbiorniki i kolizje z naczepami', async () => {
   const m = await import('../js/miasto.js'), t = await loadTile(-5, -3, async k => read(k)), d = read('unilever'); assert.ok(t.builds.some(b => b.orto && b.h > 60)); assert.equal(d.tank.length, 4); const own = d.tank.filter(p => Math.floor(p[0] / 1000) === -5); assert.ok(own.length && own.every(p => m.inBuilding(p[0], p[1]))); assert.ok(d.roof.length > 50);
 });
+
+test('jazda swobodna: turbo daje skok, skrzydła szybują, a turbo w locie unosi', async () => {
+  const { AUTA } = await import('../js/auta.js'), spec = AUTA.find(a => a.id === 'sedan').spec;
+  const fly = async wings => { const w = await solo(53.1219, 18.0002, spec), c = w.cars[0]; c.y += 60; c.vx = Math.cos(c.a) * 60; c.vz = Math.sin(c.a) * 60; c.air = true; c.charge = 99; drive(w, {}, 0.1); if (wings) { drive(w, { use: true }, 0.05); assert.ok(c.wings, 'skrzydła'); } let t = 0; while (c.air && t < 20) { drive(w, {}, 0.1); t += 0.1; } return [w, c, t]; };
+  const [, , bez] = await fly(false), [, c1, ze] = await fly(true); assert.ok(ze > bez * 2, `lot ${bez.toFixed(1)} s, ze skrzydłami ${ze.toFixed(1)} s`); assert.ok(!c1.wings, 'po lądowaniu skrzydła złożone');
+  const w = await solo(53.1219, 18.0002, spec), c = w.cars[0]; c.y += 60; c.vx = Math.cos(c.a) * 45; c.vz = Math.sin(c.a) * 45; c.air = true; drive(w, {}, 0.1); drive(w, { use: true }, 0.05); drive(w, {}, 0.6); c.power = 'turbo'; const y = c.y, v = c.speed; drive(w, { use: true }, 1.8); assert.ok(c.y > y + 15, `wznios ${c.y - y}`); assert.ok(c.speed > v + 10, `${v} ${c.speed}`);
+  drive(w, { brake: true }, 0.1); assert.ok(!c.wings);
+});
+
+test('jazda swobodna: drugie wciśnięcie w trakcie turbo wybija auto z płaskiej ulicy', async () => {
+  const { AUTA } = await import('../js/auta.js'), w = await solo(53.1219, 18.0002, AUTA.find(a => a.id === 'sedan').spec), c = w.cars[0]; c.vx = Math.cos(c.a) * 40; c.vz = Math.sin(c.a) * 40; c.power = 'turbo';
+  drive(w, { gas: true, use: true }, 0.05); drive(w, { gas: true }, 0.1); assert.ok(c.boost > 0 && !c.air, `turbo ${c.boost} ${c.speed}`); drive(w, { gas: true, use: true }, 0.05); assert.ok(c.air && c.vy > 10, `wybicie ${c.air} ${c.vy} ${c.speed}`);
+  let top = 0; drive(w, { gas: true }, 0.5, q => { top = Math.max(top, q.hop); }); assert.ok(top > 6, `wysokość ${top}`); drive(w, { use: true }, 0.05); assert.ok(c.wings);
+});

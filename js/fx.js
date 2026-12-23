@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { auto as autoOf } from './auta.js';
 import { carMaterial, nadwozie, wholeCar } from './nadwozia.js';
 import { dentBody, model } from './graty.js';
-import { latacz } from './lataj.js';
+import { latacz, wing } from './lataj.js';
 import { box, canvasTex, carParts, FONT, merge } from './models.js';
 
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -80,6 +80,10 @@ export function makeCar(color, name, number, auto = autoOf('rc')) {
     }).catch(e => { console.warn(e); old.forEach(o => { o.visible = true; }); });
   }
 
+  // Składane skrzydła do szybowania: wysuwają się z boków w locie
+  const wings = new THREE.Group(), wingMat = std({ color, roughness: 0.35, metalness: 0.2, side: THREE.DoubleSide }), wingDark = std({ color: '#17191c', roughness: 0.5, side: THREE.DoubleSide }); let open = 0; wings.visible = false; root.add(wings);
+  const halves = air ? [] : [1, -1].map(e => { const h = new THREE.Group(); h.position.set(-0.05, 0.62, 0.62 * e); wings.add(h); mesh(wing(0, 0, 0, 3.9 * e, 1.5, 0.8, 0.42, 0.1, 0.55), wingMat, h); mesh(wing(-0.62, 0.1, 3.5 * e, 3.95 * e, 0.9, 0.5, 0.75, 0.1, 0.25), wingDark, h); mesh(wing(-1.55, 0.3, 0, 1.25 * e, 0.6, 0.4, 0.3, 0.09, 0.2), wingDark, h); return h; });
+
   // Shield bubble
   const shield = mesh(new THREE.SphereGeometry(2.5, 32, 20), new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 }, k: { value: 1 } },
@@ -143,6 +147,7 @@ export function makeCar(color, name, number, auto = autoOf('rc')) {
       }
 
       if (air) { air.step(dt, c); body.position.y = 0; body.rotation.set(0, 0, 0); }
+      open = lerp(open, c.wings ? 1 : 0, Math.min(1, dt * 9)); wings.visible = open > 0.03 && !air; if (wings.visible) { wings.position.y = bounce; wings.rotation.x = lean; halves.forEach((h, i) => { h.scale.z = Math.max(0.05, open); h.rotation.x = (i ? 1 : -1) * (1 - open) * 0.9; }); }
       // Turbo flames
       const boosting = c.boost > 0 && !air;
       for (const f of flames) { f.visible = boosting; f.scale.set(0.8 + Math.random() * 0.6, 1, 1); }

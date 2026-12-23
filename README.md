@@ -79,6 +79,12 @@ Znaki (`tools/ruch.py`) stoją przy prawej krawędzi jezdni, poza ulicami, toram
 
 Szyldy (`js/sklepy.js`) mają nazwy z mapy oraz kolory i krój zbliżone do znanych sieci. W repozytorium nie ma plików z logo. Nazwy są znakami towarowymi właścicieli, a gra nie jest z nimi związana.
 
+## Skrzydła i pokoje
+
+W jeździe swobodnej moc w trakcie turbo wybija auto, w powietrzu rozkłada skrzydła, a przy rozłożonych włącza turbo, które unosi i przyspiesza (`glide` w `js/sim.js`).
+
+Pokój łączy do 9 urządzeń w jednej jeździe swobodnej (`js/ekipa.js`, `grupa` w `js/lacze.js`). Każde urządzenie liczy swoje auta i około 10 razy na sekundę rozsyła ich stan, zaszyfrowany kluczem z kodu pokoju, przez publiczne serwery MQTT. Ruch uliczny i zniszczenia otoczenia każdy ma własne.
+
 ## Gra na samym telefonie
 
 Na urządzeniu dotykowym strona główna sama włącza sterowanie na ekranie (`js/telefon.js`), kciukiem albo przechyłem, oraz lżejszą grafikę. `?ekran=1` wymusza tryb dużego ekranu z kodem QR, a `?telefon=1` pozwala obejrzeć tryb telefonu na komputerze.

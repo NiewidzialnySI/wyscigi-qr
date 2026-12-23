@@ -11,8 +11,9 @@ import { ZNAKI, drawPin } from './znaki.js';
 import { MIEJSCA, height, inBuilding, loadDrzewa, loadParkingi, loadPlace, loadTerrain, loadThings, place, street, setExtra, tileAt } from './miasto.js';
 import { AUTA, auto, nextAuto } from './auta.js';
 import { createTraffic, loadDrogi } from './ulica.js';
-import { nasluchuj } from './lacze.js';
-import { POWERS, STEP, createCar, createWorld, lapOf, launch, moveTo, rank, step } from './sim.js';
+import { grupa, nasluchuj } from './lacze.js';
+import { createEkipa, czytajKod, nowyKod, spakuj } from './ekipa.js';
+import { POWERS, STEP, createCar, createWorld, lapOf, launch, moveTo, rank, step, zderz } from './sim.js';
 import { loadUnilever } from './unilever.js';
 import { findUlica, loadUlice } from './teleport.js';
 import { buildWorld } from './world3d.js';
@@ -28,7 +29,7 @@ const PREFIX = 'wyscigi-qr-', AWAY_MS = 2500, DROP_MS = 12000, FINISH_WAIT = 25;
 
 const players = new Map(); // id telefonu -> gracz
 let phase = 'lobby';       // lobby | count | race | results
-let trackIx = Math.max(0, TRACKS.findIndex(t => t.id === sessionStorage.tor)), countdown = 0, firstFinish = null, seq = 0, resultsAt = 0;
+let trackIx = czytajKod(new URLSearchParams(location.search).get('pokoj')) ? TRACKS.findIndex(t => t.free) : Math.max(0, TRACKS.findIndex(t => t.id === sessionStorage.tor)), countdown = 0, firstFinish = null, seq = 0, resultsAt = 0;
 let ready = false, sim, stage, racers = []; // racers: { car, model, name, color, player }
 
 /* ---------- pokój ---------- */
@@ -146,6 +147,8 @@ function readLocal(dt) {
 }
 
 const flying = p => (sim?.track.free && auto(p.auto).fly) || null;
+/** Napis na przycisku mocy: w jeździe swobodnej zależy od tego, co teraz zrobi. */
+const moc = c => !c ? null : c.spec?.fly ? 'W górę' : sim.track.free && c.air && !c.wings ? 'Skrzydła' : sim.track.free && !c.air && c.boost > 0 && c.speed > 14 ? 'Skok' : POWERS[c.power] ?? null;
 const say = (p, text, time = 2.4) => { if (p) p.say = { text, until: clock + time }; };
 const isAway = p => performance.now() - p.seen > AWAY_MS;
 const present = () => [...players.values()].filter(p => !isAway(p));
@@ -157,7 +160,7 @@ function sendState(p, list = order()) {
   p.conn.send({
     t: 'st', n: ++seq, phase, color: p.color, name: p.name, laps: sim.laps, count: Math.ceil(countdown),
     waiting: phase !== 'lobby' && !c, pos: list.indexOf(p.racer) + 1, of: list.length, lap: c ? lapOf(sim, c) : 0,
-    time: c?.finish ?? null, power: flying(p) ? 'turbo' : c?.power ?? null, powerName: flying(p) ? 'W górę' : POWERS[c?.power] ?? null, fly: flying(p), msg: p.say?.until > clock ? p.say.text : '', hit: !!c && c.spin > 0, jam: !!c && c.jam > 0, free: !!sim.track.free, load: !ready, auto: auto(p.auto).id, street: c?.street ?? '',
+    time: c?.finish ?? null, power: flying(p) || (moc(c) && !c.power) ? 'turbo' : c?.power ?? null, powerName: moc(c), wings: !!c?.wings, fly: flying(p), msg: p.say?.until > clock ? p.say.text : '', hit: !!c && c.spin > 0, jam: !!c && c.jam > 0, free: !!sim.track.free, load: !ready, auto: auto(p.auto).id, street: c?.street ?? '',
   });
 }
 
@@ -168,7 +171,7 @@ const view = createView($('view'));
 let startAt = null; // ulica wpisana przed startem
 const startPlace = () => startAt ? [startAt.x, startAt.z] : place(...MIEJSCA[+picked('place')].slice(1));
 function parkAt(i) {
-  const [x, z] = startPlace(), s = (startAt ? named(startAt) : null) ?? street(x, z) ?? { x, z, a: 0 }, d = 7 * i, side = i % 2 ? 1.7 : -1.7;
+  const [x, z] = startPlace(), s = (startAt ? named(startAt) : null) ?? street(x, z) ?? { x, z, a: 0 }, d = 7 * (i + (pokoj ? 2 * ekipa.kolejnosc(pokoj.id) : 0)), side = i % 2 ? 1.7 : -1.7;
   return { x: s.x - Math.cos(s.a) * d - Math.sin(s.a) * side, z: s.z - Math.sin(s.a) * d + Math.cos(s.a) * side, a: s.a };
 }
 /** Punkt na ulicy o podanej nazwie, najbliżej jej środka. */
@@ -192,11 +195,11 @@ let loading = 0;
 async function loadTrack(ix) {
   const mine = ++loading, track = TRACKS[ix]; ready = false;
   trackIx = ix; sessionStorage.tor = track.id; $('loading').textContent = 'Wczytuję Bydgoszcz…'; $('loading').hidden = false;
-  for (const e of document.querySelectorAll('.race')) e.hidden = !!track.free; $('places').hidden = !track.free;
+  for (const e of document.querySelectorAll('.race')) e.hidden = !!track.free; $('places').hidden = $('pokoj').hidden = !track.free;
   const beat = () => { if (mine === loading && !ready) { for (const p of players.values()) sendState(p, []); setTimeout(beat, 800); } }; if (sim) beat(); // telefony wiedzą, że gra żyje
   await new Promise(f => setTimeout(f, 30)); // najpierw napis, potem budowanie
   if (mine !== loading) return;
-  stage?.world.dispose(); racers.forEach(r => r.model.dispose()); racers = [];
+  zdejmijGosci(); stage?.world.dispose(); racers.forEach(r => r.model.dispose()); racers = [];
   const world = buildWorld(track, view.renderer);
   stage = { world, scene: world.scene, shots: makeShots(world.scene), parts: makeParticles(world.scene), skid: makeSkids(world.scene) };
   try { await world.ready([track.free ? startPlace() : [track.pts[0].x, track.pts[0].z]]); } catch (e) { console.error(e); }
@@ -278,6 +281,7 @@ function tick(dt) {
   inputs.clear(); readLocal(dt);
   for (const r of racers) if (r.player) inputs.set(r.car.slot, isAway(r.player) ? {} : r.player.input);
   sim.now = clock; step(sim, inputs, dt);
+  if (pokoj && sim.track.free) for (const g of ekipa.goscie.values()) for (const r of racers) if (r.player) zderz(sim, r.car, g.car);
   handleEvents();
   if (phase !== 'race' || sim.track.free) return;
   const people = racers.filter(r => r.player);
@@ -295,6 +299,7 @@ function handleEvents() {
     const cam = r?.player?.cam, X = stage.world.props;
     if (e.type === 'smash') { X?.fell(e); if (['stop', 'vend', 'charger', 'board', 'clock'].includes(e.kind)) P.burst(e.x, e.y + 2.4, e.z, 40, { color: '#d6ecf2', jitter: 11, vy: 5, vx: (e.vx ?? 0) * 0.4, vz: (e.vz ?? 0) * 0.4, g: 34, life: 1, size: 0.16, grow: 0.03, alpha: 0.95 }); if (e.kind === 'hedge') P.burst(e.x, e.y + 1.4, e.z, 26, { color: '#5f7d3c', jitter: 8, vy: 6, g: 18, life: 1.1, size: 0.24, grow: 0.12, alpha: 0.95 }); }
     if (e.type === 'drift') { say(r?.player, `Drift ${e.power.toFixed(1).replace('.', ',')} s`); audio.sfx.turbo?.(); }
+    if (e.type === 'wings' && e.power && r?.player && !r.player.latal) { r.player.latal = true; say(r.player, 'Szybujesz! Moc: turbo, hamulec: złóż skrzydła', 4); }
     if (e.type === 'land' && e.time > 0.9 && !r?.car.spec?.fly) say(r?.player, `Skok ${Math.round(e.far)} m`);
     if (e.type === 'nowe' && r?.player) { remodel(r); say(r.player, 'Nowe auto'); }
     if (e.type === 'horn' || (e.type === 'crash' && e.slot === undefined) || (e.type === 'smash' && e.slot === undefined)) { const d = Math.min(...views.map(p => Math.hypot(p.racer.car.x - e.x, p.racer.car.z - e.z))); if (d < 90) audio.sfx[e.type](e.power); }
@@ -335,6 +340,52 @@ function trail(r) {
   if (c.jam > 0 && Math.random() < 0.5) P.spawn(c.x, c.y + 1.4, c.z, { color: '#c39bff', power: 4, add: 1, vx: c.vx, vz: c.vz, jitter: 7, life: 0.25, size: 0.22 });
 }
 
+/* ---------- pokój: wspólna jazda swobodna z innych urządzeń ---------- */
+
+const ekipa = createEkipa(), modele = new Map(); // modele cudzych aut
+let pokoj = null, pokojKod = '', pokojStan = '', wyslane = 0, doKogo = 0;
+const imieMoje = () => $('imie').value.trim().slice(0, 14);
+const imieGracza = p => (p.local ? imieMoje() : '') || p.name;
+const teraz = () => performance.now() / 1000;
+function zdejmijGosci() { for (const m of modele.values()) { m.model.root.removeFromParent(); m.model.dispose(); } modele.clear(); }
+function rysujPokoj() {
+  $('pokojbez').hidden = !!pokojKod; $('pokojw').hidden = !pokojKod; $('pokojkod').textContent = pokojKod.toUpperCase(); $('pokojstan').textContent = pokojStan;
+  $('pokojludzie').replaceChildren(...(pokojKod ? [el('li', '', `${imieMoje() || 'Ty'} (ty)`), ...[...ekipa.ludzie.values()].map(p => el('li', '', p.imie))] : [])); $('ekipa').hidden = !views.length || !sim.track.free || !ekipa.goscie.size;
+}
+const doWszystkich = text => views.forEach(p => say(p, text, 3));
+async function wejdz(kod) {
+  if (pokojKod) await wyjdzZPokoju(); const url = new URL(location.href); url.searchParams.set('pokoj', kod); history.replaceState(null, '', url);
+  pokojKod = kod; pokojStan = 'Łączę…'; rysujPokoj();
+  try {
+    const g = await grupa(kod, m => { const kto = ekipa.przyjmij(m, teraz()); if (kto) { doWszystkich(`${kto} dołącza`); wyslane = 0; } }, ok => { if (pokojKod === kod) { pokojStan = ok ? 'Wyślij znajomym link albo kod.' : 'Brak połączenia, próbuję dalej…'; rysujPokoj(); } });
+    if (pokojKod !== kod) { g.wyjdz(); return; } pokoj = g;
+  } catch (e) { console.warn(e); pokojKod = ''; pokojStan = ''; rysujPokoj(); $('pokojblad').textContent = 'Nie udało się otworzyć pokoju w tej przeglądarce.'; }
+}
+async function wyjdzZPokoju() {
+  const g = pokoj; pokoj = null; pokojKod = pokojStan = ''; ekipa.ludzie.clear(); ekipa.goscie.clear(); zdejmijGosci(); const url = new URL(location.href); url.searchParams.delete('pokoj'); history.replaceState(null, '', url); rysujPokoj(); await g?.wyjdz();
+}
+/** Raz na klatkę: wysyła nasze auta, przesuwa i rysuje cudze. */
+function pokojKlatka(dt) {
+  if (!pokoj) return; const t = teraz(), jade = sim.track.free && phase === 'race';
+  if (t - wyslane > (jade ? 0.1 : 1)) { wyslane = t; pokoj.wyslij({ imie: imieMoje(), g: jade ? racers.filter(r => r.player).map(r => spakuj(imieGracza(r.player), r.player.auto, r.car, r.player.input.brake)) : [] }); }
+  for (const kto of ekipa.sprzataj(t)) doWszystkich(`${kto} wychodzi`);
+  ekipa.krok(dt, t);
+  for (const [k, m] of modele) if (!jade || !ekipa.goscie.has(k)) { m.model.root.removeFromParent(); m.model.dispose(); modele.delete(k); }
+  if (!jade) return;
+  for (const [k, g] of ekipa.goscie) {
+    let m = modele.get(k); if (m && (m.auto !== g.auto || m.imie !== g.imie)) { m.model.root.removeFromParent(); m.model.dispose(); modele.delete(k); m = null; }
+    if (!m) { const zajete = new Set([...racers.map(r => r.color), ...[...modele.values()].map(q => q.color)]), color = COLORS.find(c => !zajete.has(c)) ?? COLORS[modele.size % COLORS.length], kind = auto(g.auto); m = { auto: g.auto, imie: g.imie, color, model: makeCar(color, g.imie, modele.size + 2, kind) }; m.model.beam.visible = false; m.model.night = !!stage.world.theme.dusk; stage.scene.add(m.model.root); modele.set(k, m); }
+    g.color = m.color; g.car.spec = auto(g.auto).spec; g.car.hop = g.car.y - height(g.car.x, g.car.z); m.model.pose(g.car, g.car.a, dt, clock); if (!m.model.night) m.model.beam.visible = false; trail({ car: g.car });
+  }
+}
+/** Przenosi gracza na ulicę obok kolejnej osoby z pokoju. */
+async function doEkipy(p) {
+  const lista = [...ekipa.goscie.values()]; if (!p?.racer || !lista.length) return; const g = lista[doKogo++ % lista.length], r = p.racer, mine = going = { x: g.car.x, z: g.car.z }; say(p, `Jadę do: ${g.imie}…`, 20);
+  try { await stage.world.ready([[mine.x, mine.z]], 330); } catch (e) { console.warn(e); }
+  if (going === mine) going = null; if (p.racer !== r || !playing()) return; const s = street(g.car.x, g.car.z) ?? { x: g.car.x, z: g.car.z, a: g.car.a }, e = Math.hypot(s.x - g.car.x, s.z - g.car.z) < 9 ? 9 : 0;
+  moveTo(r.car, { x: s.x - Math.cos(s.a) * e, z: s.z - Math.sin(s.a) * e, a: s.a }); r.prev = { x: r.car.x, y: r.car.y, z: r.car.z, a: r.car.a }; p.cam = null; say(p, g.imie, 3);
+}
+
 function sweep() {
   const now = performance.now();
   for (const p of players.values()) {
@@ -364,7 +415,7 @@ function chase(p, pos, dt) {
   k.y += (pos.y - k.y) * alpha(c.air ? 7 : 16, dt);
   const ahead = height(pos.x + Math.cos(k.a) * 14, pos.z + Math.sin(k.a) * 14) - height(pos.x, pos.z); k.tilt = (k.tilt ?? 0) + ((c.deck || c.air ? 0 : ahead) * 0.38 - (k.tilt ?? 0)) * alpha(5, dt);
   const fly = c.spec?.fly;
-  k.back += ((fly ? (fly === 'samolot' ? 14 : 8.5) + v * 0.02 : phase === 'count' ? 6.6 + countdown * 1.6 : 7.4 + v * 0.018 + (c.boost > 0 ? 1.4 : 0) + Math.min(5, (c.hop ?? 0) * 0.35)) - k.back) * alpha(4, dt);
+  k.back += ((c.wings ? 11 + v * 0.02 : fly ? (fly === 'samolot' ? 14 : 8.5) + v * 0.02 : phase === 'count' ? 6.6 + countdown * 1.6 : 7.4 + v * 0.018 + (c.boost > 0 ? 1.4 : 0) + Math.min(5, (c.hop ?? 0) * 0.35)) - k.back) * alpha(4, dt);
   k.fov += (62 + Math.min(1, v / 80) * 16 + (c.boost > 0 ? 9 : 0) - k.fov) * alpha(5, dt);
   k.shake = Math.max(0, k.shake - dt * 2.2);
   if (sim.track.free && (c.hop ?? 0) < 14) for (let d = 1.5; d < k.back; d += 1.2) if (inBuilding(pos.x - Math.cos(k.a) * (d + 0.8), pos.z - Math.sin(k.a) * (d + 0.8))) { k.back = Math.max(2.4, d); break; } // kamera nie wjeżdża w ściany
@@ -416,17 +467,17 @@ let hintEnd = 0;
 /** Pasek z klawiszami: sam znika po kilkunastu sekundach; H albo przycisk pokazuje go na stałe. */
 function hint(on, stay = false) {
   const b = $('hint'), keys = views.filter(p => p.keys !== undefined); clearTimeout(hintEnd); b.hidden = !on || (!keys.length && !stay); if (b.hidden) return;
-  const two = keys.length > 1, free = sim.track.free, list = [[two ? 'WASD / strzałki' : 'WASD', 'jazda'], [two ? 'Spacja / Enter' : 'Spacja', 'moc'], ['skręt + gaz + hamulec', 'drift'], ...(free ? [['C', 'auto'], ['T', 'ulica'], ['M', 'mapa']] : [])];
+  const two = keys.length > 1, free = sim.track.free, list = [[two ? 'WASD / strzałki' : 'WASD', 'jazda'], [two ? 'Spacja / Enter' : 'Spacja', free ? 'turbo, drugi raz: skok, w locie: skrzydła' : 'moc'], ['skręt + gaz + hamulec', 'drift'], ...(free ? [['C', 'auto'], ['T', 'ulica'], ['M', 'mapa']] : [])];
   b.replaceChildren(...list.map(([k, t]) => { const s = el('span', ''); s.append(el('kbd', '', k), t); return s; })); if (!stay) hintEnd = setTimeout(() => { b.hidden = true; }, 14000);
 }
 
 function drawHud(list) {
   for (const p of views) {
     const h = p.hud, c = p.racer.car;
-    if (sim.track.free) { set(h.lap, c.street || 'Bydgoszcz'); set(h.of, c.spec?.fly ? `Wysokość ${Math.max(0, Math.round((c.hop ?? 0) / 2))} m` : c.dmg > 0.04 ? `Uszkodzenia ${Math.round(c.dmg * 100)}%` : ''); drawMini(h.mini, c); }
+    if (sim.track.free) { set(h.lap, c.street || 'Bydgoszcz'); set(h.of, c.spec?.fly || c.wings ? `Wysokość ${Math.max(0, Math.round((c.hop ?? 0) / 2))} m` : c.dmg > 0.04 ? `Uszkodzenia ${Math.round(c.dmg * 100)}%` : ''); drawMini(h.mini, c); }
     else { set(h.pos, list.indexOf(p.racer) + 1); set(h.of, `/${list.length}`); set(h.lap, `Okrążenie ${lapOf(sim, c)}/${sim.laps}`); }
-    set(h.power, POWERS[c.power] ? POWERS[c.power] + (p.keys === undefined ? '' : p.keys ? ' · Enter' : ' · Spacja') : ''); h.power.dataset.p = c.power ?? '';
-    if (p.touch) dotyk.label(c.spec?.fly ? 'W górę' : POWERS[c.power] ?? 'Moc', c.spec?.fly ? 'W dół' : 'Hamulec'), $('dmoc').classList.toggle('pusta', !c.spec?.fly && !c.power), $('dmoc').dataset.p = c.spec?.fly ? 'turbo' : c.power ?? '';
+    set(h.power, moc(c) ? moc(c) + (p.keys === undefined ? '' : p.keys ? ' · Enter' : ' · Spacja') : ''); h.power.dataset.p = c.power ?? (moc(c) ? 'turbo' : '');
+    if (p.touch) dotyk.label(moc(c) ?? 'Moc', c.spec?.fly ? 'W dół' : c.wings ? 'Złóż' : 'Hamulec'), $('dmoc').classList.toggle('pusta', !moc(c)), $('dmoc').dataset.p = c.power ?? (moc(c) ? 'turbo' : '');
     set(h.kmh, Math.round(Math.abs(c.speed) * 1.8)); h.hp.style.setProperty('--hp', `${Math.round(100 - Math.min(1, c.dmg ?? 0) * 100)}%`); h.hp.hidden = !(c.dmg > 0.04);
     set(h.msg, isAway(p) ? 'Rozłączony' : phase === 'count' ? Math.min(3, Math.ceil(countdown)) : sim.time < 0.9 ? 'Start!' : c.finish !== null ? `Meta! ${list.indexOf(p.racer) + 1}. miejsce` : c.jam > 0 ? 'Zakłócenia' : c.fuse > 0 ? 'Auto się pali!' : p.say?.until > clock ? p.say.text : '');
     h.msg.classList.toggle('small', c.finish !== null || isAway(p) || c.fuse > 0 || p.say?.until > clock || (c.jam > 0 && phase === 'race'));
@@ -450,7 +501,7 @@ function drawMini(cv, c) {
     if (out) { g.fillStyle = m.color; g.strokeStyle = '#fff'; g.lineWidth = 6; g.beginPath(); g.arc(x, z, 24, 0, 7); g.fill(); g.stroke(); } else drawPin(g, x, z, 48, m);
     if (d > R * 0.75 || rows.some(r => Math.abs(r - z) < 105) || rows.length > 4) continue; rows.push(z); g.strokeStyle = '#15161c'; g.lineWidth = 16; g.strokeText(m.name, x, z + 66); g.fillStyle = '#fff'; g.fillText(m.name, x, z + 66);
   }
-  for (const r of racers) { g.fillStyle = r.color; g.strokeStyle = '#15161c'; g.lineWidth = 7; g.beginPath(); g.arc(r.car.x, r.car.z, r.car === c ? 32 : 26, 0, 7); g.fill(); g.stroke(); }
+  for (const r of [...racers, ...(pokoj ? [...ekipa.goscie.values()].filter(q => q.color) : [])]) { g.fillStyle = r.color; g.strokeStyle = '#15161c'; g.lineWidth = 7; g.beginPath(); g.arc(r.car.x, r.car.z, r.car === c ? 32 : 26, 0, 7); g.fill(); g.stroke(); }
 }
 
 const mapBase = document.createElement('canvas'); let mapT;
@@ -488,6 +539,16 @@ AUTA.forEach((a, i) => { const l = el('label', ''), inp = document.createElement
 MIEJSCA.forEach(([name], i) => { const l = el('label', ''), inp = document.createElement('input'); Object.assign(inp, { type: 'radio', name: 'place', value: i, checked: !i }); l.append(inp, el('span', '', name)); $('places').append(l); inp.addEventListener('change', () => { startAt = null; $('ulica').value = ''; $('ulicawynik').textContent = ''; loadTrack(trackIx); }); });
 $('quit').addEventListener('click', () => { if (ready) sim.track.free ? loadTrack(trackIx) : toLobby(); });
 $('go').addEventListener('click', () => { dotyk?.start(); start(); });
+try { $('imie').value = localStorage.getItem('imie') ?? ''; } catch { /* tryb prywatny */ }
+$('imie').addEventListener('change', () => { try { localStorage.setItem('imie', imieMoje()); } catch { /* tryb prywatny */ } rysujPokoj(); });
+$('pokojnowy').addEventListener('click', () => { $('pokojblad').textContent = ''; wejdz(nowyKod()); });
+$('pokojform').addEventListener('submit', e => { e.preventDefault(); const kod = czytajKod($('pokojwpis').value); $('pokojblad').textContent = kod ? '' : 'Kod ma 6 liter i cyfr.'; if (kod) { $('pokojwpis').value = ''; wejdz(kod); } });
+$('pokojlink').addEventListener('click', async () => {
+  const url = new URL(location.pathname, location.origin); url.searchParams.set('pokoj', pokojKod);
+  try { if (TELEFON && navigator.share) await navigator.share({ title: 'Wyścigi QR', url: url.href }); else { await navigator.clipboard.writeText(url.href); pokojStan = 'Link skopiowany.'; } } catch (e) { if (e.name !== 'AbortError') pokojStan = url.href; } rysujPokoj();
+});
+$('pokojkoniec').addEventListener('click', () => wyjdzZPokoju());
+$('ekipa').addEventListener('click', () => { doEkipy(players.get('klawisze-0') ?? views[0]); $('ekipa').blur(); });
 $('ulicanie').addEventListener('click', () => { $('ulicabox').hidden = true; $('cel').blur(); });
 // Najpierw wybór trybu, potem tylko to, co do niego pasuje
 const FREE_IX = TRACKS.findIndex(t => t.free);
@@ -501,7 +562,7 @@ $('jedz').addEventListener('click', openUlica); $('ulica').addEventListener('foc
 $('ulicaform').addEventListener('submit', async e => { e.preventDefault(); const why = await teleport(null, $('ulica').value); $('ulicawynik').textContent = why || (startAt ? `Start: ${startAt.name}` : ''); });
 $('ulicabox').addEventListener('submit', async e => { e.preventDefault(); const p = players.get('klawisze-0') ?? views[0], u = $('cel').value; $('ulicaerr').textContent = 'Szukam…'; const why = await teleport(p, u); $('ulicaerr').textContent = why; if (!why) { $('ulicabox').hidden = true; $('cel').blur(); } });
 $('ulicabox').addEventListener('keydown', e => { if (e.code === 'Escape') { $('ulicabox').hidden = true; $('cel').blur(); } });
-const showPlan = () => plan.toggle(() => (playing() ? racers : []).map(r => ({ x: r.car.x, z: r.car.z, a: r.car.a, color: r.color, player: r.player })));
+const showPlan = () => plan.toggle(() => (playing() ? [...racers, ...(pokoj ? [...ekipa.goscie.values()].filter(q => q.color) : [])] : []).map(r => ({ x: r.car.x, z: r.car.z, a: r.car.a, color: r.color, player: r.player })));
 $('mapa').addEventListener('click', showPlan);
 addEventListener('keydown', e => { if (typing(e)) return; if (e.code === 'KeyH' && !e.repeat && !e.ctrlKey && !e.metaKey && playing()) hint($('hint').hidden, true); else if (e.code === 'KeyT' && !e.repeat && !e.ctrlKey && !e.metaKey && playing() && sim.track.free) { e.preventDefault(); openUlica(); } else if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey) showPlan(); else if (e.code === 'Escape' && plan.isOpen()) plan.toggle(null, false); });
 for (const i of document.querySelectorAll('[name=keyboard]')) i.addEventListener('change', () => setKeyboard(+i.value));
@@ -528,6 +589,7 @@ function frame(now) {
     if (phase !== 'count') trail(r);
     if (r.player && (phase === 'race' || phase === 'count')) audio.engine(r.player.id, c, true, 1 / Math.sqrt(views.length));
   }
+  pokojKlatka(dt);
   const spots = (views.length ? views.map(p => p.racer.car) : [order()[Math.min(1, racers.length - 1)].car]).map(c => [c.x, c.z]);
   if (going) spots.push([going.x, going.z]);
   stage.world.update(clock, sim, spots); stage.shots.update(sim.shots); stage.parts.update(dt);
@@ -537,7 +599,7 @@ function frame(now) {
     racers.forEach(r => { r.model.label.visible = (r.player !== views[i] || !views.length) && cams[i].position.distanceTo(r.model.root.position) > 13; }); // własnego imienia nad autem nie potrzeba
   });
   if (views.length) { drawHud(list); if (!sim.track.free) drawMap(); }
-  if (slowTick > 0.1) { slowTick = 0; if (!playing()) readLocal(0.1); if (sim.track.free) for (const r of racers) { r.car.street = street(r.car.x, r.car.z, 26)?.name ?? ''; if (r.player && r.car.dmg > 0.04 && Math.abs(r.car.speed) < 8 && atFuel(r.car.x, r.car.z)) { remodel(r); audio.sfx.pickup(); } } sweep(); drawPanel(); const l = order(); players.forEach(p => sendState(p, l)); }
+  if (slowTick > 0.1) { slowTick = 0; if (!playing()) readLocal(0.1); if (sim.track.free) for (const r of racers) { r.car.street = street(r.car.x, r.car.z, 26)?.name ?? ''; if (r.player && r.car.dmg > 0.04 && Math.abs(r.car.speed) < 8 && atFuel(r.car.x, r.car.z)) { remodel(r); audio.sfx.pickup(); } } sweep(); drawPanel(); rysujPokoj(); const l = order(); players.forEach(p => sendState(p, l)); }
 }
 
 try {
@@ -545,4 +607,5 @@ try {
   setExtra(k => [...signCircles(k), ...shopWalls(k), ...mebleWalls(k), ...podworkaWalls(k)]); await loadTrack(trackIx); requestAnimationFrame(frame);
 } catch (e) { console.error(e); $('loading').textContent = 'Nie udało się uruchomić grafiki 3D. Włącz akcelerację sprzętową (WebGL 2) w przeglądarce.'; }
 if (!TELEFON) openRoom();
+{ const kod = czytajKod(new URLSearchParams(location.search).get('pokoj')); if (kod) wejdz(kod); }
 window.gra = { view, scena: () => stage.scene, sim: () => sim, gracze: () => racers, swiat: () => stage.world, info: () => ({ ...view.info(), ...stage.world.info(), phase, tor: sim.track.id, auta: racers.map(r => [r.name, +r.car.progress.toFixed(0), +r.car.speed.toFixed(0)]) }), kamera: c => { debugCam = c; } };

@@ -66,6 +66,7 @@ function rush(f0, f1, dur, vol, q = 0.8) { // podmuch: narasta i opada
 export const sfx = {
   beep: () => note(523, 0.3, { vol: 0.2 }), go: () => { note(1047, 0.7, { vol: 0.2 }); note(784, 0.7, { vol: 0.12 }); },
   pickup: () => [784, 1175].forEach((f, i) => note(f, 0.22, { vol: 0.12, at: i * 0.07 })),
+  wings: on => { rush(on ? 500 : 1800, on ? 2200 : 400, 0.35, 1.2); play('thud', { vol: 0.16, rate: 1.6 }); },
   turbo: () => { rush(350, 3200, 1, 1.5); play('thud', { vol: 0.3, rate: 0.8 }); }, rakieta: () => { play('blast', { vol: 0.35, rate: 1.7 }); rush(2400, 500, 0.9, 1.4); },
   olej: () => play('splash', { vol: 0.35, rate: 0.6, low: 900 }), tarcza: () => { note(392, 0.7, { vol: 0.1 }); note(588, 0.7, { vol: 0.08, at: 0.05 }); },
   emp: () => { rush(3800, 180, 0.9, 1.3, 3); note(320, 0.8, { to: 45, vol: 0.2 }); }, boom: () => play('blast', { vol: 1 }), fall: () => play('splash', { vol: 0.8 }), spin: () => play('squeal', { vol: 0.3, rate: 0.92 }),

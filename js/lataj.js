@@ -12,7 +12,7 @@ function hull(sec, n = 20) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 /** Płat: profil lotniczy rozciągnięty od nasady do końcówki. */
-function wing(x, y, z0, z1, c0, c1, up = 0, thick = 0.12, sweep = 0) {
+export function wing(x, y, z0, z1, c0, c1, up = 0, thick = 0.12, sweep = 0) {
   const P = [[0.5, 0], [0.4, 0.55], [0.15, 1], [-0.2, 0.75], [-0.5, 0.05], [-0.2, -0.3], [0.2, -0.45], [0.42, -0.3]], v = [], idx = [], n = P.length;
   for (const [z, c, u, sw] of [[z0, c0, 0, 0], [z1, c1, up, sweep]]) for (const [a, b] of P) v.push(x + a * c - sw, y + u + b * thick * c * 0.7, z); const f = z1 > z0;
   for (let j = 0; j < n; j++) { const a = j, b = (j + 1) % n; f ? idx.push(a, b, a + n, b, b + n, a + n) : idx.push(a, a + n, b, b, a + n, b + n); } for (let j = 1; j + 1 < n; j++) f ? idx.push(n, n + j, n + j + 1) : idx.push(n, n + j + 1, n + j);

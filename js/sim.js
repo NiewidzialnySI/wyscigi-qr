@@ -25,7 +25,7 @@ export function createCar(track, slot, bot = null, at = null) {
   const p = at ?? pointAt(track, prog, lat);
   return {
     slot, bot, x: p.x, y: height(p.x, p.z), hop: 0, z: p.z, a: p.a, vx: 0, vy: 0, vz: 0,
-    steer: 0, speed: 0, slip: 0, air: false, airTime: 0, pitch: 0, roll: 0, yaw: 0,
+    steer: 0, speed: 0, slip: 0, air: false, wings: false, airTime: 0, pitch: 0, roll: 0, yaw: 0,
     progress: prog, lat, power: null, boost: 0, shield: 0, jam: 0, spin: 0, safe: 0, charge: 0, drift: 0, fuse: 0,
     finish: null, usePrev: false, botWait: 2, best: prog, stuck: 0, home: [{ ...p }, { ...p }], homeWait: 0, dmg: 0,
   };
@@ -132,12 +132,12 @@ export function launch(c) {
 }
 /** Przenosi auto w inne miejsce miasta. */
 export function moveTo(c, p) {
-  Object.assign(c, { x: p.x, z: p.z, y: height(p.x, p.z), a: p.a, vx: 0, vy: 0, vz: 0, yaw: 0, speed: 0, slip: 0, hop: 0, air: false, airTime: 0, nose: 0, pitch: 0, roll: 0, drift: 0, fuse: 0, spin: 0, boost: 0, stuck: 0, safe: 2, homeWait: 2 });
+  Object.assign(c, { x: p.x, z: p.z, y: height(p.x, p.z), a: p.a, vx: 0, vy: 0, vz: 0, yaw: 0, speed: 0, slip: 0, hop: 0, air: false, wings: false, airTime: 0, nose: 0, pitch: 0, roll: 0, drift: 0, fuse: 0, spin: 0, boost: 0, stuck: 0, safe: 2, homeWait: 2 });
   c.home = [{ x: p.x, y: c.y, z: p.z, a: p.a }, { x: p.x, y: c.y, z: p.z, a: p.a }]; launch(c);
 }
 function respawn(w, c) {
   const s = c.progress + 2, p = w.track.free ? c.home[0] : pointAt(w.track, s, 0);
-  Object.assign(c, { x: p.x, y: Math.max(p.y ?? -1e9, height(p.x, p.z)), hop: 0, z: p.z, a: p.a, vx: 0, vy: 0, vz: 0, yaw: 0, speed: 0, slip: 0, air: false, airTime: 0, lat: 0, nose: 0, pitch: 0, drift: 0, fuse: 0, safe: 2, spin: 0, boost: 0, stuck: 0, homeWait: 2 });
+  Object.assign(c, { x: p.x, y: Math.max(p.y ?? -1e9, height(p.x, p.z)), hop: 0, z: p.z, a: p.a, vx: 0, vy: 0, vz: 0, yaw: 0, speed: 0, slip: 0, air: false, wings: false, airTime: 0, lat: 0, nose: 0, pitch: 0, drift: 0, fuse: 0, safe: 2, spin: 0, boost: 0, stuck: 0, homeWait: 2 });
   if (!w.track.free) c.progress = c.best = s; else launch(c);
   emit(w, 'respawn', c);
 }
@@ -163,7 +163,7 @@ function blast(w, x, y, z, but = null) {
 }
 /** Lot samolotu i drona. Gaz: do przodu, moc: w górę, hamulec: w dół. */
 function stepFly(w, c, input, dt) {
-  const S = c.spec, plane = S.fly === 'samolot', gas = !!input.gas, up = !!input.use, down = !!input.brake, steer = clamp(+input.steer || 0, -1, 1); c.safe = Math.max(0, c.safe - dt); c.spin = 0; c.boost = 0; c.drift = 0; c.fuse = 0; c.power = null; c.usePrev = up; c.gas = gas || c.air;
+  c.wings = false; const S = c.spec, plane = S.fly === 'samolot', gas = !!input.gas, up = !!input.use, down = !!input.brake, steer = clamp(+input.steer || 0, -1, 1); c.safe = Math.max(0, c.safe - dt); c.spin = 0; c.boost = 0; c.drift = 0; c.fuse = 0; c.power = null; c.usePrev = up; c.gas = gas || c.air;
   c.steer += clamp(steer - c.steer, -5 * dt, 5 * dt); const soil = height(c.x, c.z), top = roof(c.x, c.z), deck = bridge(c.x, c.z, c.y)?.y ?? -1e9, land = Math.max(soil, deck, top !== null && c.y > top - 2.5 ? top : -1e9);
   const low = c.y - land < 0.3; let u = c.vx * Math.cos(c.a) + c.vz * Math.sin(c.a), s = -c.vx * Math.sin(c.a) + c.vz * Math.cos(c.a);
   if (plane) {
@@ -185,6 +185,16 @@ function stepFly(w, c, input, dt) {
   if (hop < 0.4 && deck < -1e8 && inWater(c.x, c.z)) { emit(w, 'fall', c); respawn(w, c); return; } if (outside(c.x, c.z)) { respawn(w, c); return; }
   c.air = c.y - floor > 0.3; c.hop = hop; c.deck = false; c.jolt = 0; c.gap = 0; c.airTime = 0; c.speed = c.vx * Math.cos(c.a) + c.vz * Math.sin(c.a); c.slip = 0;
   if ((c.homeWait -= dt) <= 0 && !touch(c.x, c.z, 5) && !inWater(c.x, c.z)) { c.homeWait = 1.5; c.home = [c.home[1], { x: c.x, y: height(c.x, c.z), z: c.z, a: c.a }]; }
+}
+
+/** Szybowanie na skrzydłach (jazda swobodna): nos wyznacza kierunek, turbo unosi i przyspiesza, hamulec składa skrzydła. */
+function glide(c, S, dt) {
+  c.yaw += (c.steer * 1.15 - c.yaw) * Math.min(1, dt * 4); c.a = wrap(c.a + c.yaw * dt);
+  const cs = Math.cos(c.a), sn = Math.sin(c.a); let u = c.vx * cs + c.vz * sn, s = (-c.vx * sn + c.vz * cs) * Math.max(0, 1 - 3 * dt);
+  if (c.boost > 0) u += Math.max(0, Math.max(S.bv, 85) - u) * Math.min(1, dt * 1.6); else u -= (u - 36) * 0.07 * dt;
+  const high = c.y - height(c.x, c.z) > 300, want = c.boost > 0 ? (high ? 0 : 19) : -4.5 - Math.max(0, 26 - u) * 0.9;
+  c.vy = c.vy > want ? Math.max(want, c.vy - G * 0.42 * dt) : Math.min(want, c.vy + 52 * dt);
+  c.vx = u * cs - s * sn; c.vz = u * sn + s * cs;
 }
 
 function stepCar(w, c, input, dt) {
@@ -225,6 +235,7 @@ function stepCar(w, c, input, dt) {
     u = vx * c2 + vz * s2; s = -vx * s2 + vz * c2; { const q = clamp(s, -grip * dt, grip * dt); s -= q; if (slide) u += Math.abs(q) * 0.62; } // w drifcie auto prawie nie traci prędkości
     c.vx = u * c2 - s * s2; c.vz = u * s2 + s * c2;
   }
+  else if (c.wings) { if (brake) { c.wings = false; emit(w, 'wings', c, { power: 0 }); } else glide(c, S, dt); }
   else if (!c.bot) { c.yaw += (c.steer * 1.7 - c.yaw) * Math.min(1, dt * 5); c.a = wrap(c.a + c.yaw * dt); } // w locie można obrócić auto i wylądować bokiem
   const push = clamp((u - before) / dt / 60, -1, 1);
   const px = c.x, pz = c.z; c.x += c.vx * dt; c.z += c.vz * dt;
@@ -283,22 +294,22 @@ function stepCar(w, c, input, dt) {
 
   // Auto ma własny ruch w pionie. Na garbie lub krawędzi odrywa się, gdy ziemia ucieka szybciej, niż ono spada.
   // Do 0.4 jednostki koła jeszcze sięgają ziemi (skok zawieszenia), powyżej to już lot bez przyczepności.
-  const g = land + hop, y = c.y + c.vy * dt - G * dt * dt / 2; c.jolt = 0; c.gap = Math.max(0, y - g);
+  const g = land + hop, y = c.y + c.vy * dt - (c.wings ? 0 : G * dt * dt / 2); c.jolt = 0; c.gap = Math.max(0, y - g);
   if (y > g) {
-    c.vy -= G * (c.air ? (track.free && !c.bot ? 0.82 : 1) : 1.7) * dt; c.y = y; // sprężyny dociskają koła, zanim auto naprawdę wyleci
+    if (!c.wings) c.vy -= G * (c.air ? (track.free && !c.bot ? 0.72 : 1) : 1.7) * dt; c.y = y; // sprężyny dociskają koła, zanim auto naprawdę wyleci
     if (c.air) c.airTime += dt;
     if (!c.air && c.gap > 0.4) { c.air = true; c.airTime = 0; 
-      const kick = !c.bot && (c.lastHop ?? 0) > 0.8; c.vy = kick ? Math.max(c.vy, clamp(c.speed * (track.free ? 0.3 : 0.17), 5, track.free ? 27 : 12)) : Math.min(c.vy, track.free ? 15 : 11); c.from = [c.x, c.z]; emit(w, 'jump', c, { power: c.vy }); } // skocznia wyrzuca tym wyżej, im szybciej jedzie auto
+      const kick = !c.bot && (c.lastHop ?? 0) > 0.8; c.vy = kick ? Math.max(c.vy, clamp(c.speed * (track.free ? 0.46 : 0.17), track.free ? 9 : 5, track.free ? 48 : 12)) : Math.min(c.vy, track.free ? 20 : 11); c.from = [c.x, c.z]; emit(w, 'jump', c, { power: c.vy }); } // skocznia wyrzuca tym wyżej, im szybciej jedzie auto
   } else {
     if (c.air && c.airTime > 0.2) emit(w, 'land', c, { power: (g - c.y) / dt - c.vy, time: c.airTime, far: c.from ? Math.hypot(c.x - c.from[0], c.z - c.from[1]) / 2 : 0 });
-    const v = clamp((g - c.y) / dt, -25, 25); c.jolt = v - c.vy; c.vy = c.stick ? v : 0; c.stick = true; c.y = g; c.air = false; c.airTime = 0;
+    const v = clamp((g - c.y) / dt, -25, 25); c.jolt = v - c.vy; c.vy = c.stick ? v : 0; c.stick = true; c.y = g; c.air = false; c.airTime = 0; c.wings = false;
   }
   const lift = c.air ? 0 : (hop - (c.lastHop ?? 0)) / dt; c.lastHop = hop; c.hop = c.y - land;
 
   c.speed = c.vx * Math.cos(c.a) + c.vz * Math.sin(c.a);
   c.slip = Math.abs(-c.vx * Math.sin(c.a) + c.vz * Math.cos(c.a));
   // Nadwozie: nurkuje przy hamowaniu, przysiada przy gazie, przechyla się w zakręcie
-  const pitch = c.air ? clamp(c.vy * 0.025, -0.16, 0.16) : climb + clamp(lift * 0.018, 0, 0.18) + push * 0.05, roll = clamp(-c.yaw * c.speed * 0.0011, -0.06, 0.06) - (c.air ? 0 : bank);
+  const pitch = c.wings ? clamp(c.vy * 0.018, -0.2, 0.34) : c.air ? clamp(c.vy * 0.025, -0.16, 0.16) : climb + clamp(lift * 0.018, 0, 0.18) + push * 0.05, roll = c.wings ? c.steer * 0.6 : clamp(-c.yaw * c.speed * 0.0011, -0.06, 0.06) - (c.air ? 0 : bank);
   c.pitch += (pitch - c.pitch) * Math.min(1, dt * 9); c.roll += (roll - c.roll) * Math.min(1, dt * 9);
 
   for (const b of track.boosts) {
@@ -310,8 +321,10 @@ function stepCar(w, c, input, dt) {
   }
   if (track.free && c.dmg >= 0.98 && !c.fuse) c.fuse = 4; // rozbite auto płonie i wybucha, potem gracz dostaje nowe
   if (c.fuse > 0 && (c.fuse -= dt) <= 0) { c.fuse = 0; c.dmg = 0; blast(w, c.x, c.y, c.z, c); emit(w, 'nowe', c); respawn(w, c); return; }
-  if (track.free && !c.power && (c.charge -= dt) <= 0) c.power = 'turbo';
-  if (input.use && !c.usePrev && c.finish === null) { usePower(w, c); if (!c.power) c.charge = CHARGE; }
+  if (track.free && !c.power && (c.charge -= dt * (c.wings ? 1.5 : 1)) <= 0) c.power = 'turbo';
+  if (track.free && !c.bot && input.use && !c.usePrev && free && c.air && !c.wings) { c.wings = true; c.safe = 0; if (!brake) emit(w, 'wings', c, { power: 1 }); } // w powietrzu: najpierw skrzydła, potem turbo
+  else if (track.free && !c.bot && input.use && !c.usePrev && free && !c.air && c.boost > 0 && c.speed > 14) { c.vy = clamp(14 + c.speed * 0.16, 15, 32); c.y += 0.5; c.air = true; c.airTime = 0; c.from = [c.x, c.z]; emit(w, 'jump', c, { power: c.vy }); } // drugie wciśnięcie w trakcie turbo: skok z miejsca
+  else if (input.use && !c.usePrev && c.finish === null) { usePower(w, c); if (!c.power) c.charge = CHARGE; }
   c.usePrev = !!input.use;
   if (track.free) return;
   if (c.finish === null && c.progress >= w.laps * track.N) { c.finish = w.time; emit(w, 'finish', c); }
@@ -358,6 +371,8 @@ export function step(w, inputs, dt = STEP) {
   stepShots(w, dt);
 }
 
+/** Zderzenie z autem z innego urządzenia: tu zmienia się tylko nasze, tamto liczy u siebie jego gracz. */
+export function zderz(w, c, gosc) { if (c.safe <= 0) collide(w, c, { ...gosc, slot: -1 }); }
 function collide(w, a, b) {
   const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || 0.01, min = HIT_R * 2;
   if (d >= min || Math.abs(a.y - b.y) > 1.7) return;

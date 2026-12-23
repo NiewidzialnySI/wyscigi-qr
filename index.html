@@ -28,6 +28,13 @@
     <fieldset id="tracks" class="race"><legend>Trasa</legend></fieldset>
     <fieldset id="places" hidden><legend>Skąd ruszamy?</legend>
       <form id="ulicaform"><label for="ulica">Albo z wybranej ulicy</label><input id="ulica" type="text" list="ulice" autocomplete="off" placeholder="np. Gdańska"><button>Ustaw</button><p id="ulicawynik" role="status"></p></form></fieldset>
+    <section id="pokoj" hidden><h2>Jedź ze znajomymi</h2>
+      <p class="opis">Każdy gra na swoim telefonie albo komputerze, wszyscy w tym samym mieście.</p>
+      <label for="imie">Twoje imię</label><input id="imie" type="text" maxlength="14" autocomplete="off" placeholder="np. Ola">
+      <div id="pokojbez"><button id="pokojnowy" type="button">Utwórz pokój</button>
+        <form id="pokojform"><label for="pokojwpis">Albo wpisz kod znajomego</label><input id="pokojwpis" type="text" maxlength="8" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="6 znaków"><button>Dołącz</button></form><p id="pokojblad" role="status"></p></div>
+      <div id="pokojw" hidden><b id="pokojkod"></b><button id="pokojlink" type="button">Wyślij link</button><button id="pokojkoniec" type="button">Wyjdź</button><p id="pokojstan" role="status"></p><ul id="pokojludzie" aria-label="Osoby w pokoju"></ul></div>
+    </section>
     <fieldset id="kierowanie" class="row"><legend>Kierowanie</legend>
       <label><input type="radio" name="kier" value="palec" checked><span>Kciukiem</span></label>
       <label><input type="radio" name="kier" value="tilt"><span>Przechyłem</span></label>
@@ -53,6 +60,7 @@
       <dl>
         <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>jazda (także strzałki)</dd>
         <dt><kbd>Spacja</kbd></dt><dd>moc (strzałki: <kbd>Enter</kbd>)</dd>
+        <dt><kbd>Spacja</kbd> w skoku</dt><dd>skrzydła, potem turbo; hamulec je składa</dd>
         <dt>skręt + gaz + hamulec</dt><dd>drift</dd>
         <dt><kbd>C</kbd></dt><dd>następne auto (drugi gracz: <kbd>/</kbd>)</dd>
         <dt><kbd>M</kbd></dt><dd>mapa miasta</dd>
@@ -69,7 +77,7 @@
 <div id="planbox" role="dialog" aria-label="Mapa Bydgoszczy" hidden><canvas id="plan"></canvas><div id="planlegend"></div><div id="plantools"><button id="planplus" type="button" aria-label="Przybliż">+</button><button id="planminus" type="button" aria-label="Oddal">−</button><button id="planend" type="button">Zamknij (M)</button></div></div>
 <datalist id="ulice"></datalist>
 <form id="ulicabox" hidden><label for="cel">Na jaką ulicę?</label><input id="cel" type="text" list="ulice" autocomplete="off" placeholder="np. Fordońska"><button>Przenieś</button><button id="ulicanie" type="button">Anuluj</button><p id="ulicaerr" role="status"></p></form>
-<nav id="bar" aria-label="W trakcie jazdy"><button id="zmien" type="button" hidden>Auto <kbd>C</kbd></button><button id="jedz" type="button" hidden>Ulica <kbd>T</kbd></button><button id="mapa" type="button">Mapa <kbd>M</kbd></button><button id="pomoc" type="button">Klawisze <kbd>H</kbd></button><button id="quit" type="button" hidden>Zakończ</button></nav>
+<nav id="bar" aria-label="W trakcie jazdy"><button id="zmien" type="button" hidden>Auto <kbd>C</kbd></button><button id="jedz" type="button" hidden>Ulica <kbd>T</kbd></button><button id="ekipa" type="button" hidden>Do ekipy</button><button id="mapa" type="button">Mapa <kbd>M</kbd></button><button id="pomoc" type="button">Klawisze <kbd>H</kbd></button><button id="quit" type="button" hidden>Zakończ</button></nav>
 <div id="hint" hidden></div>
 <div id="dotyk"><div id="dkier" aria-label="Kierownica"><i></i></div><div id="dhamulec">Hamulec</div><div id="dmoc">Moc</div><div id="dgaz">Gaz</div></div>
 <div id="loading" role="status">Wczytuję Bydgoszcz…</div>

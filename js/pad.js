@@ -119,7 +119,7 @@ function receive(msg) {
   else if (msg.jam && !before?.jam) navigator.vibrate?.([40, 40, 40, 40, 40]);
   else if (msg.power && !before?.power) navigator.vibrate?.(45);
   $('use').textContent = msg.powerName ?? 'Moc'; $('use').dataset.p = msg.power ?? ''; $('use').classList.toggle('empty', !msg.power);
-  { const t = msg.fly ? 'W dół' : 'Hamulec'; if ($('brake').textContent !== t) $('brake').textContent = t; }
+  { const t = msg.fly ? 'W dół' : msg.wings ? 'Złóż' : 'Hamulec'; if ($('brake').textContent !== t) $('brake').textContent = t; }
   if (msg.phase === 'race') note = '';
   document.documentElement.style.setProperty('--me', msg.color);
   $('who').textContent = msg.name;
