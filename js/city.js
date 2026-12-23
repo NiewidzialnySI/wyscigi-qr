@@ -1,5 +1,6 @@
 // Budowa kafla Bydgoszczy w 3D: nawierzchnie, budynki, tory, zieleń, latarnie i zaparkowane auta.
 import * as THREE from 'three';
+import { bezOtworow, otwor } from './tunele.js';
 import { GRID, RAMP, TILE, height } from './miasto.js';
 import { FONT, box, canvasTex, merge, noiseCanvas, rng } from './models.js';
 import { facades } from './elewacje.js';
@@ -214,7 +215,7 @@ export function* buildTile(t, kit, { many, mat4, parked, clear, props }) {
   };
   const ground = (polys, mat, order, scale = 0, y = 0) => { // polys: wypukłe wielokąty [[x, z], …]
     const v = [], nr = [], uv = [], idx = [], parts = [];
-    for (const p of polys) drape(p, parts);
+    for (const q of polys) for (const p of bezOtworow(q)) drape(p, parts);
     for (const p of parts) {
       const n = v.length / 3; let area = 0;
       for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; area += a[0] * b[1] - b[0] * a[1]; }
@@ -259,7 +260,7 @@ export function* buildTile(t, kit, { many, mat4, parked, clear, props }) {
   /** Krawężnik wystający ponad jezdnię: bok, wierzch, bok. */
   const kerb = ls => {
     const v = [], idx = [], H = 0.2, W = 0.24;
-    for (const l of ls) for (const [ax, ay, az, bx, by, bz] of along(l)) { const d = Math.hypot(bx - ax, bz - az); if (d < 0.05) continue; const nx = -(bz - az) / d * W, nz = (bx - ax) / d * W, n = v.length / 3; for (const [e, h] of [[1, -0.05], [0.9, H], [-0.9, H], [-1, -0.05]]) v.push(ax + nx * e - cx, ay + h, az + nz * e - cz, bx + nx * e - cx, by + h, bz + nz * e - cz); for (let k = 0; k < 6; k += 2) idx.push(n + k, n + k + 1, n + k + 3, n + k, n + k + 3, n + k + 2); }
+    for (const l of ls) for (const [ax, ay, az, bx, by, bz] of along(l)) { const d = Math.hypot(bx - ax, bz - az); if (d < 0.05) continue; const nx = -(bz - az) / d * W, nz = (bx - ax) / d * W, n = v.length / 3; if (otwor((ax + bx) / 2, (az + bz) / 2)) continue; for (const [e, h] of [[1, -0.05], [0.9, H], [-0.9, H], [-1, -0.05]]) v.push(ax + nx * e - cx, ay + h, az + nz * e - cz, bx + nx * e - cx, by + h, bz + nz * e - cz); for (let k = 0; k < 6; k += 2) idx.push(n + k, n + k + 1, n + k + 3, n + k, n + k + 3, n + k + 2); }
     mesh(v, idx, kit.kerb, { lim: 260 });
   };
   const F = kit.flat, S = k => kit.G[k][0], town = Math.hypot(cx - 200, cz + 900) < 2600;

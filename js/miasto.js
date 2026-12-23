@@ -1,4 +1,5 @@
 // Dane całej Bydgoszczy w kaflach 500 m: wczytywanie, kolizje, woda, nazwy ulic. Bez DOM i three.js.
+import { tunel, ulozTunele } from './tunele.js';
 import { KAFLE, ULICE } from './miasto-dane.js';
 
 export const K = 2, TILE = 1000; // 1 m = 2 jednostki
@@ -72,6 +73,7 @@ let ter = null, tx0 = 0, tz0 = 0, tw = 0, th = 0;
 export async function loadTerrain(read = () => fetch(new URL('../miasto/teren.bin', import.meta.url), { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(`Teren: ${r.status}`); return r.arrayBuffer(); })) {
   if (ter) return; const d = new Int16Array(await new Response(new Blob([await read()]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); [tx0, tz0, tw, th] = d; ter = d.subarray(4);
   for (let j = 0; j < th; j++) for (let i = 1, o = j * tw; i < tw; i++) ter[o + i] += ter[o + i - 1]; // w pliku są różnice
+  ulozTunele(place, height);
 }
 /* ---------- mosty nad ziemią, schody i skocznie ---------- */
 let extra = () => [];
@@ -125,6 +127,9 @@ export function height(x, z) {
   if (f + g <= 1) { const a = ter[o]; return (a + (b - a) * f + (c - a) * g) / 50; }
   const e = ter[o + tw + 1]; return (e + (c - e) * (1 - f) + (b - e) * (1 - g)) / 50;
 }
+
+/** Podłoże pod autem na wysokości y: w przejściu podziemnym jego podłoga, wszędzie indziej grunt. */
+export const grunt = (x, z, y) => tunel(x, z, y) ?? height(x, z);
 
 const tiles = new Map();
 export const exists = (tx, tz) => KAFLE.has(`${tx}_${tz}`);

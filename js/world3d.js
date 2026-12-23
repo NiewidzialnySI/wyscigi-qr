@@ -1,6 +1,8 @@
 // Scena: niebo, światło, wczytywane na bieżąco miasto oraz oprawa wyścigu (bandy, brama, skrzynki).
 import * as THREE from 'three';
 import { SPACING, pointAt, rampHeight } from './tracks.js';
+import { makePodziemia } from './podziemia.js';
+import { otwor, wlaczTunele } from './tunele.js';
 import { TILE, exists, forget, height, loadTile } from './miasto.js';
 import { FONT, box, canvasTex, merge } from './models.js';
 import { buildTile, cityKit } from './city.js';
@@ -54,6 +56,7 @@ function skyMaterial(t) {
 
 export function buildWorld(track, renderer, { pora = track.sky, pogoda = 'sucho' } = {}) {
   let warunki = POGODY[pogoda], opis = pogoda, godzina = 8, krok = -1; const niebo = () => zPogoda(pora === 'zmienna' ? oGodzinie(godzina) : THEMES[pora], opis), T = { ...niebo() }, scene = new THREE.Scene(), H = track.half, updates = [], garbage = [];
+  wlaczTunele(!!track.free); if (track.free) scene.add(makePodziemia(height));
   scene.fog = new THREE.Fog(...T.fog); if (TELEFON) { scene.fog.far = Math.min(scene.fog.far, 640); scene.fog.near = Math.min(scene.fog.near, 260); }
 
   /* ---------- niebo i światło ---------- */
@@ -110,7 +113,7 @@ export function buildWorld(track, renderer, { pora = track.sky, pogoda = 'sucho'
   const dist = (x, z) => { let d = 1e9; for (let i = 0; i < track.pts.length; i += 2) d = Math.min(d, (track.pts[i].x - x) ** 2 + (track.pts[i].z - z) ** 2); return Math.sqrt(d); };
 
   /* ---------- miasto w kaflach ---------- */
-  const kit = cityKit(std), shown = new Map(), tools = { many, mat4, parked, props, clear: (x, z) => track.free || dist(x, z) > H + 4 };
+  const kit = cityKit(std), shown = new Map(), tools = { many, mat4, parked, props, clear: (x, z) => track.free ? !otwor(x, z) : dist(x, z) > H + 4 };
   const shared = new Set([...RODZAJE.filter(k => k.body).map(k => wholeCar(k.body)), kit.crown, kit.trunk, kit.spruce, kit.pine, kit.mast, kit.cross, kit.lamp, kit.head, kit.poolGeo, kit.tread, kit.pillar, ...signShared(kit.signs), ...kit.shops.shared(), ...mebleShared(kit.meble), ...podworkaShared(kit.podworka)]);
   kit.noc(T.noc); updates.push(t => kit.water.bumpMap.offset.set(t * 0.03, t * 0.02));
   updates.push(t => blink(kit.signs, t)); const ruch = track.free && airport() ? makeRuch(scene, std, { many, mat4, grass: kit.flat.lawn }) : null; let traffic = null, was = 0;

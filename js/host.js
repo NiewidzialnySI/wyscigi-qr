@@ -8,7 +8,8 @@ import { atFuel, loadSklepy, shopWalls } from './sklepy.js';
 import { loadMeble, mebleWalls } from './meble-dane.js';
 import { loadPodworka, podworkaWalls } from './podworka-dane.js';
 import { ZNAKI, drawPin } from './znaki.js';
-import { MIEJSCA, height, inBuilding, loadDrzewa, loadParkingi, loadPlace, loadTerrain, loadThings, place, street, setExtra, tileAt } from './miasto.js';
+import { podZiemia, wSrodku, wolne } from './tunele.js';
+import { MIEJSCA, grunt, height, inBuilding, loadDrzewa, loadParkingi, loadPlace, loadTerrain, loadThings, place, street, setExtra, tileAt } from './miasto.js';
 import { AUTA, PIESZO, auto, nextAuto } from './auta.js';
 import { createTraffic, loadDrogi } from './ulica.js';
 import { migacz } from './migacz.js';
@@ -414,7 +415,7 @@ function pokojKlatka(dt) {
   for (const [k, g] of ekipa.goscie) {
     let m = modele.get(k); if (m && (m.auto !== g.auto || m.imie !== g.imie)) { m.model.root.removeFromParent(); m.model.dispose(); modele.delete(k); m = null; }
     if (!m) { const zajete = new Set([...racers.map(r => r.color), ...[...modele.values()].map(q => q.color)]), color = COLORS.find(c => !zajete.has(c)) ?? COLORS[modele.size % COLORS.length], kind = auto(g.auto); m = { auto: g.auto, imie: g.imie, color, model: makeCar(color, g.imie, modele.size + 2, kind) }; m.model.beam.visible = false; m. stage.scene.add(m.model.root); modele.set(k, m); }
-    g.color = m.color; g.car.spec = g.car.robot ? PIESZO : auto(g.auto).spec; g.car.hop = g.car.y - height(g.car.x, g.car.z); m.model.pose(g.car, g.car.a, dt, clock); if (stage.world.theme.noc < 0.3) m.model.beam.visible = false; trail({ car: g.car });
+    g.color = m.color; g.car.spec = g.car.robot ? PIESZO : auto(g.auto).spec; g.car.hop = g.car.y - grunt(g.car.x, g.car.z, g.car.y); m.model.pose(g.car, g.car.a, dt, clock); if (stage.world.theme.noc < 0.3) m.model.beam.visible = false; trail({ car: g.car });
   }
 }
 /** Przenosi gracza na ulicę obok kolejnej osoby z pokoju. */
@@ -462,11 +463,12 @@ function chase(p, pos, dt) {
   k.back += ((c.wings ? 11 + v * 0.02 : fly ? (fly === 'samolot' ? 14 : 8.5) + v * 0.02 : c.robot ? 11 + v * 0.03 : phase === 'count' ? 6.6 + countdown * 1.6 : 7.4 + v * 0.018 + (c.boost > 0 ? 1.4 : 0) + Math.min(5, (c.hop ?? 0) * 0.35)) - k.back) * alpha(4, dt);
   k.fov += (62 + Math.min(1, v / 80) * 16 + (c.boost > 0 ? 9 : 0) - k.fov) * alpha(5, dt);
   k.shake = Math.max(0, k.shake - dt * 2.2);
-  if (sim.track.free && (c.hop ?? 0) < 14) for (let d = 1.5; d < k.back; d += 1.2) if (inBuilding(pos.x - Math.cos(k.a) * (d + 0.8), pos.z - Math.sin(k.a) * (d + 0.8))) { k.back = Math.max(2.4, d); break; } // kamera nie wjeżdża w ściany
-  if (sim.traffic) for (let d = 3; d < k.back + 1; d += 1.2) if (sim.traffic.contact(pos.x - Math.cos(k.a) * d, pos.y + 1, pos.z - Math.sin(k.a) * d, 0.8)) { k.back = Math.max(3, d - 1); break; } // ani w auto stojące z tyłu
+  const dol = sim.track.free && podZiemia(pos.x, pos.z, pos.y); if (dol) for (let d = 1; d < k.back; d += 0.6) { const X = pos.x - Math.cos(k.a) * (d + 0.7), Z = pos.z - Math.sin(k.a) * (d + 0.7); if (!wolne(X, Z)) { k.back = Math.max(2.2, d); break; } } // w przejściu kamera zostaje między ścianami
+  if (sim.track.free && !dol && (c.hop ?? 0) < 14) for (let d = 1.5; d < k.back; d += 1.2) if (inBuilding(pos.x - Math.cos(k.a) * (d + 0.8), pos.z - Math.sin(k.a) * (d + 0.8))) { k.back = Math.max(2.4, d); break; } // kamera nie wjeżdża w ściany
+  if (sim.traffic && !dol) for (let d = 3; d < k.back + 1; d += 1.2) if (sim.traffic.contact(pos.x - Math.cos(k.a) * d, pos.y + 1, pos.z - Math.sin(k.a) * d, 0.8)) { k.back = Math.max(3, d - 1); break; } // ani w auto stojące z tyłu
   const s = k.shake * k.shake * 0.7, j = () => (Math.random() - 0.5) * s;
   const x = pos.x - Math.cos(k.a) * k.back, z = pos.z - Math.sin(k.a) * k.back;
-  k.cam.position.set(x + j(), Math.max(k.y + (fly === 'samolot' ? 4.6 : c.robot ? 5.6 : 3.1), stage.world.terrain(x, z) + 2.3) + j(), z + j());
+  k.cam.position.set(x + j(), Math.max(k.y + (fly === 'samolot' ? 4.6 : dol ? 3 : c.robot ? 5.6 : 3.1), dol && wSrodku(x, z) ? -1e9 : (dol ? grunt(x, z, k.y) : stage.world.terrain(x, z)) + 2.3) + j(), z + j());
   k.cam.fov = k.fov; k.cam.lookAt(pos.x + Math.cos(k.a) * 6, k.y + (fly === 'samolot' ? 2.4 : c.robot ? 3.2 : 1.3) + k.tilt, pos.z + Math.sin(k.a) * 6);
   return k.cam;
 }

@@ -1,6 +1,7 @@
 // Fizyka wyścigu, moce i boty. Bez DOM i three.js.
 import { SPACING, clamp, groundAt, pointAt, project } from './tracks.js';
-import { bridge, height, inBuilding, inWater, ramp, roof, outside, touch, wallOn, wayOut } from './miasto.js';
+import { podZiemia, sciana, tunele, wSrodku, wlaczTunele } from './tunele.js';
+import { bridge, grunt, height, inBuilding, inWater, ramp, roof, outside, touch, wallOn, wayOut } from './miasto.js';
 import { strike } from './ruch.js';
 import { parkedKind } from './ulica.js';
 
@@ -32,6 +33,7 @@ export function createCar(track, slot, bot = null, at = null) {
 }
 
 export function createWorld(track, laps, rng = Math.random) {
+  wlaczTunele(!!track.free);
   return {
     track, laps, rng, time: 0, cars: [], shots: [], events: [],
     boxes: track.items.map(b => ({ ...b, ...pointAt(track, b.s, b.lat), wait: 0 })),
@@ -212,7 +214,7 @@ function stepCar(w, c, input, dt) {
   let u = c.vx * Math.cos(c.a) + c.vz * Math.sin(c.a), s = -c.vx * Math.sin(c.a) + c.vz * Math.cos(c.a);
   const before = u, cx = Math.cos(c.a) * 1.4, cz = Math.sin(c.a) * 1.4;
   // Pochylenie ulicy: wzdłuż auta i w poprzek
-  const soil = (x, z) => { const t = height(x, z); return (track.free && bridge(x, z, Math.max(t, c.y))?.y) || t; };
+  const soil = (x, z) => { const t = track.free ? grunt(x, z, c.y) : height(x, z); return (track.free && bridge(x, z, Math.max(t, c.y))?.y) || t; };
   const climb = Math.atan((soil(c.x + cx, c.z + cz) - soil(c.x - cx, c.z - cz)) / 2.8), bank = Math.atan((soil(c.x - cz, c.z + cx) - soil(c.x + cz, c.z - cx)) / 2.8);
   if (!c.air) {
     // Hamulec w ciasnym skręcie przy prędkości zrywa tył, jak ręczny
@@ -242,19 +244,22 @@ function stepCar(w, c, input, dt) {
   else if (!c.bot) { c.yaw += (c.steer * 1.7 - c.yaw) * Math.min(1, dt * 5); c.a = wrap(c.a + c.yaw * dt); } // w locie można obrócić auto i wylądować bokiem
   const push = clamp((u - before) / dt / 60, -1, 1);
   const px = c.x, pz = c.z; c.x += c.vx * dt; c.z += c.vz * dt;
-  if (track.free && Math.abs(c.vx) + Math.abs(c.vz) > 30) { const f = wallOn(px, pz, c.x, c.z, Math.max(0, c.y - height(c.x, c.z))); if (f !== null) { const k = Math.max(0, f - 0.3); c.x = px + (c.x - px) * k; c.z = pz + (c.z - pz) * k; } } // szybkie auto nie przeskakuje przez ścianę
+  const dol = track.free && podZiemia(px, pz, c.y); // w przejściu podziemnym: nic z powierzchni nas nie dotyczy
+  if (track.free && !dol && Math.abs(c.vx) + Math.abs(c.vz) > 30) { const f = wallOn(px, pz, c.x, c.z, Math.max(0, c.y - height(c.x, c.z))); if (f !== null) { const k = Math.max(0, f - 0.3); c.x = px + (c.x - px) * k; c.z = pz + (c.z - pz) * k; } } // szybkie auto nie przeskakuje przez ścianę
 
-  let hop = 0, land = height(c.x, c.z); // wysokość skoczni nad ulicą i samej ulicy
+  let hop = 0, land = track.free ? grunt(c.x, c.z, c.y) : height(c.x, c.z); // wysokość skoczni nad ulicą i samej ulicy
   if (track.free) {
+    for (let k = 0; k < 2; k++) for (const e of [0.95, -0.95, 0]) { const q = sciana(c.x + Math.cos(c.a) * e, c.z + Math.sin(c.a) * e, 0.95, c.y); if (!q) continue; c.x += q.nx * q.deep; c.z += q.nz * q.deep; bounce(w, c, q.nx, q.nz); c.a = wrap(c.a + (Math.cos(c.a) * q.nz - Math.sin(c.a) * q.nx) * Math.sign(e) * Math.min(0.05, q.deep * 0.3)); }
+    if (dol) { land = grunt(c.x, c.z, c.y); if (c.vy > 0 && wSrodku(c.x, c.z) && land < tunele.podloga + 0.1 && c.y > land + 3.4) c.vy = -2; }
     const d = bridge(c.x, c.z, c.y), high = d && d.y - land > 1.5;
     if (d) {
       const over = Math.abs(d.lat) - d.half + 1; land = Math.max(land, d.y);
       if (high && over > 0 && c.y < d.y + 2) { const e = Math.sign(d.lat); c.x -= d.nx * e * over; c.z -= d.nz * e * over; bounce(w, c, -d.nx * e, -d.nz * e); } // bariera na moście
-    } else hop = ramp(c.x, c.z);
+    } else hop = dol ? 0 : ramp(c.x, c.z);
     if (hop - c.hop > 0.6 && !c.air) hop = Math.min(hop, c.hop);
     c.deck = !!high;
-    const top = c.hop > 2.5 ? roof(c.x, c.z) : null; if (top !== null && c.y > top - 1.6) land = Math.max(land, top); // da się wylądować na dachu
-    if (!high) for (let k = 0; k < 3; k++) { // dwa koła: przód i tył auta
+    const top = !dol && c.hop > 2.5 ? roof(c.x, c.z) : null; if (top !== null && c.y > top - 1.6) land = Math.max(land, top); // da się wylądować na dachu
+    if (!high && !dol) for (let k = 0; k < 3; k++) { // dwa koła: przód i tył auta
       let hit = null;
       for (const e of [0.95, 0, -0.95]) { const q = touch(c.x + Math.cos(c.a) * e, c.z + Math.sin(c.a) * e, 0.95, Math.max(0, c.y - height(c.x, c.z))); if (q && (!hit || q.deep > hit.deep)) hit = { ...q, e }; }
       if (!hit) break;
@@ -262,7 +267,7 @@ function stepCar(w, c, input, dt) {
       c.x += hit.nx * hit.deep; c.z += hit.nz * hit.deep; bounce(w, c, hit.nx, hit.nz);
       c.a = wrap(c.a + (Math.cos(c.a) * hit.nz - Math.sin(c.a) * hit.nx) * Math.sign(hit.e || 1) * (hit.e ? 1 : 0) * Math.min(0.05, hit.deep * 0.3));
     }
-    if (!high && inBuilding(c.x, c.z)) { const y = roof(c.x, c.z); if (y !== null && c.y < y - 1.6) { const ok = !inBuilding(px, pz) ? [px, pz] : wayOut(c.x, c.z); if (!ok) { respawn(w, c); return; } c.x = ok[0]; c.z = ok[1]; c.vx *= -0.2; c.vz *= -0.2; } } // auto nigdy nie zostaje w środku budynku
+    if (!high && !dol && inBuilding(c.x, c.z)) { const y = roof(c.x, c.z); if (y !== null && c.y < y - 1.6) { const ok = !inBuilding(px, pz) ? [px, pz] : wayOut(c.x, c.z); if (!ok) { respawn(w, c); return; } c.x = ok[0]; c.z = ok[1]; c.vx *= -0.2; c.vz *= -0.2; } } // auto nigdy nie zostaje w środku budynku
     for (const e of w.traffic ? [0.95, 0, -0.95] : []) { // auta z ulicy i te już rozbite
       const q = w.traffic.contact(c.x + Math.cos(c.a) * e, c.y, c.z + Math.sin(c.a) * e, 0.95); if (!q) continue; const o = q.car, M = c.mass ?? 1, m = o.kind.m;
       const vn = (c.vx - o.vx) * q.nx + (c.vz - o.vz) * q.nz; c.x += q.nx * q.deep; c.z += q.nz * q.deep; if (vn >= 0) continue;
@@ -278,7 +283,7 @@ function stepCar(w, c, input, dt) {
         if (vn < -24 && !c.air) { c.spin = Math.max(c.spin, 1.1); c.vy = Math.min(11, -vn * 0.16); c.y += 0.5; c.air = true; c.airTime = 0; } // mocne uderzenie wyrzuca auto
       }
     }
-    if (!high && c.hop < 0.5 && inWater(c.x, c.z)) { emit(w, 'fall', c); respawn(w, c); return; }
+    if (!high && !dol && c.hop < 0.5 && inWater(c.x, c.z)) { emit(w, 'fall', c); respawn(w, c); return; }
     if (outside(c.x, c.z)) { respawn(w, c); return; }
     if ((c.homeWait -= dt) <= 0 && Math.abs(u) > 6 && !touch(c.x, c.z, 2.4)) { c.homeWait = 1.2; c.home = [c.home[1], { x: c.x, y: c.y, z: c.z, a: c.a }]; }
   } else {

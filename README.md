@@ -100,3 +100,7 @@ Na urządzeniu dotykowym strona główna sama włącza sterowanie na ekranie (`j
 ## Pogoda, pora dnia i trasy
 
 `P` zmienia pogodę (sucho, deszcz, śnieg, gołoledź) razem z przyczepnością, `N` porę dnia. Trasy wyścigów biegną po prawdziwych jezdniach; układa je `node tools/trasy.mjs --zapisz`.
+
+## Podziemie pod Rondem Jagiellonów
+
+Układ korytarzy i dziesięć zejść pochodzi z OpenStreetMap (`js/tunele.js`), tak samo jak sklepy z poziomu −1. Schodami da się zjechać autem. Wygląd ścian i podłogi jest umowny. Test: `node --test test/tunele.test.js`.

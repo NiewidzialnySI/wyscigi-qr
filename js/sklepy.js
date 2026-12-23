@@ -6,9 +6,17 @@ import { FONT, box, canvasTex, merge } from './models.js';
 /** Punkty bez nazwy na mapie (sama branża). Bez szyldu, bo „FRYZJER” na ścianie wygląda jak zmyślony. */
 const BEZ_NAZWY = new Set('SKLEP MARKET FRYZJER PIEKARNIA KWIATY MIĘSO ALKOHOLE ODZIEŻ OPTYK KOSMETYKA KIOSK PRASA WARSZTAT CZĘŚCI WARZYWA DROGERIA OBUWIE KSIĘGARNIA ZOOLOGICZNY JUBILER ROWERY OPONY PRALNIA CUKIERNIA MEBLE NARZĘDZIA AUTA TATUAŻ KSERO TYTOŃ TELEFONY ELEKTRONIKA MASAŻ ZABAWKI PAPIERNICZY UPOMINKI KOMPUTERY MATERACE FARBY DOM TKANINY KLUCZE KRAWIEC KRAWCOWA OGRÓD HURTOWNIA LOMBARD POGRZEBY PERFUMERIA RYBY SŁODYCZE E-PAPIEROSY BAR RESTAURACJA KAWIARNIA PUB LODY KANTOR KLUB KASYNO BANK SIŁOWNIA ELEKTRYK HYDRAULIK STOLARZ SZEWC FOTOGRAF SZKLARZ DRUKARNIA TAPICER ŚLUSARZ ZEGARMISTRZ SERWIS ADWOKAT NOTARIUSZ UBEZPIECZENIA NIERUCHOMOŚCI ARCHITEKT PRACA DENTYSTA WETERYNARZ'.split(' ').concat('BIURO PODRÓŻY', 'ODZIEŻ UŻYWANA', 'BIURO RACHUNKOWE', 'NAUKA JAZDY'));
 let store = null;
+/** Sklepy z poziomu −1 pod Rondem Jagiellonów: stoją w ścianach przejścia, a nie na środku ronda. */
+export const podziemne = [], podRondem = p => p[0] > 940 && p[0] < 1070 && p[1] > -325 && p[1] < -230;
+/** Witryna w przejściu: kaseton z nazwą, oświetlone półki i drzwi. */
+export const witryna = (nazwa, i) => canvasTex(512, 400, (g, w, h) => {
+  g.fillStyle = '#23262a'; g.fillRect(0, 0, w, h); kaseton(g, 6, 6, w - 12, 78, nazwa); const r = k => { const s = Math.sin((i + 1) * 91.7 + k * 47.3) * 9731; return s - Math.floor(s); };
+  for (const [x, ww] of [[12, 300], [404, 96]]) { const q = g.createLinearGradient(0, 96, 0, h); q.addColorStop(0, '#fff3d6'); q.addColorStop(1, '#a8927040'); g.fillStyle = '#8d7a5e'; g.fillRect(x, 96, ww, h - 108); g.fillStyle = q; g.fillRect(x, 96, ww, h - 108); for (let y = 0; y < 4; y++) { const Y = 158 + y * 62; for (let u = x + 5; u < x + ww - 14;) { const b = 9 + r(u + y * 7) * 16, t = 20 + r(u * 3 + y) * 24; g.fillStyle = `hsl(${Math.round(r(u + y * 13) * 360)} ${25 + r(u) * 35}% ${38 + r(u * 5) * 34}%)`; g.fillRect(u, Y - t, Math.min(b, x + ww - 6 - u), t); u += b + 2; } g.fillStyle = '#4a3f31'; g.fillRect(x, Y, ww, 5); } }
+  g.fillStyle = '#3a3f45'; g.fillRect(318, 96, 80, h - 96); g.fillStyle = '#cdbf9f'; g.fillRect(326, 104, 64, h - 112); g.fillStyle = '#d9dde0'; g.fillRect(380, 230, 6, 46); g.fillStyle = 'rgba(255,255,255,.14)'; g.beginPath(); g.moveTo(60, 96); g.lineTo(130, 96); g.lineTo(60, h); g.lineTo(-10, h); g.fill();
+});
 export async function loadSklepy(read = () => fetch(new URL('../miasto/sklepy.json', import.meta.url), { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(`Sklepy: ${r.status}`); return r.json(); })) {
   if (store) return; const d = await read(), t = new Map(), at = p => { const k = `${Math.floor(p[0] / 1000)}_${Math.floor(p[1] / 1000)}`; if (!t.has(k)) t.set(k, { signs: [], lockers: [], fuel: [], totems: [], kiosks: [] }); return t.get(k); };
-  for (const k of ['signs', 'lockers', 'fuel', 'totems', 'kiosks']) for (const p of (d[k] ?? []).filter(p => k === 'signs' ? !BEZ_NAZWY.has(p[4]) : k !== 'totems' || Math.hypot(p[0] - 150, p[1] + 700) > 1900)) at(p)[k].push(p); store = t;
+  for (const k of ['signs', 'lockers', 'fuel', 'totems', 'kiosks']) for (const p of (d[k] ?? []).filter(p => k === 'signs' ? !BEZ_NAZWY.has(p[4]) : k !== 'totems' || Math.hypot(p[0] - 150, p[1] + 700) > 1900)) k === 'kiosks' && podRondem(p) ? podziemne.push(p[4]?.trim() ? p : [...p.slice(0, 4), 'SKLEP']) : at(p)[k].push(p); store = t;
 }
 // Ikony na szyldach i na semaforach wystających ze ściany
 const IKONA = { K: '🥙', P: '🍕', B: '🍔', S: '🍣', C: '☕', L: '🍦', R: '🍽️', U: '🍺', A: '✚', F: '✂️', W: '🥐', Q: '💐' }, LITERY = Object.keys(IKONA);
