@@ -47,6 +47,7 @@
       <label><input type="radio" name="keyboard" value="2"><span>2</span></label>
     </fieldset>
     <fieldset id="auta" class="chips"><legend>Auto</legend></fieldset>
+    <button id="garazmenu" type="button">Garaż: lakier, LED-y i kolor nitro</button>
     <fieldset class="row race"><legend>Okrążenia</legend>
       <label><input type="radio" name="laps" value="1"><span>1</span></label>
       <label><input type="radio" name="laps" value="2" checked><span>2</span></label>
@@ -65,11 +66,16 @@
         <dt><kbd>Spacja</kbd> w skoku</dt><dd>skrzydła, potem turbo; hamulec je składa</dd>
         <dt>skręt + gaz + hamulec</dt><dd>drift</dd>
         <dt><kbd>C</kbd></dt><dd>następne auto (drugi gracz: <kbd>/</kbd>)</dd>
+        <dt><kbd>1</kbd>–<kbd>6</kbd></dt><dd>biegi: im niższy, tym wolniej jedzie; <kbd>0</kbd> automat</dd>
+        <dt><kbd>J</kbd></dt><dd>trasa skąd–dokąd</dd>
+        <dt><kbd>K</kbd></dt><dd>auto jedzie samo albo Ty</dd>
+        <dt><kbd>B</kbd></dt><dd>garaż: lakier, LED-y, nitro</dd>
         <dt><kbd>M</kbd></dt><dd>mapa miasta</dd>
-        <dt><kbd>L</kbd></dt><dd>LED-y pod autem</dd>
+        <dt><kbd>L</kbd></dt><dd>następny efekt LED</dd>
         <dt><kbd>O</kbd></dt><dd>otwórz lub zamknij drzwi</dd>
         <dt><kbd>V</kbd></dt><dd>widok z kabiny</dd>
-        <dt><kbd>R</kbd></dt><dd>auto „Robot” zmienia się w robota</dd>
+        <dt><kbd>R</kbd></dt><dd>auto „Robot” zmienia się w robota; <kbd>Spacja</kbd> skok, przytrzymana: lot</dd>
+        <dt><kbd>F</kbd> <kbd>G</kbd></dt><dd>robot: cios i laser, burzą nawet bloki</dd>
         <dt><kbd>P</kbd></dt><dd>pogoda: sucho, deszcz, śnieg, gołoledź</dd>
         <dt><kbd>N</kbd></dt><dd>pora dnia</dd>
         <dt><kbd>T</kbd></dt><dd>przenieś na ulicę</dd>
@@ -82,13 +88,16 @@
   <button id="go" disabled>Czekam na graczy</button>
 </aside>
 <a id="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">Mapa: © autorzy OpenStreetMap, Overture Maps, dane i drzewa 3D GUGiK (geoportal.gov.pl, CC BY 4.0), Bank Danych o Lasach, rozkłady ZDMiKP i PKP PLK</a>
-<div id="planbox" role="dialog" aria-label="Mapa Bydgoszczy" hidden><canvas id="plan"></canvas><div id="planlegend"></div><div id="plantools"><button id="planplus" type="button" aria-label="Przybliż">+</button><button id="planminus" type="button" aria-label="Oddal">−</button><button id="planend" type="button">Zamknij (M)</button></div></div>
-<datalist id="ulice"></datalist>
+<div id="planbox" role="dialog" aria-label="Mapa Bydgoszczy" hidden><canvas id="plan"></canvas><div id="planlegend"></div><div id="plancel" hidden><b id="planopis"></b><span id="planile"></span><button id="planjedz" type="button">Ruszam</button><button id="plansam" type="button">Poprowadzę sam</button></div><div id="plantools"><button id="planplus" type="button" aria-label="Przybliż">+</button><button id="planminus" type="button" aria-label="Oddal">−</button><button id="planend" type="button">Zamknij (M)</button></div></div>
+<datalist id="ulice"></datalist><datalist id="miejsca"></datalist>
+<div id="garaz" role="dialog" aria-label="Garaż" hidden></div>
+<form id="trasabox" class="okno" hidden><h2>Dokąd jedziemy?</h2><label for="skad">Skąd</label><input id="skad" type="text" list="miejsca" autocomplete="off" placeholder="Tu, gdzie stoi auto"><label for="dokad">Dokąd</label><input id="dokad" type="text" list="miejsca" autocomplete="off" placeholder="np. Myślęcinek albo Gdańska" required>
+  <label class="ptaszek"><input id="ktoauto" type="checkbox" checked> Auto jedzie samo</label><p id="trasaerr" role="status"></p><button id="trasajedz">Pokaż trasę</button><button id="trasakoniec" type="button" hidden>Zakończ trasę</button><button id="trasanie" type="button">Anuluj</button><p class="opis">Cel możesz też wskazać na mapie (M).</p></form>
 <form id="ulicabox" hidden><label for="cel">Na jaką ulicę?</label><input id="cel" type="text" list="ulice" autocomplete="off" placeholder="np. Fordońska"><button>Przenieś</button><button id="ulicanie" type="button">Anuluj</button><p id="ulicaerr" role="status"></p></form>
-<nav id="bar" aria-label="W trakcie jazdy"><button id="zmien" type="button" hidden>Auto <kbd>C</kbd></button><button id="jedz" type="button" hidden>Ulica <kbd>T</kbd></button><button id="ekipa" type="button" hidden>Do ekipy</button><button id="mapa" type="button">Mapa <kbd>M</kbd></button><button id="wiecej" type="button" aria-expanded="false">Więcej</button><button id="pomoc" type="button">Klawisze <kbd>H</kbd></button><button id="quit" type="button" hidden>Zakończ</button></nav>
-<div id="wiecejbox" hidden><button type="button" data-sprzet="led">LED-y <kbd>L</kbd></button><button type="button" data-sprzet="drzwi">Drzwi <kbd>O</kbd></button><button type="button" data-sprzet="widok">Kabina <kbd>V</kbd></button><button type="button" data-sprzet="robot">Robot <kbd>R</kbd></button><button id="aura" type="button">Pogoda <kbd>P</kbd></button><button id="doba" type="button">Pora dnia <kbd>N</kbd></button></div>
+<nav id="bar" aria-label="W trakcie jazdy"><button id="zmien" type="button" hidden>Auto <kbd>C</kbd></button><button id="jedz" type="button" hidden>Ulica <kbd>T</kbd></button><button id="trasa" type="button" hidden>Trasa <kbd>J</kbd></button><button id="ekipa" type="button" hidden>Do ekipy</button><button id="mapa" type="button">Mapa <kbd>M</kbd></button><button id="wiecej" type="button" aria-expanded="false">Więcej</button><button id="pomoc" type="button">Klawisze <kbd>H</kbd></button><button id="quit" type="button" hidden>Zakończ</button></nav>
+<div id="wiecejbox" hidden><button id="garazbtn" type="button">Garaż <kbd>B</kbd></button><button type="button" data-sprzet="autopilot">Auto jedzie <kbd>K</kbd></button><button type="button" data-sprzet="led">LED-y <kbd>L</kbd></button><button type="button" data-sprzet="drzwi">Drzwi <kbd>O</kbd></button><button type="button" data-sprzet="widok">Kabina <kbd>V</kbd></button><button type="button" data-sprzet="robot">Robot <kbd>R</kbd></button><button id="aura" type="button">Pogoda <kbd>P</kbd></button><button id="doba" type="button">Pora dnia <kbd>N</kbd></button></div>
 <div id="hint" hidden></div>
-<div id="dotyk"><div id="dkier" aria-label="Kierownica"><i></i></div><div id="dhamulec">Hamulec</div><div id="dmoc">Moc</div><div id="dgaz">Gaz</div></div>
+<div id="dotyk"><div id="dkier" aria-label="Kierownica"><i></i></div><div id="dakcja1">Bieg −</div><div id="dakcja2">Bieg +</div><div id="dhamulec">Hamulec</div><div id="dmoc">Moc</div><div id="dgaz">Gaz</div></div>
 <div id="loading" role="status">Wczytuję Bydgoszcz…</div>
 <script src="vendor/peerjs.min.js"></script>
 <script src="vendor/qrcode.js"></script>

@@ -35,9 +35,10 @@ export function drogaPod(x, z, a, was = null, y = null) {
   return best && finish(best);
 }
 const finish = b => { b.left = b.e.len - b.s; b.node = b.dir > 0 ? b.e.b : b.e.a; b.mark = b.e.marks[b.dir > 0 ? 1 : 0]; b.stop = b.mark === 2; return b; };
-const lanes = e => Math.max(1, Math.round((e.one ? e.w : e.w / 2) / 6.8));
+export const czerwone = (now, g) => RED((now + g * 12) % 24);
+export const lanes = e => Math.max(1, Math.round((e.one ? e.w : e.w / 2) / 6.8));
 /** Punkty pasa ruchu: oś ulicy przesunięta w prawo od kierunku jazdy, przycięta przy skrzyżowaniach. */
-function lane(e, dir, n) {
+export function lane(e, dir, n) {
   const p = dir > 0 ? e.p : [...e.p].reverse(), L = lanes(e), off = e.one ? (Math.min(n, L - 1) + 0.5 - L / 2) * e.w / L : (Math.min(n, L - 1) + 0.5) * e.w / 2 / L, o = [];
   const cut = Math.min(e.len * 0.35, e.w / 2 + 4); let run = 0;
   for (let i = 0; i < p.length; i++) {

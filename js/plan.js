@@ -4,11 +4,14 @@ import { clock, lineMap } from './ruch.js';
 
 const PLAN = { x: -21200, z: -22200, k: 16 }; // róg obrazka i jednostki na piksel, z tools/plan.py
 const cv = document.getElementById('plan'), g = cv.getContext('2d'), box = document.getElementById('planbox'), img = new Image();
-let cam = null, cars = () => [], timer = 0;
+let cam = null, cars = () => [], timer = 0, trasa = () => null, wybor = null, punktCelu = null;
+/** Trasa do narysowania: funkcja zwracająca { pts, od, do } albo null. Kliknięcie w mapę woła f(x, z, nazwa). */
+export const ustawTrase = (f, klik) => { trasa = f; wybor = klik; };
+export function pokazTrase() { const t = trasa(); if (!t || !cam) return; const xs = t.pts.map(p => p[0]), zs = t.pts.map(p => p[1]), a = Math.min(...xs), b = Math.max(...xs), c = Math.min(...zs), d = Math.max(...zs); cam = { x: (a + b) / 2, z: (c + d) / 2, s: Math.max(0.018, Math.min(0.5, (cv.clientWidth - 120) / (b - a + 1), (cv.clientHeight - 230) / (d - c + 1))) }; draw(); }
 export const isOpen = () => !box.hidden;
 
 export function toggle(getCars, on = box.hidden) {
-  if (!on) { box.hidden = true; clearInterval(timer); return; }
+  punktCelu = null; if (!on) { box.hidden = true; document.getElementById('plancel').hidden = true; clearInterval(timer); return; }
   if (!img.src) { img.onload = draw; img.src = new URL('../miasto/plan.jpg', import.meta.url); }
   cars = getCars; box.hidden = false; const me = cars().find(c => c.player);
   cam = me ? { x: me.x, z: me.z, s: 0.16 } : { x: 600, z: -200, s: 0.11 };
@@ -21,6 +24,8 @@ function draw() {
   g.setTransform(q, 0, 0, q, 0, 0); g.fillStyle = '#d9d4c4'; g.fillRect(0, 0, W, H);
   const X = x => (x - cam.x) * cam.s + W / 2, Z = z => (z - cam.z) * cam.s + H / 2;
   if (img.complete && img.naturalWidth) g.drawImage(img, X(PLAN.x), Z(PLAN.z), img.naturalWidth * PLAN.k * cam.s, img.naturalHeight * PLAN.k * cam.s);
+  const T = trasa(); if (T) { g.lineJoin = g.lineCap = 'round'; for (const [w, k] of [[10, '#0b3f80'], [6, '#25a2ff']]) { g.lineWidth = w; g.strokeStyle = k; g.beginPath(); T.pts.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](X(p[0]), Z(p[1]))); g.stroke(); } for (const [p, k] of [[T.pts[0], '#17b978'], [T.pts.at(-1), '#e8301f']]) { g.beginPath(); g.arc(X(p[0]), Z(p[1]), 9, 0, 7); g.fillStyle = k; g.fill(); g.lineWidth = 3; g.strokeStyle = '#fff'; g.stroke(); } }
+  if (punktCelu) { g.beginPath(); g.arc(X(punktCelu.x), Z(punktCelu.z), 11, 0, 7); g.fillStyle = '#e8301f'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#fff'; g.stroke(); }
   const used = [], fits = b => !used.some(o => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]);
   g.font = '600 15px Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif'; g.textBaseline = 'middle'; g.lineJoin = 'round';
   const seen = ZNAKI.map(m => ({ m, x: X(m.x), y: Z(m.z) })).filter(p => p.x > -20 && p.y > -20 && p.x < W + 20 && p.y < H + 20).sort((a, b) => a.m.rank - b.m.rank);
@@ -38,7 +43,11 @@ function draw() {
 
 const zoom = (f, x, y) => { const s = Math.max(0.018, Math.min(0.6, cam.s * f)), a = x - cv.clientWidth / 2, b = y - cv.clientHeight / 2; cam.x += a / cam.s - a / s; cam.z += b / cam.s - b / s; cam.s = s; draw(); };
 cv.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(-e.deltaY * 0.0015), e.offsetX, e.offsetY); }, { passive: false });
-cv.addEventListener('pointerdown', e => cv.setPointerCapture(e.pointerId));
+let nacisk = null;
+cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); nacisk = [e.offsetX, e.offsetY]; });
+cv.addEventListener('pointerup', e => { // krótkie dotknięcie wybiera cel podróży
+  if (!nacisk || !wybor || Math.hypot(e.offsetX - nacisk[0], e.offsetY - nacisk[1]) > 6) return; const x = cam.x + (e.offsetX - cv.clientWidth / 2) / cam.s, z = cam.z + (e.offsetY - cv.clientHeight / 2) / cam.s, blisko = ZNAKI.map(m => ({ m, d: Math.hypot((m.x - x) * cam.s, (m.z - z) * cam.s + (e.offsetY > 0 ? -12 : 0)) })).sort((a, b) => a.d - b.d)[0], m = blisko?.d < 24 ? blisko.m : null; punktCelu = m ? { x: m.x, z: m.z } : { x, z }; draw(); wybor(punktCelu.x, punktCelu.z, m?.name ?? null);
+});
 cv.addEventListener('pointermove', e => { if (e.buttons & 1) { cam.x -= e.movementX / cam.s; cam.z -= e.movementY / cam.s; draw(); } });
 for (const [id, f] of [['planplus', 1.5], ['planminus', 1 / 1.5]]) document.getElementById(id).addEventListener('click', () => zoom(f, cv.clientWidth / 2, cv.clientHeight / 2));
 document.getElementById('planend').addEventListener('click', () => toggle(cars, false));

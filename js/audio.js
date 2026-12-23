@@ -1,5 +1,6 @@
 // Dźwięki. Wolne obroty silnika to nagranie prawdziwego auta (CC0), reszta powstaje raz, przy starcie, z modeli zjawisk:
 // impulsów spalania, tarcia gumy, drgań blachy i szumu powietrza.
+import { BIEGI } from './auta.js';
 let ac, master, buf = null, recorded = null; const engines = new Map();
 export let muted = false;
 const VOL = 0.8, TAU = Math.PI * 2;
@@ -75,11 +76,14 @@ export const sfx = {
   smash: p => play('hit', { vol: Math.min(0.8, 0.2 + p * 0.012), rate: 1.35 }), horn: () => { note(415, 0.45, { vol: 0.09 }); note(523, 0.45, { vol: 0.08 }); },
   drzwi: on => play('thud', { vol: 0.22, rate: on ? 1.9 : 1.35 }), klik: () => note(1320, 0.06, { vol: 0.07 }),
   zmiana: () => { for (let i = 0; i < 6; i++) note(150 + i * 70, 0.13, { vol: 0.09, at: i * 0.13, to: 90 + i * 40 }); rush(300, 2600, 0.9, 1.1, 3); play('hit', { vol: 0.4, rate: 0.6 }); },
+  bieg: gora => { play('thud', { vol: 0.2, rate: gora ? 2.1 : 1.7 }); note(gora ? 210 : 150, 0.07, { vol: 0.05 }); }, tik: on => note(on ? 1900 : 1450, 0.025, { vol: 0.035 }),
+  cios: () => { rush(700, 200, 0.22, 1.2); play('hit', { vol: 0.5, rate: 0.75, at: 0.1 }); }, laser: () => { note(1500, 1.6, { to: 240, vol: 0.09 }); note(96, 1.6, { to: 70, vol: 0.16 }); rush(3200, 1400, 1.5, 0.9, 5); },
+  mur: p => play('hit', { vol: Math.min(0.7, 0.2 + p * 0.006), rate: 0.7 }), zawal: () => { play('blast', { vol: 1, rate: 0.55 }); play('blast', { vol: 0.7, rate: 0.8, at: 0.35 }); play('splash', { vol: 0.8, rate: 0.35, low: 500, at: 0.5 }); for (let i = 0; i < 6; i++) play('hit', { vol: 0.4, rate: 0.5 + i * 0.05, at: 0.2 + i * 0.22 }); },
   land: p => play('thud', { vol: Math.min(0.7, 0.1 + p * 0.03) }), finish: () => [523, 659, 784, 1047].forEach((f, i) => note(f, i === 3 ? 0.8 : 0.3, { vol: 0.15, at: i * 0.13 })),
 };
 
 /* ---------- silnik, opony i pęd powietrza: jeden zestaw na gracza ---------- */
-const GEARS = [13, 24, 36, 48, 80]; // najwyższa prędkość biegu
+const SPOKOJ = BIEGI.slice(1, 6).map(k => k / 1.8), WYSCIG = [13, 24, 36, 48, 80]; // najwyższa prędkość biegu: jazda swobodna i małe auta w wyścigu
 function rig() {
   const src = (b, t) => { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.loop = true; g.gain.value = 0; s.connect(g); s.start(0, Math.random() * b.duration); return { s, g, t }; };
   const e = { motor: src(buf.motor), idle: recorded && src(recorded), tyre: src(buf.squeal), wind: src(buf.air), tone: ac.createBiquadFilter(), out: ac.createGain(), gear: 0, rpm: 900, load: 0, cut: 0, v: 0, at: ac.currentTime };
@@ -93,8 +97,9 @@ export function engine(key, c, on, share = 1) {
   if (!e) { if (!on) return; engines.set(key, e = rig()); }
   const t = ac.currentTime, dt = Math.min(0.1, Math.max(0, t - e.at)); e.at = t; const set = (p, v, k = 0.04) => p.setTargetAtTime(v, t, k);
   if (!on) { set(e.out.gain, 0, 0.12); return; }
+  const GEARS = c.skala > 1 ? SPOKOJ : WYSCIG, TOP = c.bieg ? Math.min(4, c.bieg - 1) : 4; if (e.gear > TOP) e.gear = TOP;
   const v = Math.abs(c.speed), gas = c.gas || c.boost > 0 ? 1 : 0; e.cut = Math.max(0, e.cut - dt);
-  if (v > GEARS[e.gear] && e.gear < 4 && !c.air) { e.gear++; e.cut = 0.16; } else if (e.gear && v < GEARS[e.gear - 1] * 0.72) e.gear--;
+  if (v > GEARS[e.gear] && e.gear < TOP && !c.air) { e.gear++; e.cut = 0.16; } else if (e.gear && v < GEARS[e.gear - 1] * 0.72) e.gear--;
   const lo = e.gear ? 2300 : 900, rev = lo + (6300 - lo) * Math.min(1.08, e.gear ? (v - GEARS[e.gear - 1] * 0.72) / (GEARS[e.gear] - GEARS[e.gear - 1] * 0.72) : v / GEARS[0]);
   const want = Math.max(900, c.air && gas ? 6500 : v < 2 && gas ? 3000 : rev); e.rpm += (want - e.rpm) * Math.min(1, dt * (e.cut ? 14 : 9));
   e.load += ((e.cut ? 0.1 : gas) - e.load) * Math.min(1, dt * 12);

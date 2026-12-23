@@ -14,6 +14,9 @@ W jeździe swobodnej można rozbić latarnie, znaki, światła i inne auta. Uszk
 - Palenie gumy: gaz i hamulec na postoju, ze skrętem bączki. Punkty dają drift, skoki, palenie gumy i mijanie na styk (`js/punkty.js`).
 - Kierunkowskazy: `Q` i `E`, awaryjne: `X`.
 - Samolot i dron są na liście pojazdów w jeździe swobodnej.
+- Biegi `1`–`6` ograniczają prędkość, `0` to automat bez ograniczenia. Zaczyna się na trójce (do 80 km/h).
+- Trasa (`J`): skąd, dokąd i kto prowadzi. Domyślnie auto jedzie samo; dotknięcie gazu lub kierownicy oddaje je graczowi, a `K` włącza autopilota znowu. Cel można też kliknąć na mapie. Trasy liczy `js/nawigacja.js` po ulicach z OpenStreetMap.
+- Budynki da się zburzyć: robotem (cios `F`, laser `G`), wybuchem albo mocnym uderzeniem autem (`js/burzenie.js`, `js/zawal.js`). Wracają po ponownym wczytaniu gry.
 - T albo przycisk „Przenieś na ulicę” (na telefonie „Ulica”) przenosi na wpisaną ulicę.
 
 ## Jak to działa
@@ -49,7 +52,7 @@ Wysokości terenu, piętra, bryły i dachy budynków oraz kolory pochodzą z dan
 
 ## Zakład Unilever
 
-`python tools/unilever.py` odtwarza zakład przy Kraszewskiego 20: obrysy z OpenStreetMap, wysokości z NMPT, a urządzenia na dachach z pomiaru [GUGiK](https://www.geoportal.gov.pl). Wygląd ścian i miejsce napisu są umowne. Nazwa jest znakiem towarowym właściciela; gra nie jest z nim związana.
+`python tools/unilever.py` odtwarza zakład przy Kraszewskiego 20: obrysy z OpenStreetMap, wysokości z NMPT, a urządzenia na dachach z pomiaru [GUGiK](https://www.geoportal.gov.pl). Kolory ścian odtworzono w kodzie według zdjęć prasowych, rozmieszczenie okien i portierni jest umowne. Nazwa jest znakiem towarowym właściciela; gra nie jest z nim związana.
 
 ## Ruch, znaki i sklepy
 
@@ -94,7 +97,7 @@ Na urządzeniu dotykowym strona główna sama włącza sterowanie na ekranie (`j
 
 ## Auta: LED-y, drzwi, kabina i robot
 
-`L` włącza światła pod autem (kolor gracza, zmienne kolory, wyłączone), `O` otwiera drzwi, `V` przełącza widok z kabiny. Na telefonie są te same przyciski pod „Więcej”. Wnętrza i drzwi powstają w kodzie (`js/wnetrze.js`): karoseria jest cięta wzdłuż szczelin drzwi, a okna rysowane osobno jako przezroczyste. Auto „Robot” (`js/robot.js`) po wciśnięciu `R` wstaje, biega i skacze.
+`B` otwiera garaż: auto, lakier, efekt i kolor LED-ów, kolor nitro. `L` zmienia sam efekt LED, `O` otwiera drzwi, `V` przełącza widok z kabiny. Na telefonie są te same przyciski pod „Więcej”. Wnętrza i drzwi powstają w kodzie (`js/wnetrze.js`): karoseria jest cięta wzdłuż szczelin drzwi, a okna rysowane osobno jako przezroczyste. Auto „Robot” (`js/robot.js`) po wciśnięciu `R` składa się z blach auta w robota: biega, skacze, lata, bije i strzela laserem.
 
 ## Pogoda, pora dnia i trasy
 

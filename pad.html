@@ -28,6 +28,8 @@
     <span id="info" role="status">Łączę…</span>
     <select id="auto" aria-label="Auto" hidden></select>
     <button id="gdzie" type="button" hidden>Ulica</button>
+    <button id="bminus" class="bieg" type="button" hidden>−</button><b id="bieg" hidden></b><button id="bplus" class="bieg" type="button" hidden>+</button>
+    <button id="trasa" type="button" hidden>Trasa</button>
     <button id="wiecej" type="button" hidden>Więcej</button>
     <button id="koniec" type="button" hidden>Zakończ</button>
   </header>
@@ -41,7 +43,9 @@
   <div id="use" class="pedal empty">Moc</div>
   <div id="gas" class="pedal">Gaz</div>
 </div>
-<div id="wiecejbox" hidden><button type="button" data-k="led">LED-y</button><button type="button" data-k="drzwi">Drzwi</button><button type="button" data-k="widok">Kabina</button><button type="button" data-k="robot">Robot</button></div>
+<div id="garaz" role="dialog" aria-label="Garaż" hidden></div>
+<form id="trasabox" hidden><h2>Dokąd jedziemy?</h2><label for="skad">Skąd</label><input id="skad" type="text" list="miejsca" autocomplete="off" placeholder="Tu, gdzie stoi auto"><label for="dokad">Dokąd</label><input id="dokad" type="text" list="miejsca" autocomplete="off" placeholder="np. Myślęcinek albo Gdańska" required><datalist id="miejsca"></datalist><button>Auto jedzie samo</button><button id="trasasam" type="button">Prowadzę ja</button><button id="trasastop" type="button">Zakończ trasę</button><button id="trasanie" type="button">Anuluj</button></form>
+<div id="wiecejbox" hidden><button id="garazbtn" type="button">Garaż</button><button type="button" data-k="autopilot">Auto jedzie</button><button type="button" data-k="led">LED-y</button><button type="button" data-k="drzwi">Drzwi</button><button type="button" data-k="widok">Kabina</button><button type="button" data-k="robot">Robot</button></div>
 <form id="ulicabox" hidden><label for="cel">Na jaką ulicę?</label><input id="cel" type="text" list="ulice" autocomplete="off" enterkeyhint="go" placeholder="np. Gdańska"><datalist id="ulice"></datalist><button>Przenieś</button><button id="zamknij" type="button">Anuluj</button></form>
 <script src="vendor/peerjs.min.js"></script>
 <script type="module" src="js/pad.js"></script>

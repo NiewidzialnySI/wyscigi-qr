@@ -4,6 +4,8 @@ import { podZiemia, sciana, tunele, wSrodku, wlaczTunele } from './tunele.js';
 import { bridge, grunt, height, inBuilding, inWater, ramp, roof, outside, touch, wallOn, wayOut } from './miasto.js';
 import { strike } from './ruch.js';
 import { parkedKind } from './ulica.js';
+import { BIEGI } from './auta.js';
+import { rozwal, stepRobot } from './burzenie.js';
 
 export const STEP = 1 / 60;
 export const POWERS = {
@@ -46,19 +48,19 @@ export const rank = cars => [...cars].sort((a, b) =>
 export const lapOf = (w, c) => clamp(Math.floor(c.progress / w.track.N) + 1, 1, w.laps);
 
 /** Rozbijalne przeszkody: od jakiej prędkości puszczają i ile auto przy tym traci. */
-const KRUCHE = { lamp: [15, 0.8], sign: [8, 0.92], light: [15, 0.82],
+const KRUCHE = { tree: [48, 0.34], lamp: [15, 0.8], sign: [8, 0.92], light: [15, 0.82],
   fence: [9, 0.92], hedge: [7, 0.84], rail: [32, 0.7], stop: [26, 0.62], bench: [8, 0.9], bin: [5, 0.96], bells: [14, 0.82], rack: [12, 0.86], bikes: [12, 0.86], charger: [14, 0.85], vend: [16, 0.8], post: [10, 0.9], clock: [18, 0.8], bollard: [16, 0.86], board: [28, 0.66], column: [30, 0.6], gate: [7, 0.94] };
 /** Uderzenie w latarnię, znak albo zaparkowane auto. Zwraca true, gdy przeszkoda ustąpiła. */
-function smash(w, o, c) {
+export function smash(w, o, c) {
   if (o.gone) return true; if (!w.traffic) return false; const v = Math.hypot(c.vx, c.vz);
   if (o.kind === 'parked') { if (v < 7) return false; o.all.forEach(q => { q.gone = true; }); w.traffic.loosen(o.p[0], o.p[1], o.p[2] + (o.p[3] > 0.6 ? Math.PI : 0), Math.floor(o.p[3] * 7919) % 8, parkedKind(o.p)); }
   else { const [min, keep] = KRUCHE[o.kind]; if (v < min) return false; o.gone = true; c.vx *= keep; c.vz *= keep; }
   w.events.push({ type: 'smash', slot: c.slot, kind: o.kind, p: o.p, x: o.at?.[0] ?? o[0], y: height(o[0], o[1]), z: o.at?.[1] ?? o[1], vx: c.vx, vz: c.vz, power: v }); return true;
 }
 /** Wgniecenie: im mocniej, tym więcej uszkodzeń. (nx, nz) wskazuje od przeszkody do auta. */
-function hurt(w, c, nx, nz, power) { if (power < 12) return; c.dmg = Math.min(1, c.dmg + (power - 8) * 0.004); emit(w, 'dent', c, { power, nx, nz }); }
+export function hurt(w, c, nx, nz, power) { if (power < 12) return; c.dmg = Math.min(1, c.dmg + (power - 8) * 0.004); emit(w, 'dent', c, { power, nx, nz }); }
 
-const emit = (w, type, c, extra) => w.events.push({ type, slot: c.slot, x: c.x, y: c.y, z: c.z, ...extra });
+export const emit = (w, type, c, extra) => w.events.push({ type, slot: c.slot, x: c.x, y: c.y, z: c.z, ...extra });
 
 export function hit(w, car, type) {
   if (car.safe > 0) return false;
@@ -144,10 +146,12 @@ function respawn(w, c) {
   emit(w, 'respawn', c);
 }
 
-/** Odbicie od przeszkody o normalnej (nx, nz): auto ślizga się wzdłuż niej i trochę zwalnia. */
-function bounce(w, c, nx, nz) {
+/** Odbicie od przeszkody o normalnej (nx, nz): auto ślizga się wzdłuż niej, trze i obraca się wokół miejsca uderzenia (e: jak daleko od środka auta). */
+function bounce(w, c, nx, nz, e = 0) {
   const vn = c.vx * nx + c.vz * nz;
   if (vn >= 0) return;
+  if (e) c.yaw = clamp(c.yaw + (Math.cos(c.a) * nz - Math.sin(c.a) * nx) * Math.sign(e) * Math.min(2.6, -vn * 0.09), -4, 4);
+  { const vt = Math.abs(-c.vx * nz + c.vz * nx); if (vt > 9 && (w.time - (c.iskra ?? -1)) > 0.05) { c.iskra = w.time; emit(w, 'iskry', c, { nx, nz, e, power: vt }); } }
   const k = 1 - Math.min(0.45, -vn * 0.012);
   c.vx = (c.vx - nx * vn * 1.15) * k; c.vz = (c.vz - nz * vn * 1.15) * k;
   if (-vn > 7) emit(w, 'wall', c, { power: -vn });
@@ -155,11 +159,11 @@ function bounce(w, c, nx, nz) {
 }
 
 /** Najszybszy skręt (rad/s) przy danej prędkości: ogranicza go promień, a potem przyczepność. */
-const turnLimit = (u, g = GRIP) => Math.min(Math.abs(u) / RADIUS, g * 0.92 / Math.max(1, Math.abs(u)));
+const turnLimit = (u, g = GRIP, r = RADIUS) => Math.min(Math.abs(u) / r, g * 0.92 / Math.max(1, Math.abs(u)));
 
 /** Wybuch: odrzuca auta w pobliżu. */
-function blast(w, x, y, z, but = null) {
-  w.events.push({ type: 'boom', x, y, z });
+export function blast(w, x, y, z, but = null) {
+  w.events.push({ type: 'boom', x, y, z }); if (w.track.free) rozwal(w, x, y, z, 60, 7);
   for (const c of w.cars) { const dx = c.x - x, dz = c.z - z, d = Math.hypot(dx, dz) || 1; if (c === but || d > 20 || Math.abs(c.y - y) > 12) continue; const k = (1 - d / 20) * 34; c.vx += dx / d * k; c.vz += dz / d * k; c.vy = Math.max(c.vy, k * 0.45); c.y += 0.3; c.air = true; c.airTime = 0; hurt(w, c, dx / d, dz / d, k); }
   for (const o of w.traffic?.cars ?? []) { const dx = o.x - x, dz = o.z - z, d = Math.hypot(dx, dz) || 1; if (d < 0.5 || d > 22) continue; const k = (1 - d / 22) * 70 + 20; w.traffic.shove(o, x, z, dx / d * k, dz / d * k); }
 }
@@ -201,21 +205,23 @@ function glide(c, S, dt) {
 
 function stepCar(w, c, input, dt) {
   if (w.track.free && c.spec?.fly) return stepFly(w, c, input, dt);
-  const { track } = w, base = (track.free && c.spec) || SLOW, W = w.warunki?.grip ?? 1, S = W < 1 ? { ...base, g: base.g * W, a: base.a * (0.35 + 0.65 * W), b: base.b * W ** 0.85, ba: base.ba * (0.5 + 0.5 * W) } : base; // na mokrym, śniegu i lodzie opony trzymają słabiej
+  const { track } = w, sk = track.free ? c.skala ?? 1 : 1, R0 = sk > 1 ? 1.72 : 0.95, E0 = sk > 1 ? 2.8 : 0.95, KOLA = sk > 1 ? [E0, -E0, 1.4, -1.4, 0] : [E0, 0, -E0];
+  let base = (track.free && c.spec) || SLOW; if (track.free && c.bieg !== undefined && !c.robot) base = { ...base, a: base.a * 0.46, b: base.b * 0.68, g: base.g * 0.82, ba: base.ba * 0.62 }; // spokojniej, jak prawdziwe auto
+  const bieg = track.free && c.bieg && !c.robot ? BIEGI[c.bieg] / 1.8 : Infinity, W = w.warunki?.grip ?? 1, S = W < 1 ? { ...base, g: base.g * W, a: base.a * (0.35 + 0.65 * W), b: base.b * W ** 0.85, ba: base.ba * (0.5 + 0.5 * W) } : base; // na mokrym, śniegu i lodzie opony trzymają słabiej
   for (const k of ['boost', 'shield', 'jam', 'spin', 'safe']) c[k] = Math.max(0, c[k] - dt);
   c.trzyma = W;
   const free = c.spin <= 0, brake = !!input.brake, gas = free && !!input.gas;
-  c.gas = gas && !brake; // dla dźwięku silnika
+  c.gas = gas && !brake; c.hamuje = brake; // dla dźwięku silnika i świateł
   let steer = free ? clamp(+input.steer || 0, -1, 1) : 0;
   if (c.jam > 0) steer = clamp(steer * 0.55 + Math.sin(w.time * 9 + c.slot) * 0.35, -1, 1);
   c.steer += clamp(steer - c.steer, -7 * dt, 7 * dt);
 
-  const vmax = (c.boost > 0 ? S.bv : S.v) * (c.jam > 0 ? 0.62 : 1) * (c.pace ?? 1) * (track.free ? 1 - c.dmg * 0.35 : 1);
+  const vmax = (c.boost > 0 ? Math.min(S.bv, bieg * 1.45 + 6) : Math.min(S.v, bieg)) * (c.jam > 0 ? 0.62 : 1) * (c.pace ?? 1) * (track.free ? 1 - c.dmg * 0.35 : 1);
   let u = c.vx * Math.cos(c.a) + c.vz * Math.sin(c.a), s = -c.vx * Math.sin(c.a) + c.vz * Math.cos(c.a);
-  const before = u, cx = Math.cos(c.a) * 1.4, cz = Math.sin(c.a) * 1.4;
+  const before = u, cx = Math.cos(c.a) * 1.4 * sk, cz = Math.sin(c.a) * 1.4 * sk;
   // Pochylenie ulicy: wzdłuż auta i w poprzek
   const soil = (x, z) => { const t = track.free ? grunt(x, z, c.y) : height(x, z); return (track.free && bridge(x, z, Math.max(t, c.y))?.y) || t; };
-  const climb = Math.atan((soil(c.x + cx, c.z + cz) - soil(c.x - cx, c.z - cz)) / 2.8), bank = Math.atan((soil(c.x - cz, c.z + cx) - soil(c.x + cz, c.z - cx)) / 2.8);
+  const climb = Math.atan((soil(c.x + cx, c.z + cz) - soil(c.x - cx, c.z - cz)) / (2.8 * sk)), bank = Math.atan((soil(c.x - cz, c.z + cx) - soil(c.x + cz, c.z - cx)) / (2.8 * sk));
   if (!c.air) {
     // Hamulec w ciasnym skręcie przy prędkości zrywa tył, jak ręczny
     const me = !c.bot && c.finish === null && free, angle = Math.atan2(Math.abs(s), Math.max(1, u));
@@ -231,7 +237,7 @@ function stepCar(w, c, input, dt) {
     else u -= Math.sign(u) * Math.min(Math.abs(u), (2.5 + Math.abs(u) * 0.16) * dt);
     if (gas || Math.abs(u) > 1.5) u -= 13 * Math.sin(climb) * dt; // pod górę ciężej, z góry szybciej
     if (u > vmax) u -= (u - vmax) * 1.4 * dt;
-    const yaw = burn ? c.steer * 3.4 * Math.min(1, c.burn * 2) : c.steer * turnLimit(u, base.g * W ** 0.6) * (slide ? (angle > 0.72 && Math.sign(c.steer) === -Math.sign(s) ? 0.35 : 1.7) : 1) * Math.sign(u);
+    const yaw = burn ? c.steer * 3.4 * Math.min(1, c.burn * 2) : c.steer * turnLimit(u, base.g * W ** 0.6, c.robot ? 3 : sk > 1 ? 10.5 : RADIUS) * (slide ? (angle > 0.72 && Math.sign(c.steer) === -Math.sign(s) ? 0.35 : 1.7) : 1) * Math.sign(u);
     c.yaw += (yaw - c.yaw) * Math.min(1, dt * 12);
     // Obrót nosa, potem opony ściągają prędkość z powrotem w kierunku jazdy
     const cs = Math.cos(c.a), sn = Math.sin(c.a), vx = u * cs - s * sn, vz = u * sn + s * cs;
@@ -249,33 +255,33 @@ function stepCar(w, c, input, dt) {
 
   let hop = 0, land = track.free ? grunt(c.x, c.z, c.y) : height(c.x, c.z); // wysokość skoczni nad ulicą i samej ulicy
   if (track.free) {
-    for (let k = 0; k < 2; k++) for (const e of [0.95, -0.95, 0]) { const q = sciana(c.x + Math.cos(c.a) * e, c.z + Math.sin(c.a) * e, 0.95, c.y); if (!q) continue; c.x += q.nx * q.deep; c.z += q.nz * q.deep; bounce(w, c, q.nx, q.nz); c.a = wrap(c.a + (Math.cos(c.a) * q.nz - Math.sin(c.a) * q.nx) * Math.sign(e) * Math.min(0.05, q.deep * 0.3)); }
+    for (let k = 0; k < 2; k++) for (const e of KOLA) { const q = sciana(c.x + Math.cos(c.a) * e, c.z + Math.sin(c.a) * e, R0, c.y); if (!q) continue; c.x += q.nx * q.deep; c.z += q.nz * q.deep; bounce(w, c, q.nx, q.nz); c.a = wrap(c.a + (Math.cos(c.a) * q.nz - Math.sin(c.a) * q.nx) * Math.sign(e) * Math.min(0.05, q.deep * 0.3)); }
     if (dol) { land = grunt(c.x, c.z, c.y); if (c.vy > 0 && wSrodku(c.x, c.z) && land < tunele.podloga + 0.1 && c.y > land + 3.4) c.vy = -2; }
     const d = bridge(c.x, c.z, c.y), high = d && d.y - land > 1.5;
     if (d) {
-      const over = Math.abs(d.lat) - d.half + 1; land = Math.max(land, d.y);
+      const over = Math.abs(d.lat) - d.half + (sk > 1 ? 2 : 1); land = Math.max(land, d.y);
       if (high && over > 0 && c.y < d.y + 2) { const e = Math.sign(d.lat); c.x -= d.nx * e * over; c.z -= d.nz * e * over; bounce(w, c, -d.nx * e, -d.nz * e); } // bariera na moście
     } else hop = dol ? 0 : ramp(c.x, c.z);
     if (hop - c.hop > 0.6 && !c.air) hop = Math.min(hop, c.hop);
     c.deck = !!high;
-    const top = !dol && c.hop > 2.5 ? roof(c.x, c.z) : null; if (top !== null && c.y > top - 1.6) land = Math.max(land, top); // da się wylądować na dachu
+    const top = !dol && c.hop > 2.5 ? roof(c.x, c.z) : null; if (top !== null && c.y > top - 1.6 - Math.max(0, -c.vy * dt * 2)) land = Math.max(land, top); // da się wylądować na dachu
     if (!high && !dol) for (let k = 0; k < 3; k++) { // dwa koła: przód i tył auta
       let hit = null;
-      for (const e of [0.95, 0, -0.95]) { const q = touch(c.x + Math.cos(c.a) * e, c.z + Math.sin(c.a) * e, 0.95, Math.max(0, c.y - height(c.x, c.z))); if (q && (!hit || q.deep > hit.deep)) hit = { ...q, e }; }
+      for (const e of KOLA) { const q = touch(c.x + Math.cos(c.a) * e, c.z + Math.sin(c.a) * e, R0, Math.max(0, c.y - height(c.x, c.z))); if (q && (!hit || q.deep > hit.deep)) hit = { ...q, e }; }
       if (!hit) break;
       if (hit.o.kind && smash(w, hit.o, c)) continue;
-      c.x += hit.nx * hit.deep; c.z += hit.nz * hit.deep; bounce(w, c, hit.nx, hit.nz);
+      c.x += hit.nx * hit.deep; c.z += hit.nz * hit.deep; { const vn = -(c.vx * hit.nx + c.vz * hit.nz); if (hit.o.dom && vn > 20) rozwal(w, c.x + Math.cos(c.a) * hit.e - hit.nx * R0, c.y + 2, c.z + Math.sin(c.a) * hit.e - hit.nz * R0, (vn - 14) * (c.mass ?? 1) * (c.robot ? 0.6 : 0.9), 3); if (hit.o.dom?.runal) { c.vx *= 0.6; c.vz *= 0.6; continue; } } bounce(w, c, hit.nx, hit.nz, hit.e);
       c.a = wrap(c.a + (Math.cos(c.a) * hit.nz - Math.sin(c.a) * hit.nx) * Math.sign(hit.e || 1) * (hit.e ? 1 : 0) * Math.min(0.05, hit.deep * 0.3));
     }
     if (!high && !dol && inBuilding(c.x, c.z)) { const y = roof(c.x, c.z); if (y !== null && c.y < y - 1.6) { const ok = !inBuilding(px, pz) ? [px, pz] : wayOut(c.x, c.z); if (!ok) { respawn(w, c); return; } c.x = ok[0]; c.z = ok[1]; c.vx *= -0.2; c.vz *= -0.2; } } // auto nigdy nie zostaje w środku budynku
-    for (const e of w.traffic ? [0.95, 0, -0.95] : []) { // auta z ulicy i te już rozbite
-      const q = w.traffic.contact(c.x + Math.cos(c.a) * e, c.y, c.z + Math.sin(c.a) * e, 0.95); if (!q) continue; const o = q.car, M = c.mass ?? 1, m = o.kind.m;
+    for (const e of w.traffic ? KOLA : []) { // auta z ulicy i te już rozbite
+      const q = w.traffic.contact(c.x + Math.cos(c.a) * e, c.y, c.z + Math.sin(c.a) * e, R0); if (!q) continue; const o = q.car, M = c.mass ?? 1, m = o.kind.m;
       const vn = (c.vx - o.vx) * q.nx + (c.vz - o.vz) * q.nz; c.x += q.nx * q.deep; c.z += q.nz * q.deep; if (vn >= 0) continue;
-      const J = -vn * 1.25 / (1 / M + 1 / m); c.vx += q.nx * J / M; c.vz += q.nz * J / M;
+      const J = -vn * 1.25 / (1 / M + 1 / m); c.vx += q.nx * J / M; c.vz += q.nz * J / M; if (e) c.yaw = clamp(c.yaw + (Math.cos(c.a) * q.nz - Math.sin(c.a) * q.nx) * Math.sign(e) * Math.min(2.4, J / M * 0.07), -4, 4);
       if (vn < -6 || o.wreck) w.traffic.shove(o, c.x - q.nx, c.z - q.nz, -q.nx * J * 1.4, -q.nz * J * 1.4); // auto z miasta leci trochę dalej, niż powinno
       if (vn < -6) { emit(w, 'crash', c, { power: -vn }); hurt(w, c, q.nx, q.nz, -vn); } if (vn < -45) c.spin = Math.max(c.spin, 0.7);
     }
-    const big = strike(c.x, c.y, c.z, 1.35); // tramwaj, pociąg albo samolot
+    const big = [0, E0, -E0].map(e => strike(c.x + Math.cos(c.a) * e, c.y, c.z + Math.sin(c.a) * e, R0 + 0.3)).filter(Boolean).sort((a, b) => b.deep - a.deep)[0]; // tramwaj, pociąg albo samolot
     if (big) {
       c.x += big.nx * big.deep; c.z += big.nz * big.deep; const vn = (c.vx - big.vx) * big.nx + (c.vz - big.vz) * big.nz;
       if (vn < 0) {
@@ -330,7 +336,7 @@ function stepCar(w, c, input, dt) {
   if (track.free && c.dmg >= 0.98 && !c.fuse) c.fuse = 4; // rozbite auto płonie i wybucha, potem gracz dostaje nowe
   if (c.fuse > 0 && (c.fuse -= dt) <= 0) { c.fuse = 0; c.dmg = 0; blast(w, c.x, c.y, c.z, c); emit(w, 'nowe', c); respawn(w, c); return; }
   if (track.free && !c.power && (c.charge -= dt * (c.wings ? 1.5 : 1)) <= 0) c.power = 'turbo';
-  if (c.robot) { if (input.use && !c.usePrev && free && !c.air) { c.vy = 25; c.y += 0.5; c.air = true; c.airTime = 0; c.from = [c.x, c.z]; c.cios = true; emit(w, 'jump', c, { power: c.vy }); } }
+  if (c.robot) { stepRobot(w, c, input, dt); if (input.use && !c.usePrev && free && !c.air) { c.vy = 25; c.y += 0.5; c.air = true; c.airTime = 0; c.from = [c.x, c.z]; emit(w, 'jump', c, { power: c.vy }); } }
   else if (track.free && !c.bot && input.use && !c.usePrev && free && c.air && !c.wings) { c.wings = true; c.safe = 0; if (!brake) emit(w, 'wings', c, { power: 1 }); } // w powietrzu: najpierw skrzydła, potem turbo
   else if (track.free && !c.bot && input.use && !c.usePrev && free && !c.air && c.boost > 0 && c.speed > 14) { c.vy = clamp(14 + c.speed * 0.16, 15, 32); c.y += 0.5; c.air = true; c.airTime = 0; c.from = [c.x, c.z]; emit(w, 'jump', c, { power: c.vy }); } // drugie wciśnięcie w trakcie turbo: skok z miejsca
   else if (input.use && !c.usePrev && c.finish === null) { usePower(w, c); if (!c.power) c.charge = CHARGE; }
@@ -383,8 +389,10 @@ export function step(w, inputs, dt = STEP) {
 /** Zderzenie z autem z innego urządzenia: tu zmienia się tylko nasze, tamto liczy u siebie jego gracz. */
 export function zderz(w, c, gosc) { if (c.safe <= 0) collide(w, c, { ...gosc, slot: -1 }); }
 function collide(w, a, b) {
-  const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || 0.01, min = HIT_R * 2;
-  if (d >= min || Math.abs(a.y - b.y) > 1.7) return;
+  const big = (a.skala ?? 1) > 1, min = big ? 3.44 : HIT_R * 2; if (Math.abs(a.y - b.y) > (big ? 3 : 1.7) || Math.hypot(b.x - a.x, b.z - a.z) > (big ? 10 : min)) return;
+  let dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || 0.01;
+  if (big) for (const i of [2.8, 0, -2.8]) for (const j of [2.8, 0, -2.8]) { const x = b.x + Math.cos(b.a) * j - a.x - Math.cos(a.a) * i, z = b.z + Math.sin(b.a) * j - a.z - Math.sin(a.a) * i, q = Math.hypot(x, z) || 0.01; if (q < d) { d = q; dx = x; dz = z; } } // pełny obrys, nie jedno koło
+  if (d >= min) return;
   const nx = dx / d, nz = dz / d, push = (min - d) / 2;
   a.x -= nx * push; a.z -= nz * push; b.x += nx * push; b.z += nz * push;
   const rel = (b.vx - a.vx) * nx + (b.vz - a.vz) * nz;

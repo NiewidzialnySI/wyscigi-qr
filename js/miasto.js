@@ -18,6 +18,21 @@ const inRing = (r, x, z) => { let c = false; for (let i = 0, j = r.length - 2; i
 export const RATUSZ = { main: [[-171.45, -65.91], [-136.18, -54.91], [-143.27, -33.82], [-156.91, -38.18], [-161.91, -24.64], [-148.55, -20.27], [-152.2, -9.83], [-154.43, -10.61], [-159.3, 3.32], [-157.07, 4.1], [-160.73, 14.55], [-174.36, 9.82], [-184.73, 40.91], [-160.55, 48.0], [-170.18, 76.0], [-216.18, 62.36], [-208.18, 36.0]], annex: [[-181.45, 42.0], [-175.73, 29.45], [-154.91, 36.0], [-159.36, 50.18]], wall: [-171.45, -65.91, -136.18, -54.91, -143.27, -33.82, -156.91, -38.18, -161.91, -24.64, -148.55, -20.27, -152.2, -9.83, -154.43, -10.61, -159.3, 3.32, -157.07, 4.1, -160.73, 14.55, -174.36, 9.82, -184.73, 40.91, -181.45, 42.0, -175.73, 29.45, -154.91, 36.0, -159.36, 50.18, -160.55, 48.0, -170.18, 76.0, -216.18, 62.36, -208.18, 36.0] };
 const isRatusz = r => r.length === 138 && Math.abs(r[0] + 161.4) < 0.3 && Math.abs(r[1] - 49.8) < 0.3;
 export const inPoly = (p, x, z) => inRing(p[0], x, z) && !p.slice(1).some(h => inRing(h, x, z));
+/** Budynki zburzone przez graczy; zostają zburzone do przeładowania strony. */
+export const zburzone = new Set(); export const idBudynku = b => `${b.r[0].toFixed(1)},${b.r[1].toFixed(1)},${b.r.length}`;
+const pole = r => { let s = 0; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) s += r[j] * r[i + 1] - r[i] * r[j + 1]; return Math.abs(s) / 2; };
+/** Ile uderzeń zniesie budynek: garaż pada od razu, wieżowiec trzeba długo męczyć. */
+export const wytrzymalosc = b => b.moc0 ??= Math.max(18, Math.min(900, Math.cbrt(pole(b.r) * b.h) * 7));
+/** Budynek w punkcie albo tuż obok (r) wraz z kaflem. */
+export function budynekPrzy(x, z, r = 0) {
+  let best = null, far = r + 1e-6; for (const [a, c] of [[0, 0], [160, 0], [-160, 0], [0, 160], [0, -160]]) { const t = tileAt(x + a, z + c); for (const b of t?.builds ?? []) {
+    if (x < b.box[0] - r || x > b.box[1] + r || z < b.box[2] - r || z > b.box[3] + r) continue; if (inRing(b.r, x, z)) return { b, t, d: 0 };
+    for (let i = 0, j = b.r.length - 2; i < b.r.length; j = i, i += 2) { const ax = b.r[j], az = b.r[j + 1], dx = b.r[i] - ax, dz = b.r[i + 1] - az, u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))), d = Math.hypot(ax + dx * u - x, az + dz * u - z); if (d < far) { far = d; best = { b, t, d }; } }
+  } } return best;
+}
+/** Wyjmuje budynek z miasta: ściany przestają istnieć, a na jego miejscu zostaje gruz. */
+export function wyburz(t, b) { if (b.runal) return false; b.runal = true; zburzone.add(idBudynku(b)); t.builds = t.builds.filter(q => q !== b); for (const w of b.sciany ?? []) w.gone = true; for (const s of DODATKI[b.skora] ?? []) for (const l of t.grid.values()) for (const o of l) if (o.length === 4 && o[0] === s[0] && o[1] === s[1]) o.gone = true; return true; }
+export const wObrysie = (r, x, z) => inRing(r, x, z);
 const box = r => { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (let i = 0; i < r.length; i += 2) { a = Math.min(a, r[i]); b = Math.max(b, r[i]); c = Math.min(c, r[i + 1]); d = Math.max(d, r[i + 1]); } return [a, b, c, d]; };
 const inPolys = (list, x, z) => list.some(p => { const b = p.box ??= box(p[0]); return x >= b[0] && x <= b[1] && z >= b[2] && z <= b[3] && inPoly(p, x, z); });
 const random = s => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -30,7 +45,7 @@ function decode(key, d) {
   const t = { key, tx, tz, ox, oz, land: P('l'), water: P('w'), green: P('g'), wood: P('f'), asphalt: P('a'), cobble: P('c'), paths: P('p'), walk: P('s'), deck: P('m'), quay: L('q'), rail: L('e'), dash: L('d'), tram: L('t'), train: L('r'),
     zebra: (d.z ?? []).map(([x, z, a, w]) => [x * q + ox, z * q + oz, a, w * q]), names: (d.n ?? []).map(([n, w, l]) => ({ name: ULICE[n], w: w * q, l: f(l) })),
     builds: (d.b ?? []).map(([h, kind, roof, r, tint, parts, orto]) => ({ orto: orto === 1, tint: tint < 0 ? undefined : tint, parts: parts?.map(p => { const o = []; for (let i = 0; i < p.length; i += 3) o.push([p[i] * q + ox, p[i + 1] * q + oz, p[i + 2] * q]); return o; }), h: h * q, kind, roof: roof ? f(roof) : null, r: f(r) })), trees: [], lamps: [], parked: [] };
-  t.builds.forEach(skoraBudynku);
+  if (zburzone.size) t.builds = t.builds.filter(b => !zburzone.has(idBudynku(b))); t.builds.forEach(skoraBudynku);
   for (const b of t.builds) if (isRatusz(b.r)) { b.ratusz = true; b.r = Float64Array.from(RATUSZ.wall); }
   const R = random(tx * 7349 + tz * 91193 + 5), o = f(d.o ?? []);
   // Prawdziwe drzewa z pomiaru laserowego. Na skraju miasta pomiar się kończy, tam zostają drzewa ze zdjęć i z map.
@@ -60,12 +75,12 @@ function decode(key, d) {
   if (t.ramps.length) t.parked = t.parked.filter(p => t.ramps.every(r => Math.hypot(p[0] - r.x - Math.cos(r.a) * 20, p[1] - r.z - Math.sin(r.a) * 20) > 46));
   // Siatka przeszkód: ściany jako odcinki, pnie i auta jako koła
   const grid = t.grid = new Map(), put = (x, z, v) => { const k = Math.floor(x / CELL) * 65536 + Math.floor(z / CELL); grid.has(k) ? grid.get(k).push(v) : grid.set(k, [v]); };
-  t.trees.forEach(p => put(p[0], p[1], Object.assign([p[0], p[1], 0.7], { h: 18 * (p[4] ?? p[2]) }))); t.lamps.forEach(p => put(p[0], p[1], Object.assign([p[0], p[1], 0.35], { kind: 'lamp', p }))); // `kind`: to da się rozbić
+  t.trees.forEach(p => put(p[0], p[1], Object.assign([p[0], p[1], 0.7], { h: 18 * (p[4] ?? p[2]), kind: 'tree', p }))); t.lamps.forEach(p => put(p[0], p[1], Object.assign([p[0], p[1], 0.35], { kind: 'lamp', p }))); // `kind`: to da się rozbić
   t.parked.forEach(p => { const all = []; for (const e of [-2.7, 0, 2.7]) { const x = p[0] + Math.cos(p[2]) * e, z = p[1] + Math.sin(p[2]) * e; const o = Object.assign([x, z, 1.8], { kind: 'parked', p, all }); all.push(o); put(x, z, o); } });
   extra(key).forEach(p => put(p[0], p[1], p));
-  const wall = (ax, az, bx, bz, h = 2.4) => { const n = Math.ceil(Math.hypot(bx - ax, bz - az) / CELL * 2), seen = new Set(), v = Object.assign([ax, az, bx, bz], { h }); for (let i = 0; i <= n; i++) { const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n, k = `${Math.floor(x / CELL)}:${Math.floor(z / CELL)}`; if (!seen.has(k)) { seen.add(k); put(x, z, v); } } };
+  const wall = (ax, az, bx, bz, h = 2.4, dom = null) => { const n = Math.ceil(Math.hypot(bx - ax, bz - az) / CELL * 2), seen = new Set(), v = Object.assign([ax, az, bx, bz], { h, dom }); if (dom) (dom.sciany ??= []).push(v); for (let i = 0; i <= n; i++) { const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n, k = `${Math.floor(x / CELL)}:${Math.floor(z / CELL)}`; if (!seen.has(k)) { seen.add(k); put(x, z, v); } } };
   for (const b of t.builds) for (const s of DODATKI[b.skora] ?? []) wall(...s, 38);
-  for (const b of t.builds) { b.box = box(b.r); for (let i = 0, j = b.r.length - 2; i < b.r.length; j = i, i += 2) wall(b.r[j], b.r[j + 1], b.r[i], b.r[i + 1], b.h + 1); }
+  for (const b of t.builds) { b.box = box(b.r); for (let i = 0, j = b.r.length - 2; i < b.r.length; j = i, i += 2) wall(b.r[j], b.r[j + 1], b.r[i], b.r[i + 1], b.h + 1, b); }
   for (const l of t.rail) for (let i = 0; i + 3 < l.length; i += 2) wall(l[i], l[i + 1], l[i + 2], l[i + 3]);
   return t;
 }
@@ -105,7 +120,7 @@ export async function loadThings(read = () => fetch(new URL('../miasto/obiekty.j
     for (let x = Math.min(ax, bx) - w; x <= Math.max(ax, bx) + w + 40; x += 40) for (let z = Math.min(az, bz) - w; z <= Math.max(az, bz) + w + 40; z += 40) store(spanGrid, cellKey(x, z), s);
   }
   things.steps = d.steps.map(([l, w]) => ({ l, w }));
-  things.ramps = d.ramps.map(([x, z, a]) => ({ x, z, a })); for (const r of things.ramps) for (const e of [-20, 0, 20]) for (const f of [-20, 0, 20]) store(rampGrid, cellKey(r.x + e, r.z + f), r);
+  // Skocznie rozrzucone po mieście zostały usunięte: w prawdziwej Bydgoszczy ich nie ma.
 }
 /** Jezdnia mostu pod autem na wysokości y (przejazd dołem jej nie łapie). */
 export function bridge(x, z, y) {

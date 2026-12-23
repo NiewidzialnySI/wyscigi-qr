@@ -3,7 +3,12 @@ const s = (kmh, a, hold = 46) => ({ v: kmh / 1.8, a, bv: kmh / 1.8 * 1.28, ba: a
 /** Model `concept` to osobny plik, reszta pochodzi z Kenney Car Kit. */
 export const AUTA = [
   { id: 'szybkie', name: 'Szybkie', kmh: 200, file: 'concept', spec: { v: 111, a: 52, bv: 139, ba: 78, b: 88, g: 66 } },
-  { id: 'robot', name: 'Robot', kmh: 190, robot: true, spec: s(190, 50, 66), mass: 1.5 },
+  { id: 'robot', name: 'Robot', kmh: 190, robot: true, body: 'sport', spec: s(190, 50, 66), mass: 1.5 },
+  { id: 'sport', name: 'Sportowe', kmh: 250, body: 'sport', spec: s(250, 58, 72) },
+  { id: 'muscle', name: 'Muscle', kmh: 220, body: 'muscle', spec: s(220, 62, 54), mass: 1.3 },
+  { id: 'monster', name: 'Monster', kmh: 130, body: 'pickup', monster: true, spec: s(130, 44, 58), mass: 3 },
+  { id: 'pickup', name: 'Pickup', kmh: 160, body: 'pickup', spec: s(160, 36, 50), mass: 1.7 },
+  { id: 'dostawczak', name: 'Dostawczak', kmh: 140, body: 'van', spec: s(140, 28, 44), mass: 1.9 },
   { id: 'rc', name: 'RC', kmh: 100, spec: null },
   { id: 'futuro', name: 'Futuro', kmh: 230, file: 'race-future', spec: s(230, 56, 70) },
   { id: 'bolid', name: 'Bolid', kmh: 210, file: 'race', spec: s(210, 54, 72) },
@@ -20,5 +25,9 @@ export const AUTA = [
 ];
 /** Osiągi na nogach: biegnie do 80 km/h, za to skręca prawie w miejscu. */
 export const PIESZO = { ...s(80, 46, 90), b: 90 };
+/** Skrzynia: bieg ogranicza prędkość (km/h). 0 to automat bez ograniczenia, na starcie jest trójka. */
+export const BIEGI = [Infinity, 30, 50, 80, 120, 170, Infinity], NA_START = 3;
+/** Skala aut w jeździe swobodnej: prawdziwy rozmiar, taki sam jak auta z ulicy. W wyścigach zostają małe auta RC. */
+export const SKALA = 2.36;
 export const auto = id => AUTA.find(a => a.id === id) ?? AUTA.find(a => a.id === 'rc');
 export const nextAuto = id => AUTA[(AUTA.indexOf(auto(id)) + 1) % AUTA.length].id;

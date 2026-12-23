@@ -19,6 +19,7 @@ import { LAKIERY, RODZAJE, parkedKind } from './ulica.js';
 import { STAN, makeOpad } from './pogoda.js';
 import { POGODY, THEMES, oGodzinie, zPogoda } from './warunki.js';
 import { ZNAKI, drawPin } from './znaki.js';
+import { makeZawal } from './zawal.js';
 
 const VIEW = TELEFON ? 560 : 1080, SHADOW = TELEFON ? 80 : 120; // zasięg wczytywania miasta i połowa boku mapy cieni
 
@@ -122,13 +123,17 @@ export function buildWorld(track, renderer, { pora = track.sky, pogoda = 'sucho'
   const drop = (k, t) => { shown.delete(k); t.gone = true; if (t.root) { scene.remove(t.root); t.root.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.userData.own) { o.material.map?.dispose(); o.material.dispose(); } if (o.geometry && !shared.has(o.geometry)) o.geometry.dispose(); }); } forget(k); };
   const want = (pts, reach) => {
     for (const p of pts) for (let i = Math.floor((p[0] - reach) / TILE); i <= Math.floor((p[0] + reach) / TILE); i++) for (let j = Math.floor((p[1] - reach) / TILE); j <= Math.floor((p[1] + reach) / TILE); j++) {
-      const k = `${i}_${j}`, t = { x: (i + 0.5) * TILE, z: (j + 0.5) * TILE };
+      const k = `${i}_${j}`, t = { i, j, x: (i + 0.5) * TILE, z: (j + 0.5) * TILE };
       if (shown.has(k) || !exists(i, j) || away(t, p) > reach) continue;
       shown.set(k, t); t.load = loadTile(i, j).then(d => { if (!t.gone) t.steps = buildTile(d, kit, tools); }, e => { console.warn(e); setTimeout(() => shown.delete(k), 3000); });
     }
   };
+  const ruiny = track.free ? makeZawal(scene, shown, shared, std, () => { sun.userData.zmiana++; }) : null;
   let eyes = [[0, 0]]; // warstwa 1: nieruchome rzeczy, których cień można zapamiętać
-  const advance = t => { const r = t.steps.next(); if (r.done) { t.steps = null; t.root = r.value; t.root.traverse(o => { if (o.isMesh && o.castShadow) o.layers.set(1); }); scene.add(t.root); t.root.updateMatrixWorld(true); t.root.updateMatrixWorld = () => {}; if (Math.min(...eyes.map(p => away(t, p))) < 260) sun.userData.zmiana++; } };
+  /** Małe przedmioty kafla: z daleka mają kilka pikseli, więc wtedy ich nie rysujemy. */
+  const drobne = root => { const L = [], c = new THREE.Vector3(); root.traverse(o => { if (!o.isMesh || o.userData.own) return; const g = o.isInstancedMesh ? o : o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const s = g.boundingSphere; if (!s || !(s.radius < 14)) return; c.copy(s.center).applyMatrix4(o.matrixWorld); L.push({ o, x: c.x, z: c.z, d: s.radius * (TELEFON ? 75 : 125), m: o.layers.mask }); }); return L; };
+  let kolej = 0; const przesiej = pts => { const l = [...shown.values()].filter(t => t.drobne); if (!l.length) return; for (const q of l[kolej++ % l.length].drobne) { const jest = pts.some(p => Math.hypot(p[0] - q.x, p[1] - q.z) < q.d); q.o.layers.mask = jest ? q.m : 0; } };
+  const advance = t => { const r = t.steps.next(); if (r.done) { t.steps = null; t.root = r.value; t.root.traverse(o => { if (o.isMesh && o.castShadow) o.layers.set(1); }); scene.add(t.root); t.root.updateMatrixWorld(true); t.drobne = drobne(t.root); ruiny?.kafel(t); t.root.updateMatrixWorld = () => {}; if (Math.min(...eyes.map(p => away(t, p))) < 260) sun.userData.zmiana++; } };
   function stream(pts) {
     want(pts, VIEW); eyes = pts;
     let next = null, near = 1e9;
@@ -241,12 +246,12 @@ export function buildWorld(track, renderer, { pora = track.sky, pogoda = 'sucho'
       sky.position.copy(cam.position); sky.updateMatrixWorld();
     },
     update(t, w, pts) {
-      updates.forEach(f => f(t, Math.min(0.1, Math.max(0, t - was)))); stream(pts); label(pts); traffic = ruch?.update(pts, w.now ?? w.time, [...(w.traffic?.cars ?? []).map(c => ({ x: c.x, y: c.y, z: c.z, a: c.a, v: c.v, len: c.kind.len, wreck: c.wreck })), ...w.cars.map(c => ({ x: c.x, y: c.y, z: c.z, a: c.a, v: c.speed ?? 0, len: 4, player: true }))]); if (w.traffic) street?.update(w.traffic.cars, t, T.noc > 0.3); grass.step(pts.slice(0, 2).map(p => ({ x: p[0], z: p[1] }))); props?.update(Math.min(0.1, Math.max(0, t - was))); was = t;
+      updates.forEach(f => f(t, Math.min(0.1, Math.max(0, t - was)))); stream(pts); przesiej(pts); label(pts); traffic = ruch?.update(pts, w.now ?? w.time, [...(w.traffic?.cars ?? []).map(c => ({ x: c.x, y: c.y, z: c.z, a: c.a, v: c.v, len: c.kind.len, wreck: c.wreck })), ...w.cars.map(c => ({ x: c.x, y: c.y, z: c.z, a: c.a, v: c.speed ?? 0, len: 4 * (c.skala ?? 1), player: true }))]); if (w.traffic) street?.update(w.traffic.cars, t, T.noc > 0.3); grass.step(pts.slice(0, 2).map(p => ({ x: p[0], z: p[1] }))); props?.update(Math.min(0.1, Math.max(0, t - was))); was = t;
       if (boxes) { w.boxes.forEach((b, i) => boxes.setMatrixAt(i, b.wait > 0 ? zero : mat4(b.x, b.y + 1.9 + Math.sin(t * 2.4 + i) * 0.25, b.z, t * 1.7 + i, 1, 0.5, 0))); boxes.instanceMatrix.needsUpdate = true; }
     },
-    props, traffic: () => traffic, info: () => ({ ...ruch?.info(), ...props?.info(), kafle: shown.size, gotowe: [...shown.values()].filter(t => t.root).length }),
+    props, zawal: e => ruiny?.zawal(e), ruiny, traffic: () => traffic, info: () => ({ ...ruch?.info(), ...props?.info(), kafle: shown.size, gotowe: [...shown.values()].filter(t => t.root).length }),
     dispose() {
-      grass.dispose(); ruch?.dispose(); props?.dispose(); street?.dispose();
+      ruiny?.dispose(); grass.dispose(); ruch?.dispose(); props?.dispose(); street?.dispose();
       for (const [k, t] of [...shown]) drop(k, t);
       const bin = [...Object.values(kit.mats), ...Object.values(kit.flat), kit.water, kit.quay, kit.road, kit.ramp, kit.stone, kit.kerb, kit.leaf, kit.bark, kit.needle, kit.farLeaf, kit.farPine, kit.farSpruce, kit.birch, kit.pole, kit.fence, kit.glow, kit.pool, ...signBin(kit.signs), ...kit.shops.bin(), ...mebleBin(kit.meble), ...podworkaBin(kit.podworka), carMat].filter(Boolean);
       scene.traverse(o => { if (o.geometry && !shared.has(o.geometry)) o.geometry.dispose(); bin.push(...[o.material].flat().filter(Boolean)); });
