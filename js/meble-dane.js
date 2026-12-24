@@ -5,13 +5,20 @@ let store = null; const ready = new Map(), PANEL = 6;
 export async function loadMeble(read = () => fetch(new URL('../miasto/meble.json', import.meta.url), { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(`Obiekty uliczne: ${r.status}`); return r.json(); })) { store ??= await read(); }
 
 const lines = (key, list, skip = 0) => { const [tx, tz] = key.split('_').map(Number); return (list ?? []).map(d => { const o = []; let x = 0, z = 0; for (let i = skip; i < d.length; i += 2) { x += d[i]; z += d[i + 1]; o.push(x / 5 + tx * 1000, z / 5 + tz * 1000); } return o; }); };
-export const sciezki = key => lines(key, store?.[key]?.cycle);
+/** Rodzaje: cycle (osobna), wspol (część dla rowerów i część dla pieszych), razem (bez podziału), przejazd (przez jezdnię), pasr (pas na jezdni). Dane układa tools/rowery.mjs. */
+export const sciezki = (key, rodzaj = 'cycle') => lines(key, store?.[key]?.[rodzaj]);
+const siatki = new Map(), SZER = { cycle: 2.8, wspol: 4.6, razem: 3.5, chodnik: 2.4, dukt: 1.8 };
+/** Czy punkt leży na ścieżce rowerowej; tam nie rośnie trawa. */
+export function naSciezce(x, z) {
+  const key = `${Math.floor(x / 1000)}_${Math.floor(z / 1000)}`; if (!store?.[key]) return false; let g = siatki.get(key); if (!g) { siatki.set(key, g = new Map()); if (siatki.size > 60) siatki.delete(siatki.keys().next().value); for (const [k, w] of Object.entries(SZER)) for (const l of sciezki(key, k)) for (let i = 0; i + 3 < l.length; i += 2) { const s = [l[i], l[i + 1], l[i + 2], l[i + 3], w]; for (let a = Math.floor((Math.min(s[0], s[2]) - w) / 25); a <= Math.floor((Math.max(s[0], s[2]) + w) / 25); a++) for (let b = Math.floor((Math.min(s[1], s[3]) - w) / 25); b <= Math.floor((Math.max(s[1], s[3]) + w) / 25); b++) { const q = `${a}_${b}`; g.has(q) ? g.get(q).push(s) : g.set(q, [s]); } } }
+  return (g.get(`${Math.floor(x / 25)}_${Math.floor(z / 25)}`) ?? []).some(([ax, az, bx, bz, w]) => { const dx = bx - ax, dz = bz - az, u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(ax + dx * u - x, az + dz * u - z) < w; });
+}
 export const przystanki = key => store?.[key]?.zig ?? [];
 export const wewnetrzne = key => lines(key, store?.[key]?.serv);
 /** Zawartość kafla; te same obiekty służą do rysowania i do zderzeń. */
 export function here(key) {
   if (ready.has(key)) return ready.get(key); const mur = podworka(key)?.mur ?? [], d = store?.[key] ?? (mur.length ? {} : null); if (!d) return null; // mury cmentarzy to zwykłe przęsła
-  const t = {}; for (const [k, v] of Object.entries(d)) if (!['fence', 'cycle', 'serv'].includes(k)) t[k] = v;
+  const t = {}; for (const [k, v] of Object.entries(d)) if (!['fence', 'cycle', 'serv', 'wspol', 'razem', 'przejazd', 'pasr', 'chodnik', 'dukt'].includes(k)) t[k] = v;
   for (const [k, l] of Object.entries(MEBLE[key] ?? {})) t[k] = [...(t[k] ?? []), ...l];
   t.panels = []; const all = [...(d.fence ?? []), ...mur], L = lines(key, all, 1); // płot jako osobne przęsła, żeby dało się go przebić w jednym miejscu
   L.forEach((l, j) => { for (let i = 0; i + 3 < l.length; i += 2) { const dx = l[i + 2] - l[i], dz = l[i + 3] - l[i + 1], len = Math.hypot(dx, dz), n = Math.max(1, Math.round(len / PANEL)); if (len < 0.4) continue; for (let k = 0; k < n; k++) t.panels.push([l[i] + dx * (k + 0.5) / n, l[i + 1] + dz * (k + 0.5) / n, Math.atan2(dz, dx), len / n, all[j][0]]); } });

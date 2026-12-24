@@ -13,7 +13,7 @@ Wysłanie zmian na `main` od razu odświeża https://niewidzialnysi.github.io/wy
 
 ## Do zrobienia
 
-- Ścieżki rowerowe w całym mieście: porównać dane gry (`cycle` w `miasto/meble.json`) z OpenStreetMap, dorobić brakujące; sprawdzić też przejazdy rowerowe, chodniki i przejścia. Zacząć od okolic Unilevera.
+- Ścieżki rowerowe: brakuje 30 krótkich odcinków na wiaduktach i estakadach. Przejść dla pieszych nie porównano jeszcze z OpenStreetMap (`highway=crossing`), bo serwer map nie odpowiadał.
 - Unilever: potwierdzić miejsce sklepiku fabrycznego, budki ochrony i pola dla drona. Teraz są ustawione umownie (`js/unilever.js`, `js/unilever-dane.js`, sklepik w `miasto/sklepy.json`).
 - 15 miejsc, w których pas ruchu przecina budynek.
 - 17 alarmów patrolu miasta, z których obejrzano tylko część.
