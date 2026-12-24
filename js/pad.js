@@ -154,7 +154,7 @@ function paint() {
   if (!s || s.full) return;
   const jade = s.phase === 'race' && !s.waiting || s.phase === 'count'; $('szybkie').hidden = !jade; if (jade) szybkie(s); else { panel.pokaz(false); mapa(false); if (!s.free) $('ulicabox').hidden = $('trasabox').hidden = true; }
   { const bieg = jade && s.free && !s.fly; $('skrzynia').hidden = !bieg; $('bieg').hidden = !!s.rob; $('bieg').textContent = s.bieg || 'A'; $('bminus').textContent = s.rob ? 'Cios' : '−'; $('bplus').textContent = s.rob ? 'Laser' : '+'; } panel.rysuj(); rysujUst();
-  const menu = s.phase === 'lobby' || s.phase === 'results'; $('wybor').hidden = !menu; if (!menu) $('ust').hidden = true; else $('ustopis').textContent = [s.autoNazwa, s.pokoj && `pokój ${s.pokoj}`].filter(Boolean).join(', ') || 'Auto, trasa, pogoda, znajomi';
+  const menu = s.phase === 'lobby' || s.phase === 'results'; $('wybor').hidden = $('ustbtn').hidden = !menu; if (!menu) { $('ust').hidden = true; $('wyborGlowny').hidden = false; $('wyborMini').hidden = true; }
   for (const k of ['swobodna', 'wyscig']) $(k).disabled = !!s.load;
   if (s.load) return info('Wczytuję Bydgoszcz…');
   if (note && s.phase !== 'race') return info(note);
@@ -199,6 +199,7 @@ function rysujUst() {
   if (!$('ustlista').children.length) for (const [k, l] of Object.entries(opcje)) { const f = document.createElement('section'), h = document.createElement('h3'), g = document.createElement('div'); h.textContent = NAZWY[k] ?? k; g.className = 'wybory'; for (const [v, n] of l) { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.dataset.k = k; b.dataset.v = v; b.addEventListener('click', () => { wyslij({ t: 'ustaw', k, v }); if (state?.ust) state.ust[k] = v; rysujUst(); }); g.append(b); } f.append(h, g); $('ustlista').append(f); }
   for (const b of $('ustlista').querySelectorAll('button')) { b.setAttribute('aria-pressed', String(s?.ust?.[b.dataset.k] === b.dataset.v)); b.disabled = !!s?.load; }
 }
+$('minigry').addEventListener('click', () => { $('wyborGlowny').hidden = true; $('wyborMini').hidden = false; }); $('miniwstecz').addEventListener('click', () => { $('wyborMini').hidden = true; $('wyborGlowny').hidden = false; });
 $('ustbtn').addEventListener('click', () => { $('ust').hidden = false; rysujUst(); }); $('ustkoniec').addEventListener('click', () => { $('ust').hidden = true; }); $('ustgaraz').addEventListener('click', () => okno.pokaz(true));
 $('startform').addEventListener('submit', e => { e.preventDefault(); const n = $('startadres').value.trim(); if (!n) return; $('startwynik').textContent = 'Szukam adresu…'; wyslij({ t: 'start0', n }); $('startadres').blur(); });
 $('pokojnowy').addEventListener('click', () => wyslij({ t: 'pokoj', co: 'nowy' })); $('pokojwyjdz').addEventListener('click', () => wyslij({ t: 'pokoj', co: 'wyjdz' })); $('pokojform').addEventListener('submit', e => { e.preventDefault(); const kod = czytajKod($('pokojkod').value); $('kodblad').textContent = kod ? '' : 'Kod ma 6 liter i cyfr.'; if (!kod) return; wyslij({ t: 'pokoj', kod }); $('pokojkod').blur(); });

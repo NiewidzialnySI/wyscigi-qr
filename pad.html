@@ -35,12 +35,18 @@
     <b id="who"></b>
     <span id="info" role="status">Łączę…</span>
     <span id="skrzynia" hidden><button id="bminus" type="button" aria-label="Bieg niżej">−</button><b id="bieg"></b><button id="bplus" type="button" aria-label="Bieg wyżej">+</button></span>
+    <button id="ustbtn" type="button" aria-label="Ustawienia" hidden title="Ustawienia">⚙</button>
   </header>
   <nav id="szybkie" aria-label="Szybkie przyciski" hidden></nav>
   <div id="wybor" hidden>
-    <button id="swobodna" type="button"><b>Jazda swobodna</b><small>Cała Bydgoszcz, bez okrążeń</small></button>
-    <button id="wyscig" type="button"><b>Wyścig</b><small>Okrążenia, moce i boty</small></button>
-    <button id="ustbtn" type="button"><b>Ustawienia</b><small id="ustopis">Auto, trasa, pogoda, znajomi</small></button>
+    <div id="wyborGlowny">
+      <button id="swobodna" type="button"><b>Gra swobodna</b><small>Cała Bydgoszcz, bez okrążeń</small></button>
+      <button id="minigry" type="button"><b>Mini gry</b><small>Wyścigi i tryby z zasadami</small></button>
+    </div>
+    <div id="wyborMini" hidden>
+      <button id="miniwstecz" type="button" class="wstecz" aria-label="Wstecz">←</button>
+      <button id="wyscig" type="button"><b>Wyścig</b><small>Okrążenia, moce i boty</small></button>
+    </div>
   </div>
   <div id="gauge" aria-hidden="true"><i></i></div>
   <div id="steer" aria-label="Kierownica"><i></i></div>
