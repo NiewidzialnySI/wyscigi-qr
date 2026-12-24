@@ -16,9 +16,9 @@ let net = null;
 
 export async function loadDrogi(read = () => fetch(new URL('../miasto/drogi.json', import.meta.url), { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(`Drogi: ${r.status}`); return r.json(); })) {
   if (net) return; const d = await read(), out = Array.from({ length: d.n }, () => []), grid = new Map();
-  const edges = d.e.map(([a, b, w, one, kmh, br, q, lights, rank = 2, law = 50, marks = [0, 0]], id) => {
+  const edges = d.e.map(([a, b, w, one, kmh, br, q, lights, rank = 2, law = 50, marks = [0, 0], naw = 0], id) => {
     const p = []; let x = 0, z = 0, len = 0; for (let i = 0; i < q.length; i += 2) { x += q[i]; z += q[i + 1]; p.push([x / 5, z / 5]); if (i) len += Math.hypot(q[i] / 5, q[i + 1] / 5); }
-    const e = { id, a, b, w, one, v: kmh / 1.8, br, p, len, lights, rank, law, marks }; out[a].push([e, 1]); if (!one) out[b].push([e, -1]);
+    const e = { id, a, b, w, one, v: kmh / 1.8, br, p, len, lights, rank, law, marks, naw }; out[a].push([e, 1]); if (!one) out[b].push([e, -1]);
     const seen = new Set(); for (const c of p) { const k = key(...c); if (!seen.has(k)) { seen.add(k); grid.has(k) ? grid.get(k).push(e) : grid.set(k, [e]); } } return e;
   });
   net = { edges, out, grid };

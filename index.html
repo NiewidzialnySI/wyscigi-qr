@@ -71,7 +71,10 @@
         <dt><kbd>K</kbd></dt><dd>auto jedzie samo albo Ty</dd>
         <dt><kbd>B</kbd></dt><dd>garaż: lakier, LED-y, nitro</dd>
         <dt><kbd>M</kbd></dt><dd>mapa miasta</dd>
-        <dt><kbd>L</kbd></dt><dd>następny efekt LED</dd>
+        <dt><kbd>L</kbd></dt><dd>światła: mijania, drogowe, zgaszone, postojowe</dd>
+        <dt><kbd>Q</kbd> <kbd>E</kbd> <kbd>X</kbd></dt><dd>kierunkowskazy i awaryjne</dd>
+        <dt><kbd>Y</kbd></dt><dd>klakson</dd>
+        <dt><kbd>I</kbd></dt><dd>następny efekt LED</dd>
         <dt><kbd>O</kbd></dt><dd>otwórz lub zamknij drzwi</dd>
         <dt><kbd>V</kbd></dt><dd>widok z kabiny</dd>
         <dt><kbd>R</kbd></dt><dd>auto „Robot” zmienia się w robota; <kbd>Spacja</kbd> skok, przytrzymana: lot</dd>
@@ -95,7 +98,7 @@
   <label class="ptaszek"><input id="ktoauto" type="checkbox" checked> Auto jedzie samo</label><p id="trasaerr" role="status"></p><button id="trasajedz">Pokaż trasę</button><button id="trasakoniec" type="button" hidden>Zakończ trasę</button><button id="trasanie" type="button">Anuluj</button><p class="opis">Cel możesz też wskazać na mapie (M).</p></form>
 <form id="ulicabox" hidden><label for="cel">Na jaką ulicę?</label><input id="cel" type="text" list="ulice" autocomplete="off" placeholder="np. Fordońska"><button>Przenieś</button><button id="ulicanie" type="button">Anuluj</button><p id="ulicaerr" role="status"></p></form>
 <nav id="bar" aria-label="W trakcie jazdy"><button id="zmien" type="button" hidden>Auto <kbd>C</kbd></button><button id="jedz" type="button" hidden>Ulica <kbd>T</kbd></button><button id="trasa" type="button" hidden>Trasa <kbd>J</kbd></button><button id="ekipa" type="button" hidden>Do ekipy</button><button id="mapa" type="button">Mapa <kbd>M</kbd></button><button id="wiecej" type="button" aria-expanded="false">Więcej</button><button id="pomoc" type="button">Klawisze <kbd>H</kbd></button><button id="quit" type="button" hidden>Zakończ</button></nav>
-<div id="wiecejbox" hidden><button id="garazbtn" type="button">Garaż <kbd>B</kbd></button><button type="button" data-sprzet="autopilot">Auto jedzie <kbd>K</kbd></button><button type="button" data-sprzet="led">LED-y <kbd>L</kbd></button><button type="button" data-sprzet="drzwi">Drzwi <kbd>O</kbd></button><button type="button" data-sprzet="widok">Kabina <kbd>V</kbd></button><button type="button" data-sprzet="robot">Robot <kbd>R</kbd></button><button id="aura" type="button">Pogoda <kbd>P</kbd></button><button id="doba" type="button">Pora dnia <kbd>N</kbd></button></div>
+<div id="wiecejbox" hidden><button id="garazbtn" type="button">Garaż <kbd>B</kbd></button><button type="button" data-sprzet="autopilot">Auto jedzie <kbd>K</kbd></button><button type="button" data-sprzet="led">LED-y <kbd>I</kbd></button><button type="button" data-sprzet="drzwi">Drzwi <kbd>O</kbd></button><button type="button" data-sprzet="widok">Kabina <kbd>V</kbd></button><button type="button" data-sprzet="robot">Robot <kbd>R</kbd></button><button id="aura" type="button">Pogoda <kbd>P</kbd></button><button id="doba" type="button">Pora dnia <kbd>N</kbd></button></div>
 <div id="hint" hidden></div>
 <div id="dotyk"><div id="dkier" aria-label="Kierownica"><i></i></div><div id="dakcja1">Bieg −</div><div id="dakcja2">Bieg +</div><div id="dhamulec">Hamulec</div><div id="dmoc">Moc</div><div id="dgaz">Gaz</div></div>
 <div id="loading" role="status">Wczytuję Bydgoszcz…</div>

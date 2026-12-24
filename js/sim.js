@@ -1,5 +1,6 @@
 // Fizyka wyścigu, moce i boty. Bez DOM i three.js.
 import { SPACING, clamp, groundAt, pointAt, project } from './tracks.js';
+import { krokParkingu, naParkingu } from './parking-pb.js';
 import { podZiemia, sciana, tunele, wSrodku, wlaczTunele } from './tunele.js';
 import { bridge, grunt, height, inBuilding, inWater, ramp, roof, outside, touch, wallOn, wayOut } from './miasto.js';
 import { strike } from './ruch.js';
@@ -259,7 +260,7 @@ function stepCar(w, c, input, dt) {
   let hop = 0, land = track.free ? grunt(c.x, c.z, c.y) : height(c.x, c.z); // wysokość skoczni nad ulicą i samej ulicy
   if (track.free) {
     for (let k = 0; k < 2; k++) for (const e of KOLA) { const q = sciana(c.x + Math.cos(c.a) * e, c.z + Math.sin(c.a) * e, R0, c.y); if (!q) continue; c.x += q.nx * q.deep; c.z += q.nz * q.deep; bounce(w, c, q.nx, q.nz); c.a = wrap(c.a + (Math.cos(c.a) * q.nz - Math.sin(c.a) * q.nx) * Math.sign(e) * Math.min(0.05, q.deep * 0.3)); }
-    if (dol) { land = grunt(c.x, c.z, c.y); if (c.vy > 0 && wSrodku(c.x, c.z) && land < tunele.podloga + 0.1 && c.y > land + 3.4) c.vy = -2; }
+    if (dol) { land = grunt(c.x, c.z, c.y); if (c.vy > 0 && wSrodku(c.x, c.z) && (land < tunele.podloga + 0.1 && c.y > land + 3.4 || c.y > land + 4.4 && naParkingu(c.x, c.z, c.y))) c.vy = -2; }
     const d = bridge(c.x, c.z, c.y), high = d && d.y - land > 1.5;
     if (d) {
       const over = Math.abs(d.lat) - d.half + (sk > 1 ? 2 : 1); land = Math.max(land, d.y);
@@ -377,6 +378,7 @@ export function botInput(w, c, dt = STEP) {
 export function step(w, inputs, dt = STEP) {
   const { track } = w;
   w.time += dt;
+  if (track.free) krokParkingu(dt, w.goscie ? [...w.cars, ...w.goscie] : w.cars);
   for (const b of w.boxes) b.wait = Math.max(0, b.wait - dt);
   const lead = Math.max(...w.cars.filter(c => !c.bot).map(c => c.progress), -Infinity);
   for (const c of w.cars) {

@@ -10,7 +10,7 @@ const r2 = v => Math.round(v * 100) / 100, kat = d => Math.atan2(Math.sin(d), Ma
 
 /** Stan auta w jednej krótkiej tablicy. */
 export function spakuj(imie, auto, c, hamuje) {
-  const f = (c.air ? 1 : 0) | (c.wings ? 2 : 0) | (c.boost > 0 ? 4 : 0) | (hamuje ? 8 : 0) | (c.spin > 0 ? 16 : 0) | (c.fuse > 0 ? 32 : 0) | (c.drift > 0 ? 64 : 0) | (c.drzwi ? 128 : 0) | (c.robot ? 256 : 0) | (c.efekt ? 1 : 0) << 9 | (c.leci ? 2048 : 0) | (c.laser > 0 ? 4096 : 0) | (c.czekaC > 0.25 ? 8192 : 0);
+  const f = (c.air ? 1 : 0) | (c.wings ? 2 : 0) | (c.boost > 0 ? 4 : 0) | (hamuje ? 8 : 0) | (c.spin > 0 ? 16 : 0) | (c.fuse > 0 ? 32 : 0) | (c.drift > 0 ? 64 : 0) | (c.drzwi ? 128 : 0) | (c.robot ? 256 : 0) | (c.efekt ? 1 : 0) << 9 | (c.leci ? 2048 : 0) | (c.laser > 0 ? 4096 : 0) | (c.czekaC > 0.25 ? 8192 : 0) | (c.swiatla ?? 2) << 14 | [2, 0, 1, 3][(c.turn ?? 0) + 1] << 16;
   return [imie, auto, ...[c.x, c.y, c.z, c.a, c.vx, c.vy, c.vz, c.pitch, c.roll, c.steer, c.dmg ?? 0, c.slip].map(r2), f, c.efekt || 0, naLiczbe(c.lakier), naLiczbe(c.ledKolor), naLiczbe(c.nitro)];
 }
 /** Dane przychodzą z sieci, więc wszystko sprawdzamy; null oznacza, że wpis jest zły. */
@@ -18,7 +18,7 @@ export function rozpakuj(t) {
   if (!Array.isArray(t) || (t.length !== 15 && t.length !== 19) || !t.slice(15).every(Number.isInteger) || !t.slice(2, 15).every(v => Number.isFinite(v) && Math.abs(v) < 1e6)) return null;
   const [imie, auto, x, y, z, a, vx, vy, vz, pitch, roll, steer, dmg, slip, f, efekt, lak, led, nitro] = t; if (Math.hypot(vx, vy, vz) > 400) return null;
   const g = czytajGaraz({ lakier: zLiczby(lak), efekt: efekt ?? f >> 9 & 1, led: zLiczby(led), nitro: zLiczby(nitro) });
-  return { imie: String(imie).slice(0, 14), auto: AUTA.some(q => q.id === auto) ? auto : 'rc', x, y, z, a: kat(a), vx, vy, vz, pitch: kolo(pitch), roll: kolo(roll), steer: kolo(steer), dmg: Math.max(0, Math.min(1, dmg)), slip, air: !!(f & 1), wings: !!(f & 2), boost: f & 4 ? 1 : 0, braking: !!(f & 8), spin: f & 16 ? 0.5 : 0, fuse: f & 32 ? 1 : 0, drift: f & 64 ? 1 : 0, drzwi: !!(f & 128), robot: !!(f & 256), efekt: g.efekt, lakier: g.lakier, ledKolor: g.led, nitro: g.nitro, leci: !!(f & 2048), laser: f & 4096 ? 1 : 0, bije: !!(f & 8192) };
+  return { imie: String(imie).slice(0, 14), auto: AUTA.some(q => q.id === auto) ? auto : 'rc', x, y, z, a: kat(a), vx, vy, vz, pitch: kolo(pitch), roll: kolo(roll), steer: kolo(steer), dmg: Math.max(0, Math.min(1, dmg)), slip, air: !!(f & 1), wings: !!(f & 2), boost: f & 4 ? 1 : 0, braking: !!(f & 8), spin: f & 16 ? 0.5 : 0, fuse: f & 32 ? 1 : 0, drift: f & 64 ? 1 : 0, drzwi: !!(f & 128), robot: !!(f & 256), efekt: g.efekt, lakier: g.lakier, ledKolor: g.led, nitro: g.nitro, leci: !!(f & 2048), laser: f & 4096 ? 1 : 0, bije: !!(f & 8192), swiatla: f >> 14 & 3, turn: [0, 1, -1, 2][f >> 16 & 3] };
 }
 
 export function createEkipa() {

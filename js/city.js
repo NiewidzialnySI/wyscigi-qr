@@ -284,7 +284,7 @@ export function* buildTile(t, kit, { many, mat4, parked, clear, props }) {
   yield* surface(t.paths, F.path, -16, S('path')); yield* ground(linieBoisk(t.key), F.paint, -15.9); yield* surface(t.walk, F.walk, -15, S('walk'));
   yield;
   const edge = r => { const o = []; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) { const on = (a, b, s) => Math.abs(a - s) < 0.3 && Math.abs(b - s) < 0.3; if (on(r[i], r[j], t.ox) || on(r[i], r[j], t.ox + TILE) || on(r[i + 1], r[j + 1], t.oz) || on(r[i + 1], r[j + 1], t.oz + TILE)) continue; o.push([r[j], r[j + 1], r[i], r[i + 1]]); } return o; };
-  kerb(t.asphalt.flat().flatMap(edge)); yield* surface(t.cobble, F.cobble, -13, S('cobble')); yield* surface(t.place, F.lot, -12.5, S('asphalt')); yield* surface(t.asphalt, F.asphalt, -12, S('asphalt')); yield* rynekPlyta(t, kit.rynek, ground);
+  kerb(t.asphalt.flat().flatMap(edge)); yield* surface(t.cobble, F.cobble, -13, S('cobble')); yield* surface(t.kostka, F.kostka, -13, S('cobble')); yield* surface(t.place, F.lot, -12.5, S('asphalt')); yield* surface(t.asphalt, F.asphalt, -12, S('asphalt')); yield* rynekPlyta(t, kit.rynek, ground);
   yield;
   { const q = []; for (const [x, z, a] of t.stalls) { const c = Math.cos(a), s = Math.sin(a), P = (u, v) => [x + c * u - s * v, z + s * u + c * v]; for (const e of [-2.5, 2.5]) q.push([P(-4.6, e - 0.11), P(4.6, e - 0.11), P(4.6, e + 0.11), P(-4.6, e + 0.11)]); } yield* ground(q, F.paint, -11.2); }
   yield* ribbon(t.train, 0, 6, F.gravel, -11.5); 
@@ -327,7 +327,7 @@ export function* buildTile(t, kit, { many, mat4, parked, clear, props }) {
         const e = Math.min(ya, yc), gf = shop && e > shop + 3 ? shop : 0, fl = Math.max(1, Math.round((e - gf) / FLOOR[kind])), bays = len < 3 ? 0 : Math.max(1, Math.round(len / BAY[kind])), o = (seed + i) % 4, SO = (seed * 3 + i * 5) % 16, u0 = o / 4 + 0.004, u1 = bays ? (o + bays) / 4 + 0.004 : u0, v0 = kind === 4 ? 0 : (seed % 4) / 4, v1 = v0 + (kind === 4 ? 1 : fl / 4);
         if (e < 0.4) continue;
         if (b.skora) { const [W, H, cok] = skoraDane(b.skora), s0 = (i % 4) * 0.25; quad('g_' + b.skora, [c.x, base, c.y], [a.x, base, a.y], [a.x, base + ya, a.y], [c.x, base + yc, c.y], [s0, 0, s0 + len / W, 0, s0 + len / W, ya / H, s0, yc / H], C.set('#fff')); if (base - low > 0.05) quad('gladki', [c.x, low - 0.5, c.y], [a.x, low - 0.5, a.y], [a.x, base, a.y], [c.x, base, c.y], Z8, C.set(cok)); continue; }
-        const wl = naFront(a, c, base, b); if (wl) { quad('gladki', [c.x, low - 0.5, c.y], [a.x, low - 0.5, a.y], [a.x, base + ya, a.y], [c.x, base + yc, c.y], Z8, C.set(wl.kolor)); continue; }
+        const wl = naFront(a, c, base, b); if (wl) { if (wl.s !== 'parkB') quad('gladki', [c.x, low - 0.5, c.y], [a.x, low - 0.5, a.y], [a.x, base + ya, a.y], [c.x, base + yc, c.y], Z8, C.set(wl.kolor)); continue; }
         quad(key, [c.x, base + gf, c.y], [a.x, base + gf, a.y], [a.x, base + e, a.y], [c.x, base + e, c.y], [u0, v0, u1, v0, u1, v1, u0, v1], tint);
         SC.push([a.x, a.y, c.x, c.y, base + gf, base + e, bays, fl, kind, seed, o, 0, gf, base]);
         if (gf) parter(c, a, base, base + gf, bays, seed + i);
@@ -357,7 +357,7 @@ export function* buildTile(t, kit, { many, mat4, parked, clear, props }) {
     for (let i = 0; i < n; i++) {
       const p = pts[i], q = pts[(i + 1) % n], len = Math.hypot(q.x - p.x, q.y - p.y); if (len < 0.05) continue;
       if (b.skora) { const [W, H, cok] = skoraDane(b.skora), s0 = (i % 4) * 0.25; quad('g_' + b.skora, [q.x, base, q.y], [p.x, base, p.y], [p.x, h, p.y], [q.x, h, q.y], [s0, 0, s0 + len / W, 0, s0 + len / W, b.h / H, s0, b.h / H], C.set('#fff')); quad('gladki', [q.x, low - 0.5, q.y], [p.x, low - 0.5, p.y], [p.x, base, p.y], [q.x, base, q.y], Z8, C.set(cok)); continue; }
-      const wl = naFront(p, q, base, b); if (wl) { quad('gladki', [q.x, low - 0.5, q.y], [p.x, low - 0.5, p.y], [p.x, h, p.y], [q.x, h, q.y], Z8, C.set(wl.kolor)); continue; }
+      const wl = naFront(p, q, base, b); if (wl) { if (wl.s !== 'parkB') quad('gladki', [q.x, low - 0.5, q.y], [p.x, low - 0.5, p.y], [p.x, h, p.y], [q.x, h, q.y], Z8, C.set(wl.kolor)); continue; }
       const bays = len < 3 ? 0 : Math.max(1, Math.round(len / BAY[kind])), o = (seed + i) % 4, SO = (seed * 3 + i * 5) % 16, u0 = o / 4 + 0.004, u1 = bays ? (o + bays) / 4 + 0.004 : u0, v0 = kind === 4 ? 0 : (seed % 4) / 4, v1 = v0 + (kind === 4 ? 1 : floors / 4);
       quad(key, [q.x, gf, q.y], [p.x, gf, p.y], [p.x, h, p.y], [q.x, h, q.y], [u0, v0, u1, v0, u1, v1, u0, v1], tint);
       if (base - low > 0.05) quad('gladki', [q.x, low - 0.5, q.y], [p.x, low - 0.5, p.y], [p.x, base, p.y], [q.x, base, q.y], Z8, C.set('#8d857a'));

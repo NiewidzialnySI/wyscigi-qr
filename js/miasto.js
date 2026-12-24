@@ -43,7 +43,7 @@ function decode(key, d) {
   const [tx, tz] = key.split('_').map(Number), ox = tx * TILE, oz = tz * TILE, q = K / 10;
   const f = r => { const o = new Float64Array(r.length); for (let i = 0; i < r.length; i += 2) { o[i] = r[i] * q + ox; o[i + 1] = r[i + 1] * q + oz; } return o; };
   const P = k => (d[k] ?? []).map(p => p.map(f)), L = k => (d[k] ?? []).map(f);
-  const t = { key, tx, tz, ox, oz, land: P('l'), water: P('w'), green: P('g'), wood: P('f'), asphalt: P('a'), cobble: P('c'), paths: P('p'), walk: P('s'), deck: P('m'), quay: L('q'), rail: L('e'), dash: L('d'), tram: L('t'), train: L('r'),
+  const t = { key, tx, tz, ox, oz, land: P('l'), water: P('w'), green: P('g'), wood: P('f'), asphalt: P('a'), cobble: P('c'), kostka: P('k'), paths: P('p'), walk: P('s'), deck: P('m'), quay: L('q'), rail: L('e'), dash: L('d'), tram: L('t'), train: L('r'),
     zebra: (d.z ?? []).map(([x, z, a, w]) => [x * q + ox, z * q + oz, a, w * q]), names: (d.n ?? []).map(([n, w, l]) => ({ name: ULICE[n], w: w * q, l: f(l) })),
     builds: (d.b ?? []).map(([h, kind, roof, r, tint, parts, orto]) => ({ orto: orto === 1, tint: tint < 0 ? undefined : tint, parts: parts?.map(p => { const o = []; for (let i = 0; i < p.length; i += 3) o.push([p[i] * q + ox, p[i + 1] * q + oz, p[i + 2] * q]); return o; }), h: h * q, kind, roof: roof ? f(roof) : null, r: f(r) })), trees: [], lamps: [], parked: [] };
   if (zburzone.size) t.builds = t.builds.filter(b => !zburzone.has(idBudynku(b))); t.builds.forEach(skoraBudynku);
@@ -62,7 +62,7 @@ function decode(key, d) {
     const ax = s.l[i], az = s.l[i + 1], dx = s.l[i + 2] - ax, dz = s.l[i + 3] - az, len = Math.hypot(dx, dz), a = Math.atan2(dz, dx), nx = -dz / len, nz = dx / len;
     if (s.w < 9 || len < 1) continue;
     for (; run < len; run += 12) {
-      const n = Math.round((ax + dx * run / len + az) / 12), x = ax + dx * run / len, z = az + dz * run / len, open = (e, u) => { const X = x + nx * e, Z = z + nz * e; return !inPolys(t.asphalt, X, Z) && !inPolys(t.cobble, X, Z) && !inPolys(t.water, X, Z) ? u.push([X, Z, a, R()]) : 0; };
+      const n = Math.round((ax + dx * run / len + az) / 12), x = ax + dx * run / len, z = az + dz * run / len, open = (e, u) => { const X = x + nx * e, Z = z + nz * e; return !inPolys(t.asphalt, X, Z) && !inPolys(t.cobble, X, Z) && !inPolys(t.kostka, X, Z) && !inPolys(t.water, X, Z) ? u.push([X, Z, a, R()]) : 0; };
       if (n % 5 === 0) open(s.w / 2 + 1.6, t.lamps);
     }
     run -= len;
@@ -82,7 +82,7 @@ function decode(key, d) {
   extra(key).forEach(p => put(p[0], p[1], p));
   const wall = (ax, az, bx, bz, h = 2.4, dom = null) => { const n = Math.ceil(Math.hypot(bx - ax, bz - az) / CELL * 2), seen = new Set(), v = Object.assign([ax, az, bx, bz], { h, dom }); if (dom) (dom.sciany ??= []).push(v); for (let i = 0; i <= n; i++) { const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n, k = `${Math.floor(x / CELL)}:${Math.floor(z / CELL)}`; if (!seen.has(k)) { seen.add(k); put(x, z, v); } } };
   for (const b of t.builds) for (const s of DODATKI[b.skora] ?? []) wall(...s, 38);
-  for (const b of t.builds) { b.box = box(b.r); for (let i = 0, j = b.r.length - 2; i < b.r.length; j = i, i += 2) wall(b.r[j], b.r[j + 1], b.r[i], b.r[i + 1], b.h + 1, b); }
+  for (const b of t.builds) { b.box = box(b.r); for (let i = 0, j = b.r.length - 2; i < b.r.length; j = i, i += 2) if (!(b.brama && b.r[j] === -12.4 && b.r[i] === -18.6)) wall(b.r[j], b.r[j + 1], b.r[i], b.r[i + 1], b.h + 1, b); }
   for (const m of mury) wall(...m);
   for (const l of t.rail) for (let i = 0; i + 3 < l.length; i += 2) wall(l[i], l[i + 1], l[i + 2], l[i + 3]);
   return t;

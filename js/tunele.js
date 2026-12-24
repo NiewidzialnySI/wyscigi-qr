@@ -1,4 +1,5 @@
 // Przejścia podziemne pod Rondem Jagiellonów (© autorzy OpenStreetMap, ODbL): korytarze i zejścia, którymi da się wjechać. Bez DOM i three.js.
+import { BEZ_TERENU, naParkingu, podloga, scianaP, ulozParking, uvP, wParkingu, zaslania } from './parking-pb.js';
 // Punkty to [szerokość, długość]; zejście zaczyna się na chodniku, a kończy na dole.
 const KORYTARZE = [
   [[53.12319, 18.007195], [53.123216, 18.007168], [53.123278, 18.007293], [53.123385, 18.007502], [53.123427, 18.007531], [53.123514, 18.007579], [53.123562, 18.007605]], [[53.123259, 18.007115], [53.123216, 18.007168]],
@@ -17,7 +18,7 @@ export const POL = 4.2, ZEJ = 3.3, SUFIT = 5.8, GLEB = 8.6; // połowa szerokoś
 const T = { odc: [], zej: [], podloga: 0, box: null, czynne: false };
 /** Przelicza dane na jednostki gry. `place(szer, dł)` i `height(x, z)` podaje miasto.js. */
 export function ulozTunele(place, height) {
-  if (T.box) return; const P = ([a, b]) => place(a, b); let low = Infinity;
+  if (T.box) return; ulozParking(height); const P = ([a, b]) => place(a, b); let low = Infinity;
   for (const k of KORYTARZE) { const p = k.map(P); for (const q of p) low = Math.min(low, height(...q)); for (let i = 0; i + 1 < p.length; i++) { const [a, b] = [p[i], p[i + 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L > 0.05) T.odc.push({ a, b, L, dx: (b[0] - a[0]) / L, dz: (b[1] - a[1]) / L }); } }
   T.podloga = low - GLEB;
   for (const [t, d] of ZEJSCIA) { const a = P(t), b = P(d), L = Math.hypot(b[0] - a[0], b[1] - a[1]); T.zej.push({ a, b, L, dx: (b[0] - a[0]) / L, dz: (b[1] - a[1]) / L, gora: height(...a) }); }
@@ -30,21 +31,24 @@ const blisko = (x, z) => T.czynne && T.box && x > T.box[0] && x < T.box[1] && z 
 const uv = (o, x, z) => [(x - o.a[0]) * o.dx + (z - o.a[1]) * o.dz, (z - o.a[1]) * o.dx - (x - o.a[0]) * o.dz];
 const zejscie = (x, z) => T.zej.find(o => { const [u, v] = uv(o, x, z); return u >= 0 && u <= o.L && Math.abs(v) <= ZEJ; });
 /** Czy w tym miejscu nie ma chodnika, bo jest otwór zejścia. */
-export const otwor = (x, z) => blisko(x, z) && !!zejscie(x, z);
+const podParkingiem = (x, z) => { const [u, v] = uvP(x, z); return BEZ_TERENU.some(r => u > r[0] && v > r[1] && u < r[2] && v < r[3]); };
+export const otwor = (x, z) => blisko(x, z) && !!zejscie(x, z) || T.czynne && podParkingiem(x, z);
 const spadek = (o, u) => { const k = Math.max(0, Math.min(1, u / o.L)); return o.gora + (T.podloga - o.gora) * k; };
 export const wKorytarzu = (x, z, h = POL) => T.odc.some(o => { const [u, v] = uv(o, x, z), k = Math.max(0, Math.min(o.L, u)) - u; return k * k + v * v <= h * h; });
 /** Wysokość podłogi pod autem na wysokości y: zejście, korytarz albo null, gdy to zwykły grunt. */
 export function tunel(x, z, y) {
+  if (T.czynne && naParkingu(x, z, y)) return podloga(x, z, y);
   if (!blisko(x, z)) return null; const o = zejscie(x, z); if (o) return spadek(o, uv(o, x, z)[0]);
   return y < T.podloga + SUFIT + 0.6 && wKorytarzu(x, z, POL + 0.6) ? T.podloga : null;
 }
 /** Czy punkt jest pod ziemią (poniżej poziomu chodnika). */
-export const podZiemia = (x, z, y) => blisko(x, z) && y < T.height(x, z) - 1.4 && (y < T.podloga + SUFIT + 0.6 || !!zejscie(x, z));
+export const podZiemia = (x, z, y) => T.czynne && naParkingu(x, z, y) || blisko(x, z) && y < T.height(x, z) - 1.4 && (y < T.podloga + SUFIT + 0.6 || !!zejscie(x, z));
 /** Wnętrze albo dojście do schodów: tu może stać kamera za autem. */
-export const wolne = (x, z) => blisko(x, z) && (wSrodku(x, z) || T.zej.some(o => { const [u, v] = uv(o, x, z); return u <= 0 && u > -22 && Math.abs(v) < ZEJ + 2.5; }));
-export const wSrodku = (x, z) => blisko(x, z) && (!!zejscie(x, z) || wKorytarzu(x, z));
+export const wolne = (x, z, y, ox, oz) => T.czynne && y !== undefined && naParkingu(ox, oz, y) ? !zaslania(ox, oz, x, z, y) : blisko(x, z) && (wSrodku(x, z) || T.zej.some(o => { const [u, v] = uv(o, x, z); return u <= 0 && u > -22 && Math.abs(v) < ZEJ + 2.5; }));
+export const wSrodku = (x, z) => T.czynne && wParkingu(x, z) || blisko(x, z) && (!!zejscie(x, z) || wKorytarzu(x, z));
 /** Ściany: pod ziemią trzymają auto w korytarzu, na górze murki otaczają otwór z trzech stron. Zwraca wypchnięcie albo null. */
 export function sciana(x, z, r, y) {
+  if (T.czynne && naParkingu(x, z, y)) return scianaP(x, z, r, y);
   if (!blisko(x, z)) return null; let best = null;
   if (podZiemia(x, z, y)) {
     for (const o of T.odc) { const [u, v] = uv(o, x, z), k = Math.max(0, Math.min(o.L, u)), h = POL - r, px = o.a[0] + o.dx * k, pz = o.a[1] + o.dz * k, d = Math.hypot(x - px, z - pz); void v; if (d <= h) return null; if (!best || d - h < best.deep) best = { deep: d - h, nx: (px - x) / d, nz: (pz - z) / d }; }
@@ -61,16 +65,13 @@ export function sciana(x, z, r, y) {
 }
 /** Wycina otwory zejść z wypukłego wielokąta [[x, z], …]; oddaje listę wypukłych kawałków. */
 export function bezOtworow(p) {
-  if (!T.czynne || !T.box) return [p]; const xs = p.map(q => q[0]), zs = p.map(q => q[1]); if (Math.max(...xs) < T.box[0] || Math.min(...xs) > T.box[1] || Math.max(...zs) < T.box[2] || Math.min(...zs) > T.box[3]) return [p];
-  let L = [p];
-  for (const o of T.zej) {
-    const pl = [q => -uv(o, ...q)[0], q => uv(o, ...q)[0] - o.L, q => uv(o, ...q)[1] - ZEJ, q => -uv(o, ...q)[1] - ZEJ], next = [];
-    for (let rest of L) {
-      if (pl.some(f => rest.every(q => f(q) >= 0))) { next.push(rest); continue; }
-      for (const f of pl) { const a = [], b = []; for (let i = 0; i < rest.length; i++) { const q = rest[i], w = rest[(i + 1) % rest.length], s = f(q), t = f(w); if (s <= 0) a.push(q); if (s >= 0) b.push(q); if (s * t < 0) { const k = s / (s - t), m = [q[0] + (w[0] - q[0]) * k, q[1] + (w[1] - q[1]) * k]; a.push(m); b.push(m); } } if (b.length > 2) next.push(b); rest = a; if (rest.length < 3) break; }
-    }
-    L = next;
-  }
+  if (!T.czynne || !T.box) return [p]; const xs = p.map(q => q[0]), zs = p.map(q => q[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs); let L = [p];
+  const tnij = pl => { const next = []; for (let rest of L) {
+    if (pl.some(f => rest.every(q => f(q) >= 0))) { next.push(rest); continue; }
+    for (const f of pl) { const a = [], b = []; for (let i = 0; i < rest.length; i++) { const q = rest[i], w = rest[(i + 1) % rest.length], s = f(q), t = f(w); if (s <= 0) a.push(q); if (s >= 0) b.push(q); if (s * t < 0) { const k = s / (s - t), m = [q[0] + (w[0] - q[0]) * k, q[1] + (w[1] - q[1]) * k]; a.push(m); b.push(m); } } if (b.length > 2) next.push(b); rest = a; if (rest.length < 3) break; }
+  } L = next; };
+  if (x1 > T.box[0] && x0 < T.box[1] && z1 > T.box[2] && z0 < T.box[3]) for (const o of T.zej) tnij([q => -uv(o, ...q)[0], q => uv(o, ...q)[0] - o.L, q => uv(o, ...q)[1] - ZEJ, q => -uv(o, ...q)[1] - ZEJ]);
+  if (x1 > -190 && x0 < 10 && z1 > 335 && z0 < 420) for (const r of BEZ_TERENU) tnij([q => r[0] - uvP(...q)[0], q => uvP(...q)[0] - r[2], q => uvP(...q)[1] - r[3], q => r[1] - uvP(...q)[1]]);
   return L;
 }
 /** Obrys ścian: krótkie odcinki [ax, az, bx, bz, nx, nz] brzegu sumy wszystkich korytarzy, normalna do środka. */

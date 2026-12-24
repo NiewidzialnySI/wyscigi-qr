@@ -1,4 +1,5 @@
 // Autka, pociski, cząsteczki i ślady opon.
+import { lampy } from './swiatla.js';
 import * as THREE from 'three';
 import { auto as autoOf } from './auta.js';
 import { carMaterial, nadwozie, wholeCar } from './nadwozia.js';
@@ -43,7 +44,7 @@ export function makeCar(color, name, number, auto = autoOf('rc')) {
   mesh(P.dark, darkMat);
   mesh(P.trim, std({ color: light ? '#24262d' : '#f4f1e8', roughness: 0.4 }), body, false);
   mesh(P.metal, metal, body, false);
-  mesh(P.head, std({ color: '#fff', emissive: '#fff5e6', emissiveIntensity: 3, roughness: 0.1 }), body, false);
+  const headMat = std({ color: '#fff', emissive: '#fff5e6', emissiveIntensity: 3, roughness: 0.1 }); let lampyPliku = null; mesh(P.head, headMat, body, false);
   mesh(P.tail, tailMat, body, false);
 
   // Number decal
@@ -105,7 +106,7 @@ export function makeCar(color, name, number, auto = autoOf('rc')) {
     model(auto.file).then(src => {
       if (gone) return; const m = src.clone(true), own = new Map(); m.rotation.y = Math.PI / 2; m.scale.setScalar(big ? 0.86 : 1.3); m.position.set(big ? -0.2 : 0, big ? 0.02 : -0.03, 0);
       m.traverse(o => { if (!o.isMesh) return; o.castShadow = o.receiveShadow = true; let q = own.get(o.material); if (!q) { q = o.material.clone(); q.userData.shared = true; if (/^Paint 1/.test(q.name)) { q.color.set(color); q.clearcoatRoughness = 0.3; q.roughness = Math.max(q.roughness, 0.4); } if (/Glass/.test(q.name)) { Object.assign(q, { transparent: true, opacity: 0.5, depthWrite: false, roughness: 0.16, metalness: 0, clearcoat: 0, transmission: 0, specularIntensity: 0.25 }); q.color.set('#0c1218'); } if (/light/i.test(q.name)) q.emissiveIntensity = 0.7; if (!big) q.roughness = 0.45; own.set(o.material, q); } o.material = q; });
-      own.forEach(calm); body.add(m); if (big) { // to auto ma wymodelowane wnętrze z fotelem kierowcy na środku i drzwi na osobnych zawiasach
+      own.forEach(calm); body.add(m); if (big) { const q = n => m.getObjectByName(n), k = n => [...own.values()].find(w => w.name === n); lampyPliku = { przod: q('BodyHeadlights'), tyl: q('BodyTaillights'), mPrzod: k('Headlight'), mTyl: k('Brakelight'), mMig: k('Signallight') }; if (!lampyPliku.przod || !lampyPliku.tyl) lampyPliku = null; } if (big) { // to auto ma wymodelowane wnętrze z fotelem kierowcy na środku i drzwi na osobnych zawiasach
         m.getObjectByName('BodyUnderside')?.add(oko); oko.position.set(0, -0.36, 0.98); for (const [n, e] of [['L', -1], ['R', 1]]) { const d = m.getObjectByName(`BodyDoor${n}Color1`); if (d) { d.rotation.order = 'ZYX'; skrzydla.push(q => { d.rotation.set(0, e * q * 0.45, e * q * 0.95); }); } } } rims = big ? ['FrontL', 'FrontR', 'RearL', 'RearR'].map(n => m.getObjectByName('Wheel' + n)).filter(Boolean) : ['front-left', 'front-right', 'back-left', 'back-right'].map(n => m.getObjectByName('wheel-' + n)).filter(Boolean);
       rims.forEach(r => { r.rotation.order = 'YXZ'; r.userData.r = big ? 0.42 : r.position.y * 1.3; r.traverse(o => { o.userData.keep = true; }); });
       if (!big) { ant.position.set(-1.35, 0.9, -0.72); } // kolor gracza widać na antence
@@ -150,11 +151,20 @@ export function makeCar(color, name, number, auto = autoOf('rc')) {
 
   // Kierunkowskazy: w zwykłych autach świecą same lampy (nadwozia.js), tu dochodzi poświata, a w modelach bez lamp wąska listwa w narożniku. Zapalają się i gasną płynnie, jak żarówka.
   const orange = new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 1.5, 0.08) }), flara = new THREE.SpriteMaterial({ map: halo(), color: new THREE.Color(2.2, 0.85, 0.08), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }), jasno = [0, 0]; let amber = [-1, 1].map(() => { const g = new THREE.Group(); g.visible = false; root.add(g); return g; }); let fitted = '';
+  const skrzydlo = o => { for (; o && o !== root; o = o.parent) if (o === wings) return true; return false; };
   const fit = () => {
-    const key = body.children.filter(o => o.visible).length + '|' + (rims?.length ?? 0); if (key === fitted) return; fitted = key; const B = new THREE.Box3(), b = new THREE.Box3(), rel = new THREE.Matrix4(), inv = root.matrixWorld.clone().invert(); amber.forEach(g => g.clear());
-    body.traverseVisible(o => { if (!o.isMesh || flames.includes(o) || o === ant) return; o.geometry.boundingBox ?? o.geometry.computeBoundingBox(); B.union(b.copy(o.geometry.boundingBox).applyMatrix4(rel.multiplyMatrices(inv, o.matrixWorld))); }); if (B.isEmpty()) return;
-    const y = B.min.y + (B.max.y - B.min.y) * 0.42, z = (B.max.z - B.min.z) / 2; amber.forEach((g, i) => { for (const x of [B.min.x + 0.1, B.max.x - 0.16]) { const e = i ? 1 : -1, zz = e * z * (lakier ? 0.86 : 0.8); if (!lakier) { mesh(new THREE.CapsuleGeometry(0.022, 0.2, 3, 8).rotateX(Math.PI / 2).translate(x, y, zz), orange, g, false); mesh(new THREE.CapsuleGeometry(0.022, 0.16, 3, 8).rotateZ(Math.PI / 2).translate(x - Math.sign(x) * 0.1, y, zz + e * 0.1), orange, g, false); } const s = new THREE.Sprite(flara); s.position.set(x + Math.sign(x) * 0.08, y, zz + e * 0.05); s.scale.setScalar(0.75); g.add(s); } });
+    const key = body.children.filter(o => o.visible).length + '|' + (rims?.length ?? 0); if (key === fitted) return; fitted = key; root.updateMatrixWorld(true); const B = new THREE.Box3(), b = new THREE.Box3(), rel = new THREE.Matrix4(), inv = root.matrixWorld.clone().invert(); amber.forEach(g => g.clear());
+    body.traverseVisible(o => { if (!o.isMesh || flames.includes(o) || o === ant || skrzydlo(o)) return; o.geometry.boundingBox ?? o.geometry.computeBoundingBox(); B.union(b.copy(o.geometry.boundingBox).applyMatrix4(rel.multiplyMatrices(inv, o.matrixWorld))); }); if (B.isEmpty()) return;
+    const y = B.min.y + (B.max.y - B.min.y) * 0.42, z = (B.max.z - B.min.z) / 2; ustawLampy(B, y, z); amber.forEach((g, i) => { for (const x of [B.min.x + 0.1, B.max.x - 0.16]) { const e = i ? 1 : -1, zz = e * z * (lakier ? 0.86 : 0.8); if (!lakier) { mesh(new THREE.CapsuleGeometry(0.022, 0.2, 3, 8).rotateX(Math.PI / 2).translate(x, y, zz), orange, g, false); mesh(new THREE.CapsuleGeometry(0.022, 0.16, 3, 8).rotateZ(Math.PI / 2).translate(x - Math.sign(x) * 0.1, y, zz + e * 0.1), orange, g, false); } const s = new THREE.Sprite(flara); s.position.set(x + Math.sign(x) * 0.08, y, zz + e * 0.05); s.scale.setScalar(0.75); g.add(s); } });
   };
+
+  // Lampy przednie, tylne, stop i cofania: poświata przed kloszem, wspólna dla wszystkich modeli. Miejsca wylicza fit().
+  const lampa = r => new THREE.SpriteMaterial({ map: halo(), color: r, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }), BIEL = new THREE.Color(1.5, 1.42, 1.2), CZERW = new THREE.Color(1.5, 0.05, 0.03), COF = new THREE.Color(1.7, 1.7, 1.75);
+  const swiat = { przod: lampa(BIEL), tyl: lampa(CZERW), cof: lampa(COF) }, kloszB = new THREE.MeshBasicMaterial({ color: COF }), lampyG = new THREE.Group(), cofG = new THREE.Group(), przodG = new THREE.Group(), tylG = new THREE.Group(); lampyG.add(przodG, tylG, cofG); root.add(lampyG);
+  const ustawLampy = (B, y, z) => { if (lampyPliku) { // lampy z modelu: poświata dokładnie przed kloszem
+      const inv = root.matrixWorld.clone().invert(), box = o => { const b = new THREE.Box3(), c = new THREE.Box3(); o.traverse(w => { if (w.isMesh) { w.geometry.boundingBox ?? w.geometry.computeBoundingBox(); b.union(c.copy(w.geometry.boundingBox).applyMatrix4(inv.clone().multiply(w.matrixWorld))); } }); return b; }, p = box(lampyPliku.przod), t = box(lampyPliku.tyl); for (const g of [przodG, tylG, cofG]) g.clear();
+      for (const e of [-1, 1]) for (const [g, m, b, x, k, r] of [[przodG, swiat.przod, p, p.max.x, 0.86, 0.9], [tylG, swiat.tyl, t, t.min.x - 0.05, 0.62, 0.62], [cofG, swiat.cof, t, t.min.x - 0.06, 0.3, 0.5]]) { const s = new THREE.Sprite(m); s.position.set(x, (b.min.y + b.max.y) / 2, e * b.max.z * k); s.scale.setScalar(r); s.userData.r = r; g.add(s); } return; }
+     for (const g of [przodG, tylG, cofG]) g.clear(); for (const e of [-1, 1]) for (const [g, m, x, k, r] of [[przodG, swiat.przod, B.max.x + 0.04, 0.72, 1], [tylG, swiat.tyl, B.min.x - 0.04, lakier ? 0.7 : 0.72, 0.7], [cofG, swiat.cof, B.min.x - 0.05, 0.42, 0.7]]) { const s = new THREE.Sprite(m); s.position.set(x, y - (g === cofG ? 0.1 : g === tylG && lakier ? -0.13 : 0), e * z * k); s.scale.setScalar(r); s.userData.r = r; g.add(s); if (g === cofG) mesh(new THREE.BoxGeometry(0.03, 0.06, 0.16).translate(x + 0.04, y - 0.1, e * z * k), kloszB, g, false); } };
 
   // Suspension state tracking for smooth animation
   const suspState = [0, 0, 0, 0];
@@ -221,9 +231,11 @@ export function makeCar(color, name, number, auto = autoOf('rc')) {
       const boosting = c.boost > 0 && !air && !(robot?.stan() > 0);
       for (const f of flames) { f.visible = boosting; f.scale.set(0.8 + Math.random() * 0.6, 1, 1); }
 
-      // Brake lights
-      tailMat.emissiveIntensity = (c.braking || (c.slip > 5 && c.speed > 0)) ? 6 : 2; if (lakier) { const stop = tailMat.emissiveIntensity > 3 ? 4.5 : 0.7 + (beam.visible ? 0.8 : 0); lakier.userData.lampy.set(beam.visible ? 3.4 : 0.5, stop); czesci?.forEach(P => P.o.material.userData.lampy.set(0.8, 0.8)); }
+      // Światła: jasność liczy swiatla.js, tu tylko świecą
+      const LP = lampy(c, c.braking, c.noc ?? 1, c.gaz), wid = !air && !(robot?.stan() > 0);
+      headMat.emissiveIntensity = LP.przod * 3 + LP.dlugie * 2 + 0.05; if (lampyPliku) { const { mPrzod, mTyl, mMig } = lampyPliku; if (mPrzod) mPrzod.emissiveIntensity = 0.04 + LP.przod * 1.6 + LP.dlugie * 1.4; if (mTyl) mTyl.emissiveIntensity = 0.05 + LP.tyl * 0.7 + LP.stop * 3; if (mMig) mMig.emissiveIntensity = 0.1 + Math.max(...jasno) * 3; } tailMat.emissiveIntensity = LP.stop * 6 + LP.tyl * 2 + 0.05; if (lakier) { lakier.userData.lampy.set(0.15 + LP.przod * 3.2 + LP.dlugie * 1.6, LP.stop * 4.6 + LP.tyl * 1.4 + 0.08); czesci?.forEach(P => P.o.material.userData.lampy.set(0.8, 0.8)); }
 
+      lampyG.visible = wid; if (wid) { fit(); const n = c.noc ?? 1, jas = 0.35 + 0.65 * n; swiat.przod.color.copy(BIEL).multiplyScalar((LP.przod + LP.dlugie * 0.8) * jas); swiat.tyl.color.copy(CZERW).multiplyScalar(LP.stop * 1.5 + LP.tyl * 0.45 * jas); swiat.cof.color.copy(COF).multiplyScalar(jas); przodG.visible = LP.przod > 0; tylG.visible = LP.tyl + LP.stop > 0; cofG.visible = LP.cofania > 0; for (const s of tylG.children) s.scale.setScalar(s.userData.r * (LP.stop ? 1.35 : 1)); for (const s of przodG.children) s.scale.setScalar(s.userData.r * (LP.dlugie ? 1.6 : 1)); }
       const lit = c.turn && !air && !(robot?.stan() > 0) && t % 0.74 < 0.4; if (lit) fit(); amber.forEach((g, i) => { const on = !!lit && (c.turn === 2 || c.turn === (i ? 1 : -1)); jasno[i] += ((on ? 1 : 0) - jasno[i]) * Math.min(1, dt * (on ? 32 : 15)); g.visible = jasno[i] > 0.03; }); { const m = Math.max(...jasno); orange.color.setRGB(4 * m, 1.5 * m, 0.08); flara.color.setRGB(2.2 * m, 0.85 * m, 0.08 * m); lakier?.userData.migacze.set(jasno[0], jasno[1]); }
 
       // Shield
@@ -231,7 +243,7 @@ export function makeCar(color, name, number, auto = autoOf('rc')) {
 
       // Blink when respawning
       root.visible = !(c.safe > 0 && c.spin <= 0 && c.shield <= 0 && !air && Math.sin(t * 34) > 0.86);
-      beam.visible = !c.air && !(robot?.stan() > 0.4);
+      beam.visible = LP.plama > 0 && !c.air && !(robot?.stan() > 0.4); if (beam.visible) { const d = LP.dlugie ? 1.75 : 1, k = skala > 1 ? 0.62 : 1; beam.scale.set(k * d, k, k * (LP.dlugie ? 1.15 : 1)); beam.position.x = (skala > 1 ? 7.6 : 10.5) + 10 * k * (d - 1); beam.material.color.setRGB(0.54 * LP.plama, 0.48 * LP.plama, 0.35 * LP.plama); }
     },
     /** Wgniata blachę od strony (dx, dz) w układzie auta. */
     dent: (dx, dz, power) => dentBody(body, dx, dz, power),

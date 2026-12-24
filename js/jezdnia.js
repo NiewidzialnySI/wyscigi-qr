@@ -5,7 +5,7 @@ let index = null;
 const lanesOf = e => Math.max(1, Math.round((e.one ? e.w : e.w / 2) / 6.8));
 function build() {
   index = new Map(); for (const e of drogi().edges) {
-    if (e.br || e.w < 12.5) continue; const seen = new Set();
+    if (e.br || e.w < 11.5 || e.naw) continue; const seen = new Set();
     for (let i = 1; i < e.p.length; i++) { const [a, b] = [e.p[i - 1], e.p[i]], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 150); for (let k = 0; k <= n; k++) seen.add(`${Math.floor((a[0] + (b[0] - a[0]) * k / n) / T)}_${Math.floor((a[1] + (b[1] - a[1]) * k / n) / T)}`); }
     for (const k of seen) index.has(k) ? index.get(k).push(e) : index.set(k, [e]);
   }

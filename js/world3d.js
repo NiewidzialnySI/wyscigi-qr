@@ -2,6 +2,7 @@
 import { detaleShared } from './detale.js';
 import * as THREE from 'three';
 import { SPACING, pointAt, rampHeight } from './tracks.js';
+import { makeParking } from './parking-rys.js';
 import { makePodziemia } from './podziemia.js';
 import { otwor, wlaczTunele } from './tunele.js';
 import { TILE, exists, forget, height, loadTile } from './miasto.js';
@@ -98,7 +99,7 @@ export function buildWorld(track, renderer, { pora = track.sky, pogoda = 'sucho'
     list.forEach((x, i) => { m.setMatrixAt(i, x); if (colors) m.setColorAt(i, new THREE.Color(colors[i % colors.length])); });
     m.castShadow = cast; m.receiveShadow = receive; m.computeBoundingSphere(); parent.add(m); return m;
   };
-  const carMat = carMaterial(), grass = makeGrass(scene, std);
+  const carMat = carMaterial(), grass = makeGrass(scene, std); const parkingPB = track.free ? makeParking(carMat) : null; if (parkingPB) scene.add(parkingPB);
   const props = track.free ? makeProps(scene) : null, street = track.free ? makeTraffic(scene, carMat) : null;
   /** Pochylenie gruntu w kierunku a, jako kąt. */
   const slope = (x, z, a, d = 3) => Math.atan((height(x + Math.cos(a) * d, z + Math.sin(a) * d) - height(x - Math.cos(a) * d, z - Math.sin(a) * d)) / (2 * d));
@@ -253,7 +254,7 @@ export function buildWorld(track, renderer, { pora = track.sky, pogoda = 'sucho'
       sky.position.copy(cam.position); sky.updateMatrixWorld();
     },
     update(t, w, pts) {
-      updates.forEach(f => f(t, Math.min(0.1, Math.max(0, t - was)))); stream(pts); przesiej(pts); label(pts); traffic = ruch?.update(pts, w.now ?? w.time, [...(w.traffic?.cars ?? []).map(c => ({ x: c.x, y: c.y, z: c.z, a: c.a, v: c.v, len: c.kind.len, wreck: c.wreck })), ...w.cars.map(c => ({ x: c.x, y: c.y, z: c.z, a: c.a, v: c.speed ?? 0, len: 4 * (c.skala ?? 1), player: true }))]); if (w.traffic) street?.update(w.traffic.cars, t, T.noc > 0.3, pts); grass.step(pts.slice(0, 2).map(p => ({ x: p[0], z: p[1] }))); props?.update(Math.min(0.1, Math.max(0, t - was))); was = t;
+      updates.forEach(f => f(t, Math.min(0.1, Math.max(0, t - was)))); stream(pts); przesiej(pts); parkingPB?.userData.oko(pts); label(pts); traffic = ruch?.update(pts, w.now ?? w.time, [...(w.traffic?.cars ?? []).map(c => ({ x: c.x, y: c.y, z: c.z, a: c.a, v: c.v, len: c.kind.len, wreck: c.wreck })), ...w.cars.map(c => ({ x: c.x, y: c.y, z: c.z, a: c.a, v: c.speed ?? 0, len: 4 * (c.skala ?? 1), player: true }))]); if (w.traffic) street?.update(w.traffic.cars, t, T.noc > 0.3, pts); grass.step(pts.slice(0, 2).map(p => ({ x: p[0], z: p[1] }))); props?.update(Math.min(0.1, Math.max(0, t - was))); was = t;
       if (boxes) { w.boxes.forEach((b, i) => boxes.setMatrixAt(i, b.wait > 0 ? zero : mat4(b.x, b.y + 1.9 + Math.sin(t * 2.4 + i) * 0.25, b.z, t * 1.7 + i, 1, 0.5, 0))); boxes.instanceMatrix.needsUpdate = true; }
     },
     kafle: shown, zwolnij: drop, kit, // dla patrolu (tools/patrol)

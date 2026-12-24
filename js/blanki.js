@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { merge } from './models.js';
 import { height } from './miasto.js';
+import { PB } from './parking-pb.js';
 import { AUTOGRAFY, BASZTA, KROL, MUREK, MURY, PRZYPORY, TRAMWAJ33 } from './blanki-dane.js';
 
 const os = (n, a, b) => Array.from({ length: n }, (_, i) => a + (b - a) * (i + 0.5) / n), los = i => { const s = Math.sin(i * 127.1 + 3.7) * 43758.5; return s - Math.floor(s); };
@@ -25,6 +26,8 @@ export const DOMY_BLANKI = {
   parkE(m, L, H) { DOMY_BLANKI.parkW(m, L, H); const S = 9.4, st = '#59666d', u0 = -1.1, u1 = L + 1.1; m.box(u0, u1, 6.4, 7.6, S, '#e9e7e1', -0.4); m.box(u0, u1, 7.6, H + 1, S - 0.15, '#33424a', -0.2); m.box(u0, u1, H + 1, H + 1.4, S, st, -0.4); for (let u = 4; u < L; u += 6.4) m.box(u, u + 2.6, 6.28, 6.42, S / 2 + 0.3, '#fffbe8', S / 2 - 0.3);
     const n = 4, k = 5, dy = (H + 1 - 7.6) / k, d = (S - 0.15) / n; for (let i = 0; i < n; i++) for (let j = 0; j < k; j++) { const a = i * d, b = a + d, y = 7.6 + j * dy, Y = y + dy, c = (i + j) % 2 ? [0.5, 0, 0.75, 0, 0.75, 0.5, 0.5, 0.5].map((v, q) => q % 2 ? 0.1 + v * 0.7 : v * 0.96 + 0.015) : [0.52, 0.1, 0.73, 0.1, 0.73, 0.4, 0.52, 0.4]; m.quad('szyba', [u0 - 0.03, y, a], [u0 - 0.03, y, b], [u0 - 0.03, Y, b], [u0 - 0.03, Y, a], '#fff', c); m.quad('szyba', [u1 + 0.03, y, b], [u1 + 0.03, y, a], [u1 + 0.03, Y, a], [u1 + 0.03, Y, b], '#fff', c); }
     for (const [a, b] of [[u0 - 0.2, u0], [u1, u1 + 0.2]]) { for (let i = 0; i <= n; i++) m.box(a, b, 7.6, H + 1, i * d + 0.1, st, i * d - 0.1); for (let j = 0; j <= k; j++) m.box(a, b, 7.6 + j * dy - 0.1, 7.6 + j * dy + 0.1, S - 0.1, st, 0); } },
+  /** Wjazd od Jana Kazimierza: dwa otwory, słupy i belka z ograniczeniem wysokości. */
+  parkB(m, L, H) { const d = PB.dol - m.base, T = d + 7.2, g = '#d9d7d1', s = '#8f4029', O = [[29.7 - PB.wyjazd[1], 29.7 - PB.wyjazd[0]], [29.7 - PB.wjazd[1], 29.7 - PB.wjazd[0]]]; m.mur(T, H, '#ffffff'); m.strefy.at(-1).M = 'cegla'; for (const [a, b] of [[0, O[0][0]], [O[0][1], O[1][0]], [O[1][1], L]]) { m.box(a, b, d - 1.5, T, 0.14, g, -1.2); } m.box(0, L, T - 0.1, T + 1.1, 0.2, g, -1.2); for (const [a, b] of O) { m.box(a + 0.5, b - 0.5, T - 1.4, T - 1.05, 0.5, '#e8c21c', 0.3); for (let u = a + 0.9; u < b - 1; u += 1.8) m.box(u, u + 0.8, T - 1.42, T - 1.03, 0.53, '#17181a', 0.48); for (const u of [a + 1, b - 1.1]) m.box(u, u + 0.1, T - 1.05, T, 0.45, '#333', 0.35); } m.box(0, 0.5, d - 1.5, T, 0.16, s, 0); },
   parkZ(m, L, H) { DOMY_BLANKI.parkC(m, L, H); },
   /** Skrzydło z czerwonych płyt: dwa pasma wysokich, wąskich okien. */
   parkP(m, L, H) { const c = '#a34a37'; m.mur(0, H, c); const n = Math.max(2, Math.round(L / 2.9)), U = os(n, 0.5, L - 0.5); for (const [y, h] of [[1.4, 7.2], [11, 11.6]]) U.forEach((u, i) => { if ((i + (y > 9)) % 4 !== 3) m.okno(u, y, 1.15, h, { op: 0, krzyz: 0, parapet: 0, rama: '#2b201d', typ: 6, gl: 0.45 }); }); for (const y of [9.6, H - 0.7]) m.box(0, L, y, y + 0.7, 0.18, '#b2584a'); for (let i = 0; i <= n; i++) { const u = 0.5 + (L - 1) * i / n; m.box(u - 0.05, u + 0.05, 0, H, 0.03, '#7d3527'); } },

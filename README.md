@@ -101,9 +101,13 @@ Każde auto ma własny silnik (`js/silniki.js`): układ cylindrów, wydech i obr
 
 Na urządzeniu dotykowym strona główna sama włącza sterowanie na ekranie (`js/telefon.js`), kciukiem albo przechyłem, oraz lżejszą grafikę. `?ekran=1` wymusza tryb dużego ekranu z kodem QR, a `?telefon=1` pozwala obejrzeć tryb telefonu na komputerze.
 
+## Jezdnie, schody i parking
+
+Szerokość i nawierzchnię jezdni przelicza `tools/jezdnie.py` z pomiarów BDOT10k (GUGiK) i OpenStreetMap: asfalt, bruk, kostka i drogi gruntowe. Brakujące schody dokłada `tools/schody.py`. Do Parkingu Pod Blankami wjeżdża się od Jana Kazimierza: szlaban podnosi się sam, a rampy prowadzą na dwa piętra (`js/parking-pb.js`).
+
 ## Auta: LED-y, drzwi, kabina i robot
 
-`B` otwiera garaż: auto, lakier, efekt i kolor LED-ów, kolor nitro. `L` zmienia sam efekt LED, `O` otwiera drzwi, `V` przełącza widok z kabiny. Na telefonie są te same przyciski pod „Więcej”. Wnętrza i drzwi powstają w kodzie (`js/wnetrze.js`): karoseria jest cięta wzdłuż szczelin drzwi, a okna rysowane osobno jako przezroczyste. Auto „Robot” (`js/robot.js`) po wciśnięciu `R` składa się z blach auta w robota: biega, skacze, lata, bije i strzela laserem.
+`B` otwiera garaż: auto, lakier, efekt i kolor LED-ów, kolor nitro. `L` przełącza światła (mijania, drogowe, zgaszone, postojowe), `Q` `E` `X` włączają kierunkowskazy i awaryjne, `Y` to klakson, `I` zmienia sam efekt LED, `O` otwiera drzwi, `V` przełącza widok z kabiny. Na telefonie są te same przyciski pod „Więcej”. Wnętrza i drzwi powstają w kodzie (`js/wnetrze.js`): karoseria jest cięta wzdłuż szczelin drzwi, a okna rysowane osobno jako przezroczyste. Auto „Robot” (`js/robot.js`) po wciśnięciu `R` składa się z blach auta w robota: biega, skacze, lata, bije i strzela laserem.
 
 ## Pogoda, pora dnia i trasy
 
