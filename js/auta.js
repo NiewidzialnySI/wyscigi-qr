@@ -27,7 +27,8 @@ export const AUTA = [
 export const PIESZO = { ...s(80, 46, 90), b: 90 };
 /** Skrzynia: bieg ogranicza prędkość (km/h). 0 to automat bez ograniczenia, na starcie jest trójka. */
 export const BIEGI = [Infinity, 30, 50, 80, 120, 170, Infinity], NA_START = 3;
-/** Skala aut w jeździe swobodnej: prawdziwy rozmiar, taki sam jak auta z ulicy. W wyścigach zostają małe auta RC. */
-export const SKALA = 2.36;
+/** Skala aut graczy: małe auta RC, w wyścigach i w jeździe swobodnej. Transformer po przemianie rośnie, żeby dalej mógł burzyć bloki. */
+export const SKALA = 1, SKALA_ROBOTA = 2.36;
+export const rozmiar = robot => (robot ? SKALA_ROBOTA : SKALA);
 export const auto = id => AUTA.find(a => a.id === id) ?? AUTA.find(a => a.id === 'rc');
 export const nextAuto = id => AUTA[(AUTA.indexOf(auto(id)) + 1) % AUTA.length].id;

@@ -11,7 +11,7 @@ import { ZNAKI, drawPin } from './znaki.js';
 import { naParkingu } from './parking-pb.js';
 import { podZiemia, wSrodku, wolne } from './tunele.js';
 import { MIEJSCA, grunt, height, inBuilding, loadDrzewa, loadParkingi, loadPlace, loadTerrain, loadThings, place, street, setExtra, tileAt } from './miasto.js';
-import { AUTA, BIEGI, NA_START, PIESZO, SKALA as DUZE, auto, nextAuto } from './auta.js';
+import { AUTA, BIEGI, NA_START, PIESZO, auto, nextAuto, rozmiar } from './auta.js';
 import { DOMYSLNY, EFEKTY, czytajGaraz } from './garaz.js';
 import { makeGaraz } from './garaz-ui.js';
 import { akcja } from './burzenie.js';
@@ -266,7 +266,7 @@ const dalej = (lista, id) => { const k = Object.keys(lista); return k[(k.indexOf
 const nextPogoda = () => ustawAure({ pogoda: dalej(POGODY, aura.pogoda) }, true), nextPora = () => ustawAure({ pora: dalej(PORY, aura.pora ?? TRACKS[trackIx].sky) }, true);
 
 function addRacer(car, player, slot, name) {
-  let kind = player ? auto(player.auto) : auto(['szybkie', 'sedan', 'hatchback', 'suv', 'kombi', 'rc'][slot % 6]); if (kind.fly && !sim.track.free) kind = auto('szybkie'); car.spec = kind.spec; car.mass = kind.mass; ubierz(car, player ? player.garaz : { ...DOMYSLNY, efekt: slot % 3 === 1 ? 5 : 0 }); if (sim.track.free) { car.skala = kind.fly ? 1 : DUZE; car.bieg = player ? player.bieg ??= NA_START : 2; } car.swiatla = player ? player.swiatla ??= MIJANIA : MIJANIA; if (player && sim.track.free) launch(car); const color = player?.color ?? COLORS[slot], model = makeCar(color, name, slot + 1, kind);
+  let kind = player ? auto(player.auto) : auto(['szybkie', 'sedan', 'hatchback', 'suv', 'kombi', 'rc'][slot % 6]); if (kind.fly && !sim.track.free) kind = auto('szybkie'); car.spec = kind.spec; car.mass = kind.mass; ubierz(car, player ? player.garaz : { ...DOMYSLNY, efekt: slot % 3 === 1 ? 5 : 0 }); if (sim.track.free) { car.skala = rozmiar(false); car.bieg = player ? player.bieg ??= NA_START : 2; } car.swiatla = player ? player.swiatla ??= MIJANIA : MIJANIA; if (player && sim.track.free) launch(car); const color = player?.color ?? COLORS[slot], model = makeCar(color, name, slot + 1, kind);
   model.beam.visible = false;  stage.scene.add(model.root); sim.cars.push(car);
   const r = { auto: kind.id, car, model, name, color, player, prev: { x: car.x, y: car.y, z: car.z, a: car.a } };
   if (player) { player.racer = r; player.input = {}; player.cam = null; player.nav = null; }
@@ -295,7 +295,7 @@ function joinRide(player) {
 }
 /** Nowy model auta gracza, od razu bez wgnieceń. */
 function remodel(r) {
-  const kind = auto(r.player.auto); stage.scene.remove(r.model.root); r.model.dispose(); r.car.spec = kind.spec; r.car.mass = kind.mass; if (sim.track.free) r.car.skala = kind.fly ? 1 : DUZE; r.car.laser = 0; r.car.promien = null; r.car.dmg = 0; r.model = makeCar(r.color, r.name, r.player.slot + 1, kind); r.model.beam.visible = false; stage.scene.add(r.model.root); r.car.pitch = r.car.roll = 0; r.car.fuse = 0; r.car.robot = r.car.drzwi = false;
+  const kind = auto(r.player.auto); stage.scene.remove(r.model.root); r.model.dispose(); r.car.spec = kind.spec; r.car.mass = kind.mass; if (sim.track.free) r.car.skala = rozmiar(false); r.car.laser = 0; r.car.promien = null; r.car.dmg = 0; r.model = makeCar(r.color, r.name, r.player.slot + 1, kind); r.model.beam.visible = false; stage.scene.add(r.model.root); r.car.pitch = r.car.roll = 0; r.car.fuse = 0; r.car.robot = r.car.drzwi = false;
 }
 /** Wyposażenie auta: LED-y, drzwi, widok z kabiny i przemiana w robota. */
 function sprzet(p, co) {
@@ -314,7 +314,7 @@ function sprzet(p, co) {
   else if (co === 'trasastop') koniecTrasy(p);
   else if (co === 'drzwi') { if (!m.drzwi()) return say(p, 'To auto nie ma otwieranych drzwi', 1.8); if (!c.drzwi && Math.abs(c.speed) > 11) return say(p, 'Zwolnij, żeby otworzyć drzwi', 1.6); c.drzwi = !c.drzwi; audio.sfx.drzwi(c.drzwi); }
   else if (co === 'widok') { p.kabina = !p.kabina; say(p, p.kabina ? 'Widok z kabiny' : 'Widok zza auta', 1.2); }
-  else if (co === 'robot') { if (!m.robot) return say(p, 'W robota zmienia się auto „Robot”', 2.2); if (p.zmiana > clock) return; p.zmiana = clock + 1; c.robot = !c.robot; c.wings = false; c.spec = c.robot ? PIESZO : auto(p.auto).spec; c.mass = c.robot ? 4 : auto(p.auto).mass; audio.sfx.zmiana(); if (p.cam) p.cam.shake = 0.6; stage.parts.burst(c.x, c.y + 3, c.z, 40, { color: '#ffd9a0', power: 4, add: 1, jitter: 14, vy: 5, g: 26, life: 0.8, size: 0.2, grow: 0.05, drag: 1 }); if (c.robot) say(p, p.keys !== undefined ? 'Spacja: skok, przytrzymaj: lot. F: cios, G: laser' : 'Moc: skok, przytrzymaj: lot', 4); }
+  else if (co === 'robot') { if (!m.robot) return say(p, 'W robota zmienia się auto „Robot”', 2.2); if (p.zmiana > clock) return; p.zmiana = clock + 1; c.robot = !c.robot; c.skala = rozmiar(c.robot); c.wings = false; c.spec = c.robot ? PIESZO : auto(p.auto).spec; c.mass = c.robot ? 4 : auto(p.auto).mass; audio.sfx.zmiana(); if (p.cam) p.cam.shake = 0.6; stage.parts.burst(c.x, c.y + 3, c.z, 40, { color: '#ffd9a0', power: 4, add: 1, jitter: 14, vy: 5, g: 26, life: 0.8, size: 0.2, grow: 0.05, drag: 1 }); if (c.robot) say(p, p.keys !== undefined ? 'Spacja: skok, przytrzymaj: lot. F: cios, G: laser' : 'Moc: skok, przytrzymaj: lot', 4); }
 }
 /** Zmiana auta na następne albo na wskazane. W jeździe swobodnej działa od razu. */
 function swapCar(p, id = nextAuto(p.auto)) {
@@ -533,7 +533,7 @@ setInterval(() => { const t = teraz(); if (pokoj && document.hidden && t - wysla
 /** Silniki dwóch najbliższych cudzych aut: słychać je tym ciszej, im dalej jadą. */
 function slychac() {
   const ja = views[0]?.racer?.car, gra = ja && playing(), L = !gra ? [] : [...racers.filter(r => !r.player).map(r => [r.car, r.auto]), ...(pokoj ? [...ekipa.goscie.values()].filter(g => g.color).map(g => [g.car, g.auto]) : [])].map(([c, a]) => [Math.hypot(c.x - ja.x, c.z - ja.z), c, a]).filter(q => q[0] < 90).sort((a, b) => a[0] - b[0]);
-  for (const i of [0, 1]) { const q = L[i]; if (q) audio.engine(`obok${i}`, { ...q[1], gas: q[1].gas ?? !q[1].braking, slip: 0, spin: 0 }, true, 0.42 * (1 - q[0] / 90) ** 2, q[2]); else audio.engine(`obok${i}`, null, false); }
+  for (const i of [0, 1]) { const q = L[i]; if (q) audio.engine(`obok${i}`, { ...q[1], gas: q[1].gas ?? !q[1].braking, slip: 0, spin: 0 }, true, 0.2 * (1 - q[0] / 90) ** 2, q[2]); else audio.engine(`obok${i}`, null, false); }
 }
 /** Raz na klatkę: wysyła nasze auta, przesuwa i rysuje cudze. */
 function pokojKlatka(dt) {
@@ -547,7 +547,7 @@ function pokojKlatka(dt) {
   for (const [k, g] of ekipa.goscie) {
     let m = modele.get(k); if (m && (m.auto !== g.auto || m.imie !== g.imie || (g.cel.lakier && m.color !== g.cel.lakier))) { m.model.root.removeFromParent(); m.model.dispose(); modele.delete(k); m = null; }
     if (!m) { const zajete = new Set([...racers.map(r => r.color), ...[...modele.values()].map(q => q.color)]), color = g.cel.lakier ?? COLORS.find(c => !zajete.has(c)) ?? COLORS[modele.size % COLORS.length], kind = auto(g.auto); m = { auto: g.auto, imie: g.imie, color, model: makeCar(color, g.imie, modele.size + 2, kind) }; m.model.beam.visible = false; stage.scene.add(m.model.root); modele.set(k, m); }
-    g.color = m.color; g.name = g.imie; g.car.skala = !sim.track.free ? undefined : auto(g.auto).fly ? 1 : DUZE; g.car.spec = g.car.robot ? PIESZO : auto(g.auto).spec; g.car.mass = auto(g.auto).mass; g.car.hop = g.car.y - grunt(g.car.x, g.car.z, g.car.y); m.model.pose({ ...g.car, noc: stage.world.theme.noc, promien: null }, g.car.a, dt, clock); g.car.cios = false; trail({ car: g.car });
+    g.color = m.color; g.name = g.imie; g.car.skala = !sim.track.free ? undefined : rozmiar(g.car.robot); g.car.spec = g.car.robot ? PIESZO : auto(g.auto).spec; g.car.mass = auto(g.auto).mass; g.car.hop = g.car.y - grunt(g.car.x, g.car.z, g.car.y); m.model.pose({ ...g.car, noc: stage.world.theme.noc, promien: null }, g.car.a, dt, clock); g.car.cios = false; trail({ car: g.car });
   }
 }
 /** Przenosi gracza na ulicę obok kolejnej osoby z pokoju. */

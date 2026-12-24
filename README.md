@@ -95,6 +95,8 @@ Pokój łączy do 9 urządzeń w jeździe swobodnej albo w wyścigu (`js/ekipa.j
 
 Wyścig w pokoju (`js/wspolny.js`): „Start dla wszystkich” wysyła trasę i liczbę okrążeń, każdy ją wczytuje, a odliczanie rusza razem. Miejsca, wyniki, rakiety, olej i zakłócacz działają między urządzeniami. `node tools/patrol/duo.mjs [wyscig|swobodna]` sprawdza to dwoma prawdziwymi oknami gry.
 
+Witryny sklepów (`js/witryny.js`) są narysowane od zera: Stara Mydlarnia, Katarynka, Sweet Factory, Folkstar i Muzeum Mydła według zdjęć ulic Batorego, Mostowej i Długiej z [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Streets_in_Bydgoszcz_by_name), sieci według ich typowych frontów, a pozostałe według branży.
+
 Każde auto ma własny silnik (`js/silniki.js`): układ cylindrów, wydech i obroty są opisane liczbami, a dźwięk liczy się w przeglądarce.
 
 ## Gra na samym telefonie

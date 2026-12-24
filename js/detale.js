@@ -28,7 +28,7 @@ export function* detale(sciany, dachy, k, t, { many, mat4, root, parent, cells, 
   const siatka = new Map(), C = 40, kom = (x, z) => Math.floor(x / C) * 65536 + Math.floor(z / C); for (const b of t.builds) for (let x = Math.floor(b.box[0] / C); x <= Math.floor(b.box[1] / C); x++) for (let z = Math.floor(b.box[2] / C); z <= Math.floor(b.box[3] / C); z++) { const q = x * 65536 + z; siatka.has(q) ? siatka.get(q).push(b) : siatka.set(q, [b]); }
   yield;
   const wBudynku = (x, z) => { for (const b of siatka.get(kom(x, z)) ?? []) { if (x < b.box[0] || x > b.box[1] || z < b.box[2] || z > b.box[3]) continue; let q = false; const r = b.r; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (r[i + 1] > z !== r[j + 1] > z && x < (r[j] - r[i]) * (z - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i]) q = !q; if (q) return true; } return false; };
-  const znak = new Set(); for (const p of szyldy) for (const u of [-4, 0, 4]) for (const v of [-4, 0, 4]) znak.add(`${Math.round((p[0] + u) / 4)}_${Math.round((p[1] + v) / 4)}`); const wolne = (x, z) => !znak.has(`${Math.round(x / 4)}_${Math.round(z / 4)}`);
+  const znak = new Set(); for (const [x, z, a, w] of szyldy) for (let e = -w / 2 - 2; e <= w / 2 + 2.1; e += 2) for (const o of [-1.5, 0.5, 2.5]) znak.add(`${Math.round((x + Math.cos(a) * o - Math.sin(a) * e) / 4)}_${Math.round((z + Math.sin(a) * o + Math.cos(a) * e) / 4)}`); const wolne = (x, z) => !znak.has(`${Math.round(x / 4)}_${Math.round(z / 4)}`);
   let n = 0;
   for (const [ax, az, bx, bz, dol, gora, osie, pietra, rodz, ziarno, o, fl, parter, ziemia] of sciany) {
     if (++n % 80 === 0) yield; if (osie < 2 || gora - dol < 4) continue;

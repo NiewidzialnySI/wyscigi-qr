@@ -66,6 +66,7 @@ const TINT = {
   0: ['#e3c492', '#d3a07c', '#c8cbb0', '#e2d5bb', '#bcc6ca', '#d6b7a5', '#ebe0ca', '#c39272', '#b0b9a4', '#dcb869', '#cfc4b4', '#a98d7c'], 1: ['#e9e4d6', '#efe0b8', '#dfe5e2', '#e8cdb2', '#d5dfe8', '#f0ece2', '#e0d6c4'], 2: ['#f0e8d6', '#e9d6ae', '#f4f0e6', '#dcc6a4', '#e6dccb', '#d8dcd2'],
   3: ['#c3c9cd', '#a9b6c0', '#d8d6cf', '#b7bfb8'], 4: ['#b0563e', '#a34c37'], 5: ['#f1e8d6'], 6: ['#fff'], 7: ['#b2573f', '#a8503c'], 8: ['#b5aea2', '#a39d94', '#c0b6a4', '#8f8a84'], 9: ['#dfe3e6', '#c9d2d8', '#e4dfd6'],
 };
+import { CH, CW, KOL, RZ, rysujWitryny } from './witryny.js';
 const N_SHOP = 16;
 /** Partery: witryny, bramy, zwykłe okna i drzwi. Szyldy prawdziwych sklepów wiszą osobno. */
 const shops = g => {
@@ -138,7 +139,7 @@ export function cityKit(std) {
   };
   const det = detaleKit(std), mats = {
     ...Object.fromEntries(Object.entries(FACADE).map(([k, f]) => [k, wall(k, 512, 512, f, { roughness: k === 'biuro' ? 0.35 : 0.85 })])),
-    ...galerieMats(std, noca, TELEFON ? 0.5 : 1), ratusz: townHall(), sklepy: wall('s', 2048, 256, shops, { roughness: 0.6 }), gladki: std({ vertexColors: true }), dachowka: std({ map: photo('dachowka'), normalMap: photo('dachowka_n', false), vertexColors: true, side: THREE.DoubleSide }), papa: std({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide, map: tile(512, 512, g => { g.fillStyle = '#e4e4e4'; g.fillRect(0, 0, 512, 512); over(g, 512, 512, 23, 0.1, 'multiply'); for (let x = 0; x < 512; x += 64) { g.fillStyle = '#0002'; g.fillRect(x, 0, 3, 512); g.fillStyle = '#fff5'; g.fillRect(x + 3, 0, 2, 512); } for (let i = 0; i < 9; i++) { g.fillStyle = 'rgba(40,40,40,.10)'; g.beginPath(); g.ellipse(R() * 512, R() * 512, 20 + R() * 50, 12 + R() * 30, R() * 3, 0, 7); g.fill(); } }) }),
+    ...galerieMats(std, noca, TELEFON ? 0.5 : 1), ratusz: townHall(), sklepy: wall('s', 2048, 256, shops, { roughness: 0.6 }), witryny: (() => { const W = KOL * CW, H = RZ * CH, k = TELEFON ? 0.5 : 1, map = tile(W * k, H * k, g => { g.scale(k, k); rysujWitryny(g); }), swiatlo = tile(W / 2, H / 2, g => { g.scale(0.5, 0.5); rysujWitryny(g, true); }); for (const t of [map, swiatlo]) t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return noca(std({ map, vertexColors: true, roughness: 0.45, emissiveMap: swiatlo, emissive: '#fff', emissiveIntensity: 0 }), 0.9); })(), gladki: std({ vertexColors: true }), dachowka: std({ map: photo('dachowka'), normalMap: photo('dachowka_n', false), vertexColors: true, side: THREE.DoubleSide }), papa: std({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide, map: tile(512, 512, g => { g.fillStyle = '#e4e4e4'; g.fillRect(0, 0, 512, 512); over(g, 512, 512, 23, 0.1, 'multiply'); for (let x = 0; x < 512; x += 64) { g.fillStyle = '#0002'; g.fillRect(x, 0, 3, 512); g.fillStyle = '#fff5'; g.fillRect(x + 3, 0, 2, 512); } for (let i = 0; i < 9; i++) { g.fillStyle = 'rgba(40,40,40,.10)'; g.beginPath(); g.ellipse(R() * 512, R() * 512, 20 + R() * 50, 12 + R() * 30, R() * 3, 0, 7); g.fill(); } }) }),
   };
   for (const m of Object.values(mats)) m.shadowSide = THREE.DoubleSide;
   const water = std({ defines: { STANDARD: '', BEZ_POGODY: 1 }, color: '#34514a', roughness: 0.16, metalness: 0.3, bumpMap: detail.clone(), bumpScale: 0.7 }); water.bumpMap.needsUpdate = true;
@@ -437,8 +438,8 @@ for (const f of [1, -1]) quad('gladki', at(L / 2 * e, -D / 2 * f, h), at(L / 2 *
     yield;
   }
   yield* signTile(t.key, root, cx, cz, kit.signs, { many, mat4, clear, props }); yield;
-  { const g = new THREE.Group(); g.position.set(-cx, 0, -cz); yield* detale(SC, DA, kit.det, t, { many, mat4, root, parent: g, cells, szyldy: szyldyKafla(t.key), lekko: TELEFON }); }
-  yield* shopTile(t.key, root, cx, cz, kit.shops, kit.std, t, kit.mats.sklepy, { many, mat4, clear }); yield;
+  { const g = new THREE.Group(); g.position.set(-cx, 0, -cz); yield* detale(SC, DA, kit.det, t, { many, mat4, root, parent: g, cells, szyldy: szyldyKafla(t.key, t), lekko: TELEFON }); }
+  yield* shopTile(t.key, root, cx, cz, kit.shops, kit.std, t, kit.mats.witryny, { many, mat4, clear }); yield;
   yield* galerieTile(t, root, cx, cz, kit.std, kit.mats, TELEFON); yield* unileverTile(t, root, cx, cz, kit.std, kit.mats.papa); yield;
   yield* rynekTile(t, root, cx, cz, kit, fronty, { many, mat4, clear, props }); yield;
   yield* mebleTile(t.key, t, root, cx, cz, kit.meble, { many, mat4, clear, props }, cells);

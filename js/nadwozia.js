@@ -89,6 +89,13 @@ export function farCar(kind) {
 }
 export const isShared = g => [...solid.values()].includes(g);
 
+/** Gdzie na nadwoziu są lampy (prawa strona, układ nadwozia): te same miejsca, w których rysuje je obrazek. */
+export function lampyNadwozia(kind) {
+  const S = NADWOZIA[kind], F = form(S), big = S.clad || S.blind, top = F.belt(F.H), rt = F.belt(-F.H), p1 = top - 0.13, p0 = top - (big ? 0.6 : 0.46), t1 = rt - (S.blind ? 0.2 : 0.16), t0 = t1 - (big ? 0.56 : 0.42);
+  const na = (q, y) => { let a = 0, b = 1; for (let i = 0; i < 24; i++) { const v = (a + b) / 2; if (F.low(q, v)[1] < y) a = v; else b = v; } return F.low(q, (a + b) / 2); }, przod = (s, y) => na(1 - E + E * s, y), tyl = (s, y) => na(E * (1 - s), y);
+  return { przod: przod(0.24, (p0 + p1) / 2 + 0.04), migP: przod(0.02, top - 0.03), tyl: S.blind ? tyl(0.05, (t1 + t0) / 2 + 0.07) : tyl(0.45, (t0 + t1) / 2), migT: S.blind ? tyl(0.03, t0 - 0.05) : tyl(-0.12, (t0 + t1) / 2), cof: S.blind ? tyl(0.03, t0 - 0.22) : tyl(0.28, (t0 + t1) / 2) };
+}
+
 /* ---------- obrazek nadwozi ---------- */
 let art = null;
 /** Dwa obrazki wspólne dla wszystkich aut: kolor oraz maska (czerwony: ile lakieru, zielony: chropowatość, niebieski: lampa przednia 0,5 lub tylna 1). */
