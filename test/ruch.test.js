@@ -10,7 +10,7 @@ import { tileAt } from '../js/miasto.js';
 import { STEP, createCar, createWorld, step } from '../js/sim.js';
 
 const file = k => JSON.parse(readFileSync(new URL(`../miasto/${k}.json`, import.meta.url)));
-const b = readFileSync(new URL('../miasto/teren.bin', import.meta.url)); await loadTerrain(async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); await loadThings(async () => file('obiekty')); await loadRuch(async k => file(k));
+const b = readFileSync(new URL('../miasto/teren-lekki.bin', import.meta.url)); await loadTerrain(async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); await loadThings(async () => file('obiekty')); await loadRuch(async k => file(k));
 const around = async (x, z) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) await loadTile(Math.floor(x / 1000) + i, Math.floor(z / 1000) + j, async k => file(k)); };
 
 test('tramwaje jadą płynnie, po ziemi i w całości', () => {

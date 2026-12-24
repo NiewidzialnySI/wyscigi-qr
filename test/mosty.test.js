@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { inWater, loadTerrain, loadTile } from '../js/miasto.js';
 import { drogi, loadDrogi } from '../js/ulica.js';
-const plik = k => JSON.parse(readFileSync(new URL(`../miasto/${k}.json`, import.meta.url))), b = readFileSync(new URL('../miasto/teren.bin', import.meta.url));
+const plik = k => JSON.parse(readFileSync(new URL(`../miasto/${k}.json`, import.meta.url))), b = readFileSync(new URL('../miasto/teren-lekki.bin', import.meta.url));
 await loadTerrain(async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); await loadDrogi(async () => plik('drogi'));
 const KAFLE = ['-16_-6', '-1_-1', '-1_-2', '-7_-3', '15_2', '2_0'];
 test('poręcze nie stoją w poprzek jezdni na mostach, a przy brzegach zostają', async () => {

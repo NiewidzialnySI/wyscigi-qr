@@ -1,7 +1,7 @@
 // Układa trasy wyścigów: zamknięte pętle po prawdziwych jezdniach, z miejscem na bandy i bez budynków. Użycie: node tools/trasy.mjs --zapisz [nazwa…]
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import * as M from '../js/miasto.js'; import { drogi, loadDrogi } from '../js/ulica.js';
-const file = k => JSON.parse(readFileSync(new URL(`../miasto/${k}.json`, import.meta.url), 'utf8')), b = readFileSync(new URL('../miasto/teren.bin', import.meta.url));
+const file = k => JSON.parse(readFileSync(new URL(`../miasto/${k}.json`, import.meta.url), 'utf8')), b = readFileSync(new URL('../miasto/teren-lekki.bin', import.meta.url));
 await M.loadTerrain(async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); await M.loadThings(async () => file('obiekty')); await loadDrogi(async () => file('drogi'));
 const done = new Map(), need = (x, z) => { const l = []; for (const [dx, dz] of [[0, 0], [70, 0], [-70, 0], [0, 70], [0, -70]]) { const i = Math.floor((x + dx) / M.TILE), j = Math.floor((z + dz) / M.TILE), k = `${i}_${j}`; if (!done.has(k)) done.set(k, existsSync(new URL(`../miasto/${k}.json`, import.meta.url)) ? M.loadTile(i, j, async q => file(q)) : null); if (done.get(k)?.then) l.push(done.get(k)); } return Promise.all(l); };
 const { edges } = drogi(), HALF = 8, rnd = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(77), wrap = d => Math.atan2(Math.sin(d), Math.cos(d));

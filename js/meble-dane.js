@@ -4,6 +4,8 @@ import { MEBLE } from './unilever-dane.js';
 import { mebleRonda, naJezdni } from './rondo-dane.js';
 let store = null; const ready = new Map(), PANEL = 6;
 export async function loadMeble(read = () => fetch(new URL('../miasto/meble.json', import.meta.url), { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(`Obiekty uliczne: ${r.status}`); return r.json(); })) { store ??= await read(); }
+/** Dane jednego kafla z kawałka miasta (tools/kawalki.mjs); null zapomina kafel. */
+export function mebleKafla(key, d) { store ??= {}; if (d) store[key] = d; else delete store[key]; }
 
 const lines = (key, list, skip = 0) => { const [tx, tz] = key.split('_').map(Number); return (list ?? []).map(d => { const o = []; let x = 0, z = 0; for (let i = skip; i < d.length; i += 2) { x += d[i]; z += d[i + 1]; o.push(x / 5 + tx * 1000, z / 5 + tz * 1000); } return o; }); };
 /** Rodzaje: cycle (osobna), wspol (część dla rowerów i część dla pieszych), razem (bez podziału), przejazd (przez jezdnię), pasr (pas na jezdni). Dane układa tools/rowery.mjs. */

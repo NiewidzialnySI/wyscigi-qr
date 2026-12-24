@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { inBuilding, loadTerrain, loadTile, touch } from '../js/miasto.js';
 
 const file = k => JSON.parse(readFileSync(new URL(`../miasto/${k}.json`, import.meta.url)));
-const b = readFileSync(new URL('../miasto/teren.bin', import.meta.url)); await loadTerrain(async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
+const b = readFileSync(new URL('../miasto/teren-lekki.bin', import.meta.url)); await loadTerrain(async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
 for (const [i, j] of [[-1, 0], [0, 0], [-1, -1]]) await loadTile(i, j, async k => file(k));
 
 test('spod Przesmyku da się przejechać pod parkingiem na plac przy pomniku', () => {

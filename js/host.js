@@ -6,12 +6,12 @@ import { loadRuch } from './ruch.js';
 import { TELEFON, makeDotyk } from './telefon.js';
 import { instalacja } from './instalacja.js';
 import { atFuel, loadSklepy, shopWalls } from './sklepy.js';
-import { loadMeble, mebleWalls } from './meble-dane.js';
-import { loadPodworka, podworkaWalls } from './podworka-dane.js';
+import { mebleWalls } from './meble-dane.js';
+import { podworkaWalls } from './podworka-dane.js';
 import { ZNAKI, drawPin } from './znaki.js';
 import { naParkingu } from './parking-pb.js';
 import { podZiemia, wSrodku, wolne } from './tunele.js';
-import { MIEJSCA, grunt, height, inBuilding, loadDrzewa, loadParkingi, loadPlace, loadTerrain, loadThings, place, street, setExtra, tileAt } from './miasto.js';
+import { MIEJSCA, grunt, height, inBuilding, loadTerrain, loadThings, place, street, setExtra, tileAt } from './miasto.js';
 import { AUTA, BIEGI, NA_START, PIESZO, auto, nextAuto, rozmiar } from './auta.js';
 import { DOMYSLNY, EFEKTY, czytajGaraz } from './garaz.js';
 import { makeGaraz } from './garaz-ui.js';
@@ -827,7 +827,7 @@ function frame(now) {
 }
 
 try {
-  await Promise.all([loadTerrain(), loadThings(), ...[loadZnaki, loadRuch, loadSklepy, loadMeble, loadPodworka, loadParkingi, loadPlace, loadDrzewa, loadUnilever, loadDrogi].map(f => f().catch(e => console.warn(e)))]); // bez dodatków miasto i tak działa
+  await Promise.all([loadTerrain(), loadThings(), ...[loadZnaki, loadRuch, loadSklepy, loadUnilever, loadDrogi].map(f => f().catch(e => console.warn(e)))]); // bez dodatków miasto i tak działa
   setExtra(k => [...signCircles(k), ...shopWalls(k), ...mebleWalls(k), ...podworkaWalls(k)]); await loadTrack(trackIx); requestAnimationFrame(frame);
 } catch (e) { console.error(e); $('loading').textContent = 'Nie udało się uruchomić grafiki 3D. Włącz akcelerację sprzętową (WebGL 2) w przeglądarce.'; }
 if (!TELEFON) openRoom();

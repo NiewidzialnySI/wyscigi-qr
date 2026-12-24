@@ -10,7 +10,7 @@ import { auto } from '../js/auta.js';
 import { autopilot, najblizej, punkt, sledz, trasaOdAuta, wskazowka, wyznacz } from '../js/nawigacja.js';
 
 const read = k => JSON.parse(readFileSync(new URL(`../miasto/${k}.json`, import.meta.url)));
-{ const b = readFileSync(new URL('../miasto/teren.bin', import.meta.url)); await loadTerrain(async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); await loadThings(async () => read('obiekty')); await loadDrogi(async () => read('drogi')); }
+{ const b = readFileSync(new URL('../miasto/teren-lekki.bin', import.meta.url)); await loadTerrain(async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); await loadThings(async () => read('obiekty')); await loadDrogi(async () => read('drogi')); }
 const m = n => ZNAKI.find(z => z.name === n);
 
 test('trasa łączy każde dwa znane miejsca i nie ma w niej przerw', () => {

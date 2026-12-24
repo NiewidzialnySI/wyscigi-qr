@@ -6,7 +6,7 @@ import { height, loadTerrain, loadThings, loadTile, roof, tileAt, wyburz } from 
 import { STEP, createCar, createWorld, moveTo, step } from '../js/sim.js';
 import { SKALA_ROBOTA } from '../js/auta.js';
 
-{ const b = readFileSync(new URL('../miasto/teren.bin', import.meta.url)); await loadTerrain(async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); await loadThings(async () => JSON.parse(readFileSync(new URL('../miasto/obiekty.json', import.meta.url)))); }
+{ const b = readFileSync(new URL('../miasto/teren-lekki.bin', import.meta.url)); await loadTerrain(async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); await loadThings(async () => JSON.parse(readFileSync(new URL('../miasto/obiekty.json', import.meta.url)))); }
 const read = k => JSON.parse(readFileSync(new URL(`../miasto/${k}.json`, import.meta.url)));
 const swiat = () => createWorld(FREE, Infinity, () => 0.5);
 /** Auto postawione na dachu (albo `nad` jednostek nad nim). */

@@ -5,7 +5,7 @@ import { FREE, TRACKS, pointAt } from '../js/tracks.js';
 import { MIEJSCA, exists, height, inWater, loadTerrain, loadThings, loadTile, place, street, touch } from '../js/miasto.js';
 import { STEP, createCar, createWorld, step, rank, hit, usePower } from '../js/sim.js';
 
-{ const b = readFileSync(new URL('../miasto/teren.bin', import.meta.url)); await loadTerrain(async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); await loadThings(async () => JSON.parse(readFileSync(new URL('../miasto/obiekty.json', import.meta.url)))); }
+{ const b = readFileSync(new URL('../miasto/teren-lekki.bin', import.meta.url)); await loadTerrain(async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); await loadThings(async () => JSON.parse(readFileSync(new URL('../miasto/obiekty.json', import.meta.url)))); }
 const seeded = s => () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
 const none = new Map();
 const race = (track, n, laps = 1) => {

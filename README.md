@@ -37,7 +37,7 @@ Lokalnie pilota otwiera się kliknięciem w kod QR. Na komputerze działają str
 
 ## Mapa
 
-Miasto powstało z danych © autorów [OpenStreetMap](https://www.openstreetmap.org/copyright), licencja ODbL. `python tools/bydgoszcz.py KATALOG_Z_JSON .` (wymaga pakietu shapely) zamienia wycinki z Overpass API na kafle 500 × 500 m w katalogu `miasto` oraz `js/miasto-dane.js`. Gra wczytuje tylko kafle w pobliżu aut.
+Miasto powstało z danych © autorów [OpenStreetMap](https://www.openstreetmap.org/copyright), licencja ODbL. `python tools/bydgoszcz.py KATALOG_Z_JSON .` (wymaga pakietu shapely) zamienia wycinki z Overpass API na kafle 500 × 500 m w katalogu `miasto` oraz `js/miasto-dane.js`. Gra wczytuje tylko kafle w pobliżu aut. Po każdej zmianie drzew, podwórek, mebli ulicznych, parkingów, placów albo terenu trzeba uruchomić `node tools/kawalki.mjs`: dzieli te dane na kawałki w `miasto/dodatki`, które gra pobiera razem z kaflem.
 
 Wysokości terenu, piętra, bryły i dachy budynków oraz kolory pochodzą z danych [GUGiK](https://www.geoportal.gov.pl) (NMT, BDOT10k, modele LoD2, ortofotomapa). Kolejność skryptów w `tools` (ścieżki rowerowe i brakujące chodniki dokłada na końcu, po `meble.py`, `rowery.mjs`): `bydgoszcz.py`, `teren.py`, `obiekty.py`, `bryly.py`, `plan.py`, `ruch.py`, `linie.py`, `sklepy.py`, `drogi.py`, `meble.py`, `ulice.py`, `parkingi.py`, `place.py`, `drzewa3d.py`, `drzewa.py`, `unilever.py`, `podworka.py`; opis argumentów jest na początku każdego pliku.
 

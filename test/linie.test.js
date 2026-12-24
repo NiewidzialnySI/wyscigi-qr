@@ -5,7 +5,7 @@ import { bridge, height, loadTerrain, loadThings } from '../js/miasto.js';
 import { lineMap, loadRuch, resetRuch, rolling } from '../js/ruch.js';
 
 const file = k => JSON.parse(readFileSync(new URL(`../miasto/${k}.json`, import.meta.url)));
-const b = readFileSync(new URL('../miasto/teren.bin', import.meta.url)); await loadTerrain(async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); await loadThings(async () => file('obiekty')); await loadRuch(async k => file(k));
+const b = readFileSync(new URL('../miasto/teren-lekki.bin', import.meta.url)); await loadTerrain(async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); await loadThings(async () => file('obiekty')); await loadRuch(async k => file(k));
 const turn = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 
 test('w południe po całym mieście jeżdżą autobusy i tramwaje różnych linii', () => {
