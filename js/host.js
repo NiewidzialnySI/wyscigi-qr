@@ -25,7 +25,9 @@ import { licz, nowePunkty } from './punkty.js';
 import { grupa, nasluchuj } from './lacze.js';
 import { DROGOWE, MIJANIA, SWIATLA, nastepne } from './swiatla.js';
 import { createWspolny } from './wspolny.js';
-import { createEkipa, czytajKod, nowyKod, spakuj } from './ekipa.js';
+import { LISTA, OGLOS, createCzat, createLista, czysc, czytajId, kodSerwera, noweId } from './serwery.js';
+import { DL_NAZWY, makeCzat, makeSerwery, pytajONazwe } from './serwery-ui.js';
+import { MAX_GOSCI, createEkipa, czytajKod, nowyKod, spakuj } from './ekipa.js';
 import { POWERS, STEP, createCar, createWorld, cudzaMoc, lapOf, launch, moveTo, rank, step, zderz } from './sim.js';
 import { loadUnilever } from './unilever.js';
 import { findCel, findMiejsce, loadAdresy, loadUlice } from './teleport.js';
@@ -44,7 +46,8 @@ const PREFIX = 'wyscigi-qr-', AWAY_MS = 2500, DROP_MS = 12000, FINISH_WAIT = 25;
 
 const players = new Map(); // id telefonu -> gracz
 let phase = 'lobby';       // lobby | count | race | results
-let trackIx = czytajKod(new URLSearchParams(location.search).get('pokoj')) ? TRACKS.findIndex(t => t.free) : Math.max(0, TRACKS.findIndex(t => t.id === sessionStorage.tor)), countdown = 0, firstFinish = null, seq = 0, resultsAt = 0;
+const zLinku = new URLSearchParams(location.search);
+let trackIx = czytajKod(zLinku.get('pokoj')) || czytajId(zLinku.get('serwer')) ? TRACKS.findIndex(t => t.free) : Math.max(0, TRACKS.findIndex(t => t.id === sessionStorage.tor)), countdown = 0, firstFinish = null, seq = 0, resultsAt = 0;
 let ready = false, sim, stage, racers = []; // racers: { car, model, name, color, player }
 
 /* ---------- pokój ---------- */
@@ -126,7 +129,7 @@ function accept(conn) {
 /* ---------- gracze przy komputerze: klawiatura i pady ---------- */
 
 const KEYS = [{ left: 'KeyA', right: 'KeyD', gas: 'KeyW', brake: 'KeyS', use: 'Space' }, { left: 'ArrowLeft', right: 'ArrowRight', gas: 'ArrowUp', brake: 'ArrowDown', use: 'Enter' }];
-const typing = e => e.target?.matches?.('input[type=text], input[type=search]');
+const typing = e => e.target?.matches?.('input[type=text], input[type=search], input[type=password]');
 const down = new Set(), playing = () => phase === 'race' || phase === 'count';
 const gameKeys = new Set(KEYS.flatMap(k => Object.values(k)));
 for (const ev of ['keydown', 'keyup']) addEventListener(ev, e => {
@@ -149,8 +152,8 @@ const dotyk = TELEFON ? makeDotyk() : null; if (TELEFON) { document.body.classLi
 const kick = id => { const p = players.get(id); if (p) p.seen = -Infinity; }; // sweep() posprząta
 /** Ustawia liczbę graczy przy klawiaturze. Jeden gracz może używać obu zestawów klawiszy. */
 function setKeyboard(n) {
-  for (let i = 0; i < 2; i++) i < n ? addLocal(`klawisze-${i}`, i ? 'Strzałki' : n > 1 ? 'WASD' : 'Gracz PC', { keys: i }) : players.has(`klawisze-${i}`) && !playing() && players.delete(`klawisze-${i}`);
-  const p = players.get('klawisze-0'); if (p) p.name = n > 1 ? 'WASD' : 'Gracz PC';
+  for (let i = 0; i < 2; i++) i < n ? addLocal(`klawisze-${i}`, i ? 'Strzałki' : n > 1 ? 'WASD' : imieMoje() || 'Gracz PC', { keys: i }) : players.has(`klawisze-${i}`) && !playing() && players.delete(`klawisze-${i}`);
+  const p = players.get('klawisze-0'); if (p) p.name = n > 1 ? 'WASD' : imieMoje() || 'Gracz PC';
   document.querySelector(`[name=keyboard][value="${n}"]`).checked = true; drawPanel();
 }
 document.getElementById('auta').addEventListener('change', () => { for (const p of players.values()) if (p.keys !== undefined || p.touch) p.auto = picked('auto'); });
@@ -195,13 +198,13 @@ function sendState(p, list = order()) {
   p.conn.send({
     t: 'st', n: ++seq, phase, color: p.color, name: p.name, laps: sim.laps, count: Math.ceil(countdown),
     waiting: phase !== 'lobby' && !c, pos: list.indexOf(p.racer) + 1, of: list.length, lap: c ? lapOf(sim, c) : 0,
-    time: c?.finish ?? null, power: flying(p) || (moc(c) && !c.power) ? 'turbo' : c?.power ?? null, powerName: moc(c), wings: !!c?.wings, fly: flying(p), msg: p.say?.until > clock ? p.say.text : '', hit: !!c && c.spin > 0, jam: !!c && c.jam > 0, free: !!sim.track.free, load: !ready, auto: auto(p.auto).id, rob: !!c?.robot, bieg: c?.bieg ?? null, garaz: p.garaz, nav: p.nav?.wsk ? { t: p.nav.wsk.tekst, za: Math.round(p.nav.wsk.za), u: p.nav.wsk.ulica, a: p.nav.auto } : null, street: c?.street ?? '', ...stanPanelu(p), ...(playing() ? { poz: racers.filter(r => r.player || r === p.racer).map(r => [Math.round(r.car.x), Math.round(r.car.z), +r.car.a.toFixed(2), r.color, r === p.racer ? 1 : 0]) } : { ust: wybraneOpcje() }), pokoj: pokojKod ?? '', pokojblad: $('pokojblad').textContent,
+    time: c?.finish ?? null, power: flying(p) || (moc(c) && !c.power) ? 'turbo' : c?.power ?? null, powerName: moc(c), wings: !!c?.wings, fly: flying(p), msg: p.say?.until > clock ? p.say.text : '', hit: !!c && c.spin > 0, jam: !!c && c.jam > 0, free: !!sim.track.free, load: !ready, auto: auto(p.auto).id, rob: !!c?.robot, bieg: c?.bieg ?? null, garaz: p.garaz, nav: p.nav?.wsk ? { t: p.nav.wsk.tekst, za: Math.round(p.nav.wsk.za), u: p.nav.wsk.ulica, a: p.nav.auto } : null, street: c?.street ?? '', ...stanPanelu(p), ...(playing() ? { poz: racers.filter(r => r.player || r === p.racer).map(r => [Math.round(r.car.x), Math.round(r.car.z), +r.car.a.toFixed(2), r.color, r === p.racer ? 1 : 0]) } : { ust: wybraneOpcje() }), pokoj: serwer?.nazwa ?? pokojKod, pokojblad: $('pokojblad').textContent,
   });
 }
 
 /** Stan wszystkich funkcji auta: czyta go panel na ekranie i w telefonie. */
 function stanPanelu(p) {
-  const c = p?.racer?.car, a = auto(p?.auto); return { free: !!sim?.track.free, fly: (p && flying(p)) || false, rob: !!c?.robot, maRob: !!a.robot, bieg: c?.bieg ?? null, sw: c?.swiatla ?? p?.swiatla ?? MIJANIA, mig: c?.turn ?? 0, drzwi: !!c?.drzwi, maDrzwi: !!p?.racer?.model.drzwi?.(), kab: !!p?.kabina, efekt: p?.garaz?.efekt ?? 0, autoNazwa: a.name, pogoda: aura.pogoda, pora: aura.pora ?? TRACKS[trackIx].sky, ekipa: !!pokoj && ekipa.goscie.size > 0 };
+  const c = p?.racer?.car, a = auto(p?.auto); return { free: !!sim?.track.free, fly: (p && flying(p)) || false, rob: !!c?.robot, maRob: !!a.robot, bieg: c?.bieg ?? null, sw: c?.swiatla ?? p?.swiatla ?? MIJANIA, mig: c?.turn ?? 0, drzwi: !!c?.drzwi, maDrzwi: !!p?.racer?.model.drzwi?.(), kab: !!p?.kabina, efekt: p?.garaz?.efekt ?? 0, autoNazwa: a.name, pogoda: aura.pogoda, pora: aura.pora ?? TRACKS[trackIx].sky, ekipa: !!pokoj && ekipa.goscie.size > 0, czat: !!pokojKod };
 }
 const OPCJE = ['track', 'laps', 'bots', 'pogoda', 'pora', 'place'], pola = k => [...document.querySelectorAll(`[name=${k}]`)].filter(i => !i.closest('label')?.hidden);
 /** Ustawienia z menu do wyboru na telefonie: { nazwa: [[wartość, opis], …] }. */
@@ -335,7 +338,7 @@ async function przyjmijWyscig(w, kto) {
   try { if (ix !== trackIx || !ready) await loadTrack(ix); else toLobby(); } finally { trzymaj = false; } if (trackIx === ix && ready) wspolny?.gotow(w.nr); wyslane = 0; drawPanel();
 }
 function start(wspolnie = null) {
-  if (TELEFON && !players.has('dotyk')) addLocal('dotyk', 'Ty', { touch: true });
+  if (TELEFON && !players.has('dotyk')) addLocal('dotyk', imieMoje() || 'Ty', { touch: true });
   if (!present().length) setKeyboard(1); // nikt nie zeskanował kodu: gramy na klawiaturze
   document.activeElement?.blur(); down.clear();
   const humans = present();
@@ -500,38 +503,94 @@ function trail(r) {
 const ekipa = createEkipa(), modele = new Map(); // modele cudzych aut
 let wspolny = null, trzymaj = false, naStart = null, moje = [], nrMocy = 0; const moceInnych = new Map(), r2 = v => Math.round(v * 100) / 100; // wspólny wyścig oraz moce wysłane i odebrane
 let pokoj = null, pokojKod = '', pokojStan = '', wyslane = 0, doKogo = 0;
-const imieMoje = () => $('imie').value.trim().slice(0, 14);
+const imieMoje = () => czysc($('imie').value, DL_NAZWY);
 const imieGracza = p => (p.local ? imieMoje() : '') || p.name;
 const teraz = () => performance.now() / 1000;
 function zdejmijGosci() { for (const m of modele.values()) { m.model.root.removeFromParent(); m.model.dispose(); } modele.clear(); }
+let ludzieKlucz = '';
 function rysujPokoj() {
-  $('pokojbez').hidden = !!pokojKod; $('pokojw').hidden = !pokojKod; $('pokojkod').textContent = pokojKod.toUpperCase(); $('pokojstan').textContent = pokojStan;
-  $('pokojludzie').replaceChildren(...(pokojKod ? [el('li', '', `${imieMoje() || 'Ty'} (ty)`), ...[...ekipa.ludzie.values()].map(p => el('li', '', p.imie))] : []));
+  $('pokojbez').hidden = !!pokojKod; $('pokojw').hidden = !pokojKod; $('pokojkod').textContent = serwer?.nazwa ?? pokojKod.toUpperCase(); $('pokojkod').classList.toggle('nazwa', !!serwer); $('pokojstan').textContent = pokojStan;
+  czatUi.stan(!!pokojKod, playing()); szybkie.czat.hidden = !pokojKod;
+  const osoby = pokojKod ? [[null, `${imieMoje() || 'Ty'} (ty)`], ...[...ekipa.ludzie].map(([id, p]) => [id, p.imie, czat.wyciszeni.has(id)])] : [], k = JSON.stringify(osoby); if (k === ludzieKlucz) return; ludzieKlucz = k;
+  $('pokojludzie').replaceChildren(...osoby.map(([id, imie, cicho]) => { const li = el('li', '', imie); if (id) { const b = el('button', '', cicho ? 'Włącz czat' : 'Wycisz'); b.type = 'button'; b.setAttribute('aria-label', `${b.textContent}: ${imie}`); b.addEventListener('click', () => przelaczCisze(id)); li.append(b); } return li; }));
 }
 const doWszystkich = text => views.forEach(p => say(p, text, 3));
-async function wejdz(kod) {
-  if (pokojKod) await wyjdzZPokoju(); const url = new URL(location.href); url.searchParams.set('pokoj', kod); history.replaceState(null, '', url);
+const wchodzi = kto => { doWszystkich(`${kto} dołącza`); czatUi.system(`${kto} dołącza`); }, wychodzi = kto => { doWszystkich(`${kto} wychodzi`); czatUi.system(`${kto} wychodzi`); };
+/** Adres strony wskazuje, gdzie gramy: odświeżenie i link wracają w to samo miejsce. */
+function adresGry(kod, srv) { const url = new URL(location.href); url.searchParams.delete('pokoj'); url.searchParams.delete('serwer'); if (srv) url.searchParams.set('serwer', srv.id); else if (kod) url.searchParams.set('pokoj', kod); history.replaceState(null, '', url); }
+/** Wchodzi do pokoju na kod albo na serwer `srv`: { id, nazwa, v, nowy }. */
+async function wejdz(kod, srv = null) {
+  if (pokojKod) await wyjdzZPokoju(); adresGry(kod, srv); serwer = srv; wszedl = teraz(); czekam = null; try { if (srv) sessionStorage.serwer = JSON.stringify({ id: srv.id, nazwa: srv.nazwa, v: srv.v, kod }); } catch { /* bez zapisu */ }
   $('pokojblad').textContent = ''; pokojKod = kod; pokojStan = 'Łączę…'; rysujPokoj();
+  if (srv && !playing() && trackIx !== FREE_IX) document.querySelector('[name=tryb][value=swobodna]').click(); // na serwerze zaczynamy od wspólnego miasta
   try {
-    const g = await grupa(kod, m => { const kto = odebrane(m); if (kto) { doWszystkich(`${kto} dołącza`); wyslane = 0; } }, ok => { if (pokojKod === kod) { pokojStan = ok ? 'Wyślij znajomym link albo kod.' : 'Brak połączenia, próbuję dalej…'; rysujPokoj(); } });
+    const g = await grupa(kod, m => { if (pokojKod !== kod) return; const kto = odebrane(m); if (kto) { wchodzi(kto); wyslane = 0; } }, ok => { if (pokojKod === kod) { pokojStan = !ok ? 'Brak połączenia, próbuję dalej…' : srv ? 'Jesteś na serwerze. Możesz ruszać.' : 'Wyślij znajomym link albo kod.'; rysujPokoj(); } });
     if (pokojKod !== kod) { g.wyjdz(); return; } wspolny = createWspolny(g.id); pokoj = g; drawPanel();
-  } catch (e) { console.warn(e); pokojKod = ''; pokojStan = ''; rysujPokoj(); $('pokojblad').textContent = 'Nie udało się otworzyć pokoju w tej przeglądarce.'; }
+  } catch (e) { console.warn(e); pokojKod = ''; serwer = null; pokojStan = ''; adresGry(); rysujPokoj(); $('pokojblad').textContent = 'Nie udało się połączyć w tej przeglądarce.'; }
 }
 async function wyjdzZPokoju() {
-  const g = pokoj; pokoj = wspolny = null; moceInnych.clear(); moje = []; pokojKod = pokojStan = ''; ekipa.ludzie.clear(); ekipa.goscie.clear(); zdejmijGosci(); const url = new URL(location.href); url.searchParams.delete('pokoj'); history.replaceState(null, '', url); rysujPokoj(); await g?.wyjdz();
+  const g = pokoj; if (serwer && g) oglos(ekipa.ludzie.size); try { delete sessionStorage.serwer; } catch { /* bez zapisu */ }
+  pokoj = wspolny = serwer = null; moceInnych.clear(); moje = []; czat = createCzat(); pokojKod = pokojStan = ''; ekipa.ludzie.clear(); ekipa.goscie.clear(); zdejmijGosci(); adresGry(); rysujPokoj(); await g?.wyjdz();
+}
+
+/* ---------- serwery i czat ---------- */
+
+let czat = createCzat(), serwer = null, wszedl = 0, czekam = null; // czekam: serwer z linku, którego ogłoszenia jeszcze nie ma
+const lista = createLista(); let kanal = null, stanKanalu = 'Szukam serwerów…', otwieram = false, zbedny = 0, ogloszone = 0, maImie = false;
+const oglos = ile => { ogloszone = teraz(); kanal?.wyslij({ s: { id: serwer.id, nazwa: serwer.nazwa, v: serwer.v, ile: Math.min(ile, MAX_GOSCI + 1) } }); };
+/** Ogłasza jedna osoba z serwera, ta z najmniejszym numerem; nowa czeka chwilę, aż pozna pozostałych. */
+const oglaszam = t => !!serwer && !!pokoj && (serwer.nowy || t - wszedl > 3) && [...ekipa.ludzie.keys()].every(id => id > pokoj.id);
+async function pilnujSerwerow() {
+  const t = teraz(), ja = oglaszam(t); lista.sprzataj(t);
+  if (ja || !playing()) zbedny = t;
+  if (maImie && !kanal && !otwieram && t === zbedny) {
+    otwieram = true;
+    try { kanal = await grupa(LISTA, m => { if (m.s) lista.przyjmij(m.s, teraz()); else if (m.pyt && teraz() - ogloszone > 1) ogloszone = 0; }, ok => { stanKanalu = ok ? '' : 'Brak połączenia z listą serwerów, próbuję dalej…'; if (ok) kanal.wyslij({ pyt: 1 }); }); otwieram = false; }
+    catch (e) { console.warn(e); stanKanalu = 'Serwery nie działają w tej przeglądarce.'; } // drugi raz nie próbujemy
+  } else if (kanal && t - zbedny > 10) { const k = kanal; kanal = null; k.wyjdz(); } // w trakcie jazdy lista jest zbędna
+  if (ja && kanal && t - ogloszone > OGLOS) oglos(ekipa.ludzie.size + 1);
+  if (czekam) { if (lista.daj(czekam.id)) { const { id } = czekam; czekam = null; dolacz(id); } else if (t > czekam.do) { czekam = null; adresGry(); $('pokojblad').textContent = 'Ten serwer jest pusty albo już nie istnieje.'; } }
+  if (!playing()) serweryUi.rysuj(lista.wszystkie(), czekam ? 'Szukam serwera z linku…' : stanKanalu);
+}
+setInterval(pilnujSerwerow, 1000);
+async function dolacz(id) {
+  const s = lista.daj(id); $('pokojblad').textContent = ''; if (!s) { $('pokojblad').textContent = 'Tego serwera już nie ma.'; return; }
+  if (s.v) serweryUi.pytajOHaslo(s); else await wejdz((await kodSerwera(id)).kod, { id, nazwa: s.nazwa, v: '' });
+}
+const serweryUi = makeSerwery({
+  dolacz,
+  async zaloz(nazwa, haslo) { const id = noweId(), { kod, v } = await kodSerwera(id, haslo); await wejdz(kod, { id, nazwa, v, nowy: true }); },
+  async sprawdz(s, haslo) { const { kod, v } = await kodSerwera(s.id, haslo); if (v !== s.v) return 'Złe hasło.'; await wejdz(kod, { id: s.id, nazwa: s.nazwa, v }); return ''; },
+});
+function przelaczCisze(id) {
+  const imie = ekipa.ludzie.get(id)?.imie ?? 'Gracz'; if (czat.wyciszeni.delete(id)) czatUi.system(`Znowu widać: ${imie}`); else { czat.wyciszeni.add(id); czatUi.wyciszono(id, imie); } rysujPokoj();
+}
+const czatUi = makeCzat({ wycisz: przelaczCisze, napisz(tekst) { if (!pokoj) return 'Jeszcze się łączę.'; const [t, why] = czat.napisz(tekst, teraz()); if (t) { czatUi.wiadomosc(imieMoje() || 'Ty', t); wyslane = 0; } return why; } });
+const otworzCzat = () => { if (!pokojKod) return; down.clear(); wiecej(false); czatUi.pokaz(true); };
+addEventListener('keydown', e => { if (e.code === 'KeyZ' && playing() && !typing(e) && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); otworzCzat(); } });
+/** Po wczytaniu gry: wraca na serwer sprzed odświeżenia albo wchodzi tam, dokąd prowadzi link. */
+async function wejdzZLinku() {
+  const kod = czytajKod(zLinku.get('pokoj')), id = czytajId(zLinku.get('serwer')); if (kod) return wejdz(kod); if (!id) return;
+  let s = null; try { s = JSON.parse(sessionStorage.serwer ?? 'null'); } catch { /* zły zapis */ }
+  if (s?.id === id && typeof s.kod === 'string') return wejdz(s.kod, { id, nazwa: czysc(s.nazwa, 24), v: String(s.v ?? '') });
+  czekam = { id, do: teraz() + 12 }; await pilnujSerwerow();
 }
 /** Wiadomość z pokoju: kto gdzie jedzie, zaproszenie do wyścigu i użyte moce. */
 function odebrane(m) {
-  if (!m || typeof m !== 'object') return null; const tu = m.tor === undefined || m.tor === TRACKS[trackIx].id; const kto = ekipa.przyjmij(tu ? m : { ...m, g: Array.isArray(m.g) ? [] : null }, teraz()), p = ekipa.ludzie.get(m.id); if (!p || !wspolny) return kto;
+  if (!m || typeof m !== 'object') return null;
+  if (pokoj && teraz() - wszedl < 4 && !m.pa && Array.isArray(m.g) && ekipa.ludzie.size >= MAX_GOSCI && !ekipa.ludzie.has(m.id)) { wyjdzZPokoju(); $('pokojblad').textContent = 'Nie ma już miejsca, gra tu 9 osób.'; return null; } // lista bywa spóźniona o kilka sekund
+  { const byl = m.pa && ekipa.ludzie.get(m.id)?.imie; if (byl) wychodzi(byl); }
+  const tu = m.tor === undefined || m.tor === TRACKS[trackIx].id; const kto = ekipa.przyjmij(tu ? m : { ...m, g: Array.isArray(m.g) ? [] : null }, teraz()), p = ekipa.ludzie.get(m.id); if (!p || !wspolny) { if (m.pa && !p) czat.zapomnij(m.id); return kto; }
+  for (const t of czat.odbierz(m.id, m.cz, teraz())) { czatUi.wiadomosc(p.imie, t, m.id); audio.sfx.klik(); }
   if (wspolny.odbierz(m.id, m, teraz(), !playing()) === 'nowy') przyjmijWyscig(wspolny.stan(), p.imie).catch(e => console.warn(e)); else if (Array.isArray(m.w) && m.w[3] === -1 && playing() && sim.track.free && p.wola !== m.w[0]) { p.wola = m.w[0]; doWszystkich(`${p.imie} zaczyna wyścig. Zakończ jazdę, żeby dołączyć`); }
   if (tu && phase === 'race' && Array.isArray(m.u)) for (const u of m.u.slice(0, 6)) { if (!Array.isArray(u) || !u.slice(2).every(Number.isFinite) || !(u[0] > (moceInnych.get(m.id) ?? 0))) continue; moceInnych.set(m.id, u[0]); const g = ekipa.goscie.get(m.id + u[2]); if (g && u.length === 5) cudzaMoc(sim, g.car, u[1], u[3], u[4]); }
   return kto;
 }
 function pokojWyslij(t) {
   const jade = playing() || (phase === 'results' && !!wspolny?.stan()), jadacy = jade ? racers.filter(r => r.player) : []; wyslane = t; moje = moje.filter(q => q.do > t);
-  pokoj.wyslij({ imie: imieMoje(), tor: TRACKS[trackIx].id, ...(playing() && sim.track.free ? { zaj: 1 } : {}), g: jadacy.map(r => spakuj(imieGracza(r.player), r.player.auto, r.car, r.player.input.brake)), ...(sim.track.free ? {} : { p: jadacy.map(r => [r2(r.car.progress), r.car.finish === null ? -1 : r2(r.car.finish)]) }), ...(moje.length ? { u: moje.map(q => q.t) } : {}), ...wspolny.wiadomosc(t) });
+  pokoj.wyslij({ imie: imieMoje(), tor: TRACKS[trackIx].id, ...(playing() && sim.track.free ? { zaj: 1 } : {}), g: jadacy.map(r => spakuj(imieGracza(r.player), r.player.auto, r.car, r.player.input.brake)), ...(sim.track.free ? {} : { p: jadacy.map(r => [r2(r.car.progress), r.car.finish === null ? -1 : r2(r.car.finish)]) }), ...(moje.length ? { u: moje.map(q => q.t) } : {}), ...wspolny.wiadomosc(t), ...czat.wiadomosc(t) });
 }
-setInterval(() => { const t = teraz(); if (pokoj && document.hidden && t - wyslane > 1) { pokojWyslij(t); for (const kto of ekipa.sprzataj(t)) doWszystkich(`${kto} wychodzi`); } }, 1000); // karta w tle dalej jest w pokoju
+setInterval(() => { const t = teraz(); if (pokoj && (document.hidden || !ready) && t - wyslane > 1) { pokojWyslij(t); ekipa.sprzataj(t).forEach(wychodzi); } }, 1000); // karta w tle i wczytująca trasę dalej jest w pokoju
 /** Silniki dwóch najbliższych cudzych aut: słychać je tym ciszej, im dalej jadą. */
 function slychac() {
   const ja = views[0]?.racer?.car, gra = ja && playing(), L = !gra ? [] : [...racers.filter(r => !r.player).map(r => [r.car, r.auto]), ...(pokoj ? [...ekipa.goscie.values()].filter(g => g.color).map(g => [g.car, g.auto]) : [])].map(([c, a]) => [Math.hypot(c.x - ja.x, c.z - ja.z), c, a]).filter(q => q[0] < 90).sort((a, b) => a[0] - b[0]);
@@ -542,7 +601,7 @@ function pokojKlatka(dt) {
   if (!pokoj) return; const t = teraz(), w = wspolny.stan(), wolni = [...ekipa.ludzie].filter(([, p]) => !p.zajety).map(([id]) => id), jade = sim.track.free ? phase === 'race' : !!w?.ruszyl;
   { const k = wspolny.krok(t, wolni); if (typeof k === 'number') { naStart = { od: t, za: k, okr: w.okr }; pokojStan = 'Wyścig trwa.'; } else if (k === 'koniec') { pokojStan = 'Wyścig odwołany.'; drawPanel(); } else if (w && !w.ruszyl) { const cz = wspolny.czekamyNa(wolni).map(id => ekipa.ludzie.get(id)?.imie); pokojStan = cz.length && w.kto === pokoj.id ? `Czekam, aż wczytają trasę: ${cz.join(', ')}` : 'Zaraz ruszamy…'; } }
   if (t - wyslane > (jade ? 0.1 : w ? 0.3 : 1)) pokojWyslij(t);
-  for (const kto of ekipa.sprzataj(t)) doWszystkich(`${kto} wychodzi`);
+  ekipa.sprzataj(t).forEach(wychodzi);
   ekipa.krok(dt, t);
   for (const [k, m] of modele) if (!jade || !ekipa.goscie.has(k)) { m.model.root.removeFromParent(); m.model.dispose(); modele.delete(k); }
   if (!jade) return;
@@ -647,8 +706,8 @@ let hintEnd = 0;
 /** Pasek z klawiszami: sam znika po kilkunastu sekundach; H albo przycisk pokazuje go na stałe. */
 function hint(on, stay = false) {
   const b = $('hint'), keys = views.filter(p => p.keys !== undefined); clearTimeout(hintEnd); b.hidden = !on || (!keys.length && !stay); if (b.hidden) return;
-  const two = keys.length > 1, free = sim.track.free, list = [[two ? 'WASD / strzałki' : 'WASD', 'jazda'], ...(free ? [['1–6', 'biegi'], ['0', 'automat'], ['J', 'trasa'], ['K', 'auto jedzie samo'], ['B', 'garaż']] : []), [two ? 'Spacja / Enter' : 'Spacja', free ? 'turbo, drugi raz: skok, w locie: skrzydła' : 'moc'], ['skręt + gaz + hamulec', free ? 'drift, na postoju: palenie gumy' : 'drift'], ...(free ? [['C', 'auto'], ['Q / E', 'kierunkowskazy'], ['X', 'awaryjne'], ['L', 'światła'], ['I', 'LED-y'], ['Y', 'klakson'], ['O', 'drzwi'], ['V', 'kabina'], ['R', 'robot'], ['F / G', 'cios, laser'], ['P', 'pogoda'], ['N', 'pora dnia'], ['T', 'adres'], ['M', 'mapa'], ['U', 'menu']] : [['V', 'kabina'], ['L', 'światła'], ['Q / E', 'kierunkowskazy'], ['Y', 'klakson'], ['P', 'pogoda']])];
-  const KROTKO = new Set(['jazda', 'biegi', 'trasa', 'auto jedzie samo', 'garaż', 'kabina', 'mapa', 'menu', 'moc', 'drift', 'turbo, drugi raz: skok, w locie: skrzydła']); if (!stay) { list.splice(0, list.length, ...list.filter(q => KROTKO.has(q[1])), ['H', 'wszystkie']); }
+  const two = keys.length > 1, free = sim.track.free, list = [[two ? 'WASD / strzałki' : 'WASD', 'jazda'], ...(free ? [['1–6', 'biegi'], ['0', 'automat'], ['J', 'trasa'], ['K', 'auto jedzie samo'], ['B', 'garaż']] : []), [two ? 'Spacja / Enter' : 'Spacja', free ? 'turbo, drugi raz: skok, w locie: skrzydła' : 'moc'], ['skręt + gaz + hamulec', free ? 'drift, na postoju: palenie gumy' : 'drift'], ...(free ? [['C', 'auto'], ['Q / E', 'kierunkowskazy'], ['X', 'awaryjne'], ['L', 'światła'], ['I', 'LED-y'], ['Y', 'klakson'], ['O', 'drzwi'], ['V', 'kabina'], ['R', 'robot'], ['F / G', 'cios, laser'], ['P', 'pogoda'], ['N', 'pora dnia'], ['T', 'adres'], ['M', 'mapa'], ...(pokojKod ? [['Z', 'czat']] : []), ['U', 'menu']] : [['V', 'kabina'], ['L', 'światła'], ['Q / E', 'kierunkowskazy'], ['Y', 'klakson'], ['P', 'pogoda']])];
+  const KROTKO = new Set(['jazda', 'biegi', 'trasa', 'auto jedzie samo', 'garaż', 'kabina', 'mapa', 'czat', 'menu', 'moc', 'drift', 'turbo, drugi raz: skok, w locie: skrzydła']); if (!stay) { list.splice(0, list.length, ...list.filter(q => KROTKO.has(q[1])), ['H', 'wszystkie']); }
   b.replaceChildren(...list.map(([k, t]) => { const s = el('span', ''); s.append(el('kbd', '', k), t); return s; })); if (!stay) hintEnd = setTimeout(() => { b.hidden = true; }, 14000);
 }
 
@@ -728,9 +787,9 @@ for (const [i, t] of TRACKS.entries()) {
 for (const [k, lista] of [['pogoda', POGODY], ['pora', PORY]]) for (const [id, v] of Object.entries(lista)) { const l = el('label', ''), inp = document.createElement('input'); Object.assign(inp, { type: 'radio', name: k, value: id }); inp.addEventListener('change', () => ustawAure({ [k]: id })); l.append(inp, el('span', '', v.name ?? v)); $(k).append(l); }
 // Panel wszystkich funkcji: na komputerze pod „Menu”, na telefonie razem z szybkimi przyciskami
 const wykonaj = k => {
-  const p = ja() ?? views[0]; if (k === 'garaz') garaz.pokaz(true); else if (k === 'trasa') otworzTrase(); else if (k === 'ulica') openUlica(); else if (k === 'mapa') showPlan(); else if (k === 'menu') wiecej(true); else if (k === 'dzwiek') $('sound').click(); else if (k === 'koniec') { wiecej(false); $('quit').click(); } else sprzet(p, k);
+  const p = ja() ?? views[0]; if (k === 'garaz') garaz.pokaz(true); else if (k === 'trasa') otworzTrase(); else if (k === 'ulica') openUlica(); else if (k === 'mapa') showPlan(); else if (k === 'menu') wiecej(true); else if (k === 'czat') otworzCzat(); else if (k === 'dzwiek') $('sound').click(); else if (k === 'koniec') { wiecej(false); $('quit').click(); } else sprzet(p, k);
 };
-const panel = makePanel($('panel'), () => ({ ...stanPanelu(ja() ?? views[0]), nav: (ja() ?? views[0])?.nav ? { a: (ja() ?? views[0]).nav.auto } : null, cisza: audio.muted }), k => wykonaj(k), { klawisze: !TELEFON, dol: [['koniec', 'Zakończ jazdę']] }), szybkie = makeSzybkie($('szybkie'), k => wykonaj(k), ['menu', 'mapa', 'lewy', 'awaryjne', 'prawy', 'swiatla', 'klakson']);
+const panel = makePanel($('panel'), () => ({ ...stanPanelu(ja() ?? views[0]), nav: (ja() ?? views[0])?.nav ? { a: (ja() ?? views[0]).nav.auto } : null, cisza: audio.muted }), k => wykonaj(k), { klawisze: !TELEFON, dol: [['koniec', 'Zakończ jazdę']] }), szybkie = makeSzybkie($('szybkie'), k => wykonaj(k), ['menu', 'mapa', 'czat', 'lewy', 'awaryjne', 'prawy', 'swiatla', 'klakson']);
 setInterval(() => { if (!playing()) return; panel.rysuj(); if (TELEFON) szybkie(stanPanelu(ja() ?? views[0])); }, 180);
 const wiecej = on => { panel.pokaz(on); $('wiecej').setAttribute('aria-expanded', String(on)); };
 $('wiecej').addEventListener('click', () => { wiecej(!panel.otwarty()); $('wiecej').blur(); }); addEventListener('pointerdown', e => { if (!e.target.closest?.('#panel, #wiecej, #szybkie')) wiecej(false); });
@@ -765,11 +824,13 @@ MIEJSCA.forEach(([name], i) => { const l = el('label', ''), inp = document.creat
 $('quit').addEventListener('click', () => { if (ready) sim.track.free ? loadTrack(trackIx) : toLobby(); });
 $('go').addEventListener('click', () => { dotyk?.start(); start(); });
 try { $('imie').value = localStorage.getItem('imie') ?? ''; } catch { /* tryb prywatny */ }
-$('imie').addEventListener('change', () => { try { localStorage.setItem('imie', imieMoje()); } catch { /* tryb prywatny */ } rysujPokoj(); });
+$('imie').addEventListener('change', () => { try { localStorage.setItem('imie', imieMoje()); } catch { /* tryb prywatny */ } nazwijMnie(); rysujPokoj(); });
+function nazwijMnie() { for (const p of players.values()) if (p.touch || (p.keys === 0 && !players.has('klawisze-1'))) p.name = imieMoje() || (p.touch ? 'Ty' : 'Gracz PC'); }
+const nazwany = pytajONazwe(() => { try { localStorage.setItem('imie', imieMoje()); } catch { /* tryb prywatny */ } nazwijMnie(); }).then(() => { maImie = true; });
 $('pokojnowy').addEventListener('click', () => { $('pokojblad').textContent = ''; wejdz(nowyKod()); });
 $('pokojform').addEventListener('submit', e => { e.preventDefault(); const kod = czytajKod($('pokojwpis').value); $('pokojblad').textContent = kod ? '' : 'Kod ma 6 liter i cyfr.'; if (kod) { $('pokojwpis').value = ''; wejdz(kod); } });
 $('pokojlink').addEventListener('click', async () => {
-  const url = new URL(location.pathname, location.origin); url.searchParams.set('pokoj', pokojKod);
+  const url = new URL(location.pathname, location.origin); serwer ? url.searchParams.set('serwer', serwer.id) : url.searchParams.set('pokoj', pokojKod);
   try { if (TELEFON && navigator.share) await navigator.share({ title: 'Wyścigi QR', url: url.href }); else { await navigator.clipboard.writeText(url.href); pokojStan = 'Link skopiowany.'; } } catch (e) { if (e.name !== 'AbortError') pokojStan = url.href; } rysujPokoj();
 });
 $('pokojkoniec').addEventListener('click', () => wyjdzZPokoju());
@@ -831,5 +892,5 @@ try {
   setExtra(k => [...signCircles(k), ...shopWalls(k), ...mebleWalls(k), ...podworkaWalls(k)]); await loadTrack(trackIx); requestAnimationFrame(frame);
 } catch (e) { console.error(e); $('loading').textContent = 'Nie udało się uruchomić grafiki 3D. Włącz akcelerację sprzętową (WebGL 2) w przeglądarce.'; }
 if (!TELEFON) openRoom();
-{ const kod = czytajKod(new URLSearchParams(location.search).get('pokoj')); if (kod) wejdz(kod); }
+nazwany.then(wejdzZLinku);
 window.gra = { ekipa: () => [...ekipa.goscie.values()], view, scena: () => stage.scene, sim: () => sim, gracze: () => racers, swiat: () => stage.world, info: () => ({ ...view.info(), ...stage.world.info(), phase, tor: sim.track.id, auta: racers.map(r => [r.name, +r.car.progress.toFixed(0), +r.car.speed.toFixed(0)]) }), kamera: c => { debugCam = c; } };

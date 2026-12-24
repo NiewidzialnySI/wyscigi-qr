@@ -178,3 +178,28 @@ body:is([data-phase=lobby], [data-phase=results]) #panel { display: none; }
 .telefon .nav { top: calc(58px + env(safe-area-inset-top)); --u: 1.05vmin; } .telefon #garaz { width: min(440px, 88vw); } .telefon .mig { width: 16px; height: 14px; } .telefon .bieg { font-size: 24px; }
 #dakcja1, #dakcja2 { bottom: calc(26px + min(25vh, 96px) + min(18vh, 72px) + 12px + env(safe-area-inset-bottom)); width: min(13vw, 92px); height: min(14vh, 56px); background: #15161c90; font-size: 15px !important; } #dakcja2 { right: calc(24px + env(safe-area-inset-right)); } #dakcja1 { right: calc(34px + min(13vw, 92px) + env(safe-area-inset-right)); }
 @media (orientation: portrait) { #ddrift { right: calc(12px + env(safe-area-inset-right)); bottom: calc(26px + min(46vh, 190px) + env(safe-area-inset-bottom)); width: calc(12px + 36vw); height: 72px; } #dakcja1, #dakcja2 { right: auto; bottom: calc(26px + min(46vh, 190px) + env(safe-area-inset-bottom)); } #dakcja1 { left: calc(12px + env(safe-area-inset-left)); } #dakcja2 { left: calc(22px + min(13vw, 92px) + env(safe-area-inset-left)); } }
+
+/* Nazwa gracza, serwery i czat */
+#powitanie { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 20px; background: var(--ink); user-select: none; } #powitanie > div { display: grid; gap: 14px; width: min(420px, 100%); font-size: 20px; }
+#powitanie h1 { font-size: clamp(34px, 8vmin, 56px); margin-bottom: 6px; } #powitanie input { font: inherit; font-size: 24px; min-width: 0; padding: 12px 14px; border-radius: 8px; border: 2px solid #4a4d5a; background: #0e0f13; color: var(--paper); user-select: text; -webkit-user-select: text; }
+#powitanie button, .okno .glowny { padding: 13px; background: var(--go); color: var(--ink); font-size: 22px; font-weight: 700; } #powitanie p { font-size: 15px; color: #c3c0b6; } .okno .glowny { font-size: inherit; padding: 11px 18px; }
+.okno input[type=password] { flex: 1 1 100%; min-width: 0; font: inherit; padding: 10px 12px; border-radius: 8px; border: 2px solid #4a4d5a; background: #15161c; color: var(--paper); }
+#pokoj button { background: #383b48; color: var(--paper); } #pokoj button:hover:not(:disabled) { background: #4a4d5a; }
+#serwery { list-style: none; padding: 0; display: grid; gap: 6px; } #serwery:empty, #serwerystan:empty { display: none; } #serwerystan { font-size: .88em; color: #c3c0b6; }
+#pokoj .serwer { width: 100%; display: flex; align-items: baseline; gap: 10px; padding: 11px 13px; text-align: left; background: #2a2c36; } .serwer b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .serwer small { color: #ffd874; white-space: nowrap; } .serwer .ile { margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; } .serwer:disabled { opacity: .55; cursor: default; }
+#nakod summary { cursor: pointer; padding: 4px 0; } #nakod[open] summary { margin-bottom: 8px; } #nakod form { margin-top: 10px; }
+#pokojkod.nazwa { letter-spacing: 0; font-size: 1.35em; flex: 1 1 100%; overflow-wrap: anywhere; } #pokojludzie li { display: flex; align-items: center; gap: 8px; } #pokoj #pokojludzie button { padding: 6px 10px; font-size: .8em; }
+#czatmenu { flex: 1 1 100%; min-width: 0; }
+#czat { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; font-size: clamp(15px, 1.05vw, 19px); } #czatlog { list-style: none; padding: 9px 11px; height: 170px; overflow-y: auto; border-radius: 8px; background: #0e0f13; line-height: 1.4; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; } #czatlog i { color: #c3c0b6; font-style: normal; }
+#czat #czatlog button { font: inherit; text-shadow: inherit; font-weight: 700; padding: 0; background: none; color: #8fc4ff; } #czat #czatlog button:hover { text-decoration: underline; }
+#czatform { display: flex; gap: 6px; } #czatform input { flex: 1; min-width: 0; font: inherit; padding: 9px 11px; border-radius: 8px; border: 2px solid #4a4d5a; background: #15161c; color: var(--paper); } #czatform button { padding: 9px 14px; background: #383b48; color: var(--paper); } #czatblad { font-size: .88em; color: #ffb39c; } #czatblad:empty, #czatmenu #czatzamknij { display: none; }
+body > #czat { position: fixed; z-index: 4; left: 3vh; bottom: 15vh; width: min(400px, 36vw); pointer-events: none; }
+body > #czat #czatlog { height: auto; max-height: 24vh; overflow: hidden; padding: 0; background: none; text-shadow: 0 1px 3px #000, 0 0 2px #000; } body > #czat:not(.otwarty) :is(.stary, #czatform, #czatblad) { display: none; }
+body > #czat:not(.otwarty) #czatlog .kto { color: inherit; }
+body > #czat.otwarty { pointer-events: auto; padding: 10px; border-radius: 12px; background: #15161ce8; } body > #czat.otwarty #czatlog { overflow-y: auto; }
+.telefon #czat input, .telefon .okno input { font-size: 16px; }
+.telefon > #czat { left: 50%; bottom: auto; top: calc(62px + env(safe-area-inset-top)); width: min(400px, 46vw); transform: translateX(-50%); font-size: 15px; } .telefon > #czat #czatlog { max-height: 22vh; } .telefon:has(.nav:not([hidden])) > #czat { top: calc(136px + env(safe-area-inset-top)); }
+#nowyserwer, #haslobox { background: #1d1f27; box-shadow: 0 12px 50px #000a; }
+.telefon > #czat.otwarty { width: min(520px, 94vw); top: calc(6px + env(safe-area-inset-top)); }
+@media (orientation: portrait) { .telefon > #czat:not(.otwarty) { left: 12px; right: 12px; width: auto; transform: none; top: calc(190px + env(safe-area-inset-top)); } }
+@media (orientation: portrait) { .telefon #szybkie .sz { flex: 1 1 0; min-width: 0; padding: 0 4px; } }
