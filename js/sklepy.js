@@ -1,4 +1,5 @@
 // Szyldy sklepów, paczkomaty i stacje paliw w prawdziwych miejscach (OpenStreetMap).
+import { zRynku } from './rynek-dane.js';
 import * as THREE from 'three';
 import { height } from './miasto.js';
 import { FONT, box, canvasTex, merge } from './models.js';
@@ -16,7 +17,7 @@ export const witryna = (nazwa, i) => canvasTex(512, 400, (g, w, h) => {
 });
 export async function loadSklepy(read = () => fetch(new URL('../miasto/sklepy.json', import.meta.url), { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(`Sklepy: ${r.status}`); return r.json(); })) {
   if (store) return; const d = await read(), t = new Map(), at = p => { const k = `${Math.floor(p[0] / 1000)}_${Math.floor(p[1] / 1000)}`; if (!t.has(k)) t.set(k, { signs: [], lockers: [], fuel: [], totems: [], kiosks: [] }); return t.get(k); };
-  for (const k of ['signs', 'lockers', 'fuel', 'totems', 'kiosks']) for (const p of (d[k] ?? []).filter(p => k === 'signs' ? !BEZ_NAZWY.has(p[4]) : k !== 'totems' || Math.hypot(p[0] - 150, p[1] + 700) > 1900)) k === 'kiosks' && podRondem(p) ? podziemne.push(p[4]?.trim() ? p : [...p.slice(0, 4), 'SKLEP']) : at(p)[k].push(p); store = t;
+  for (const k of ['signs', 'lockers', 'fuel', 'totems', 'kiosks']) for (const p of (d[k] ?? []).filter(p => !zRynku(p[0], p[1])).filter(p => k === 'signs' ? !BEZ_NAZWY.has(p[4]) : k !== 'totems' || Math.hypot(p[0] - 150, p[1] + 700) > 1900)) k === 'kiosks' && podRondem(p) ? podziemne.push(p[4]?.trim() ? p : [...p.slice(0, 4), 'SKLEP']) : at(p)[k].push(p); store = t;
 }
 // Ikony na szyldach i na semaforach wystających ze ściany
 const IKONA = { K: '🥙', P: '🍕', B: '🍔', S: '🍣', C: '☕', L: '🍦', R: '🍽️', U: '🍺', A: '✚', F: '✂️', W: '🥐', Q: '💐' }, LITERY = Object.keys(IKONA);

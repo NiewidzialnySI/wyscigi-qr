@@ -12,6 +12,8 @@ import { blink, makeRuch, signBin, signShared } from './pojazdy.js';
 import { makeProps, makeTraffic } from './graty.js';
 import { makeGrass } from './trawa.js';
 import { mebleBin, mebleShared } from './meble.js';
+import { rynekBin, rynekShared } from './rynek.js';
+import { DONICE, OGRODKI } from './rynek-dane.js';
 import { podworkaBin, podworkaShared } from './podworka.js';
 import { TELEFON } from './telefon.js';
 import { carMaterial, farCar, wholeCar } from './nadwozia.js';
@@ -116,7 +118,7 @@ export function buildWorld(track, renderer, { pora = track.sky, pogoda = 'sucho'
 
   /* ---------- miasto w kaflach ---------- */
   const kit = cityKit(std), shown = new Map(), tools = { many, mat4, parked, props, clear: (x, z) => track.free ? !otwor(x, z) : dist(x, z) > H + 4 };
-  const shared = new Set([...RODZAJE.filter(k => k.body).map(k => wholeCar(k.body)), kit.crown, kit.trunk, kit.spruce, kit.pine, kit.mast, kit.cross, kit.lamp, kit.head, kit.poolGeo, kit.tread, kit.pillar, ...signShared(kit.signs), ...kit.shops.shared(), ...detaleShared(kit.det), ...mebleShared(kit.meble), ...podworkaShared(kit.podworka)]);
+  const shared = new Set([...RODZAJE.filter(k => k.body).map(k => wholeCar(k.body)), kit.crown, kit.trunk, kit.spruce, kit.pine, kit.mast, kit.cross, kit.lamp, kit.head, kit.poolGeo, kit.tread, kit.pillar, ...signShared(kit.signs), ...kit.shops.shared(), ...detaleShared(kit.det), ...mebleShared(kit.meble), ...rynekShared(kit.rynek), ...podworkaShared(kit.podworka)]);
   kit.noc(T.noc); updates.push(t => kit.water.bumpMap.offset.set(t * 0.03, t * 0.02));
   updates.push(t => blink(kit.signs, t)); const ruch = track.free && airport() ? makeRuch(scene, std, { many, mat4, grass: kit.flat.lawn }) : null; let traffic = null, was = 0;
   const away = (t, p) => Math.hypot(Math.max(0, Math.abs(t.x - p[0]) - TILE / 2), Math.max(0, Math.abs(t.z - p[1]) - TILE / 2));
@@ -220,9 +222,10 @@ export function buildWorld(track, renderer, { pora = track.sky, pogoda = 'sucho'
     const wire = add(new THREE.CylinderGeometry(0.07, 0.07, A.distanceTo(B), 5).rotateX(Math.PI / 2), std({ color: '#444' })); wire.position.copy(mid); wire.lookAt(B);
     const man = add(merge([new THREE.CapsuleGeometry(0.8, 2.6, 4, 10).translate(0, 5.6, 0), new THREE.SphereGeometry(0.75, 12, 10).translate(0, 8.6, 0), new THREE.CapsuleGeometry(0.34, 3.2, 4, 8).rotateX(0.35).translate(0, 2, 0.8), new THREE.CapsuleGeometry(0.34, 3.2, 4, 8).rotateX(-0.35).translate(0, 2, -0.8), new THREE.CylinderGeometry(0.1, 0.1, 17, 6).rotateZ(Math.PI / 2).translate(0, 6, 0.9)]).scale(0.5, 0.5, 0.5), std({ color: '#7a5a34', metalness: 0.75, roughness: 0.4 })); man.position.copy(mid); man.lookAt(B.x, mid.y, B.z);
     // Ogródki kawiarniane na Starym Rynku
-    const spots = []; for (let i = 0; i < 9; i++) for (const z of [18, 27, 36]) { const x = -58 + i * 9; if (track.free || dist(x, z) > H + 4) spots.push(mat4(x, height(x, z), z, i)); }
-    many(new THREE.ConeGeometry(3, 1.1, 8).translate(0, 5.4, 0), std({ side: THREE.DoubleSide }), spots, { colors: ['#e9e2d2', '#9c2f28', '#e9e2d2', '#2f5a48'] });
-    many(merge([new THREE.CylinderGeometry(0.09, 0.09, 5.4, 6).translate(0, 2.7, 0), new THREE.CylinderGeometry(0.9, 0.9, 0.14, 14).translate(0, 1.5, 0), ...[0, 1, 2, 3].flatMap(i => [box(0.8, 0.07, 0.8, 1.6, 0.92, 0), box(0.07, 0.3, 0.8, 2, 1.75, 0), ...[-0.36, 0.36].flatMap(e => [box(0.07, 0.9, 0.07, 1.25, 0.45, e), box(0.07, 1.9, 0.07, 1.98, 0.95, e)])].map(g => g.rotateY(i * 1.57)))]), std({ color: '#6d4a30' }), spots);
+    const spots = OGRODKI.filter(([x, z]) => track.free || dist(x, z) > H + 4).map(([x, z, a]) => mat4(x, height(x, z), z, -a));
+    many(new THREE.ConeGeometry(4.1, 1, 4).rotateY(Math.PI / 4).translate(0, 5.7, 0), std({ side: THREE.DoubleSide, flatShading: true }), spots, { colors: ['#f4f1ea'] });
+    many(merge([new THREE.CylinderGeometry(0.09, 0.09, 5.8, 6).translate(0, 2.9, 0), box(1, 0.2, 1, 0, 0.1, 0), ...[-1.35, 1.35].flatMap(z => [box(1.5, 0.1, 1.5, 0, 1.5, z), box(0.14, 1.5, 0.14, 0, 0.75, z), ...[-1, 1].flatMap(e => [box(0.8, 0.08, 0.9, e * 1.5, 0.92, z), box(0.08, 0.9, 0.9, e * 1.9, 1.5, z), ...[-0.36, 0.36].map(q => box(0.6, 0.9, 0.07, e * 1.5, 0.45, z + q))])])]), std({ color: '#5a4030' }), spots);
+    { const d = DONICE.filter(([x, z]) => track.free || dist(x, z) > H + 3).map(([x, z, a]) => mat4(x, height(x, z), z, -a)); many(merge([box(2.6, 1.5, 0.12, 0, 0.75, 1.24), box(2.6, 1.5, 0.12, 0, 0.75, -1.24), box(0.12, 1.5, 2.6, 1.24, 0.75, 0), box(0.12, 1.5, 2.6, -1.24, 0.75, 0)]), std({ color: '#8a4a2a', roughness: 0.95 }), d); many(merge([box(2.4, 1.3, 2.4, 0, 0.65, 0), ...[0, 1, 2, 3, 4, 5].map(i => new THREE.IcosahedronGeometry(0.55, 0).translate(Math.cos(i) * 0.75, 1.5, Math.sin(i * 1.9) * 0.75))]), std({ color: '#4d6b35', roughness: 1 }), d); }
     many(box(0.7, 17, 0.7, 0, 8.5, 0), std({ color: '#555' }), [mat4(A.x, A.y - 17, A.z), mat4(B.x, B.y - 17, B.z)]);
   }
   scene.updateMatrixWorld(true);
@@ -253,7 +256,7 @@ export function buildWorld(track, renderer, { pora = track.sky, pogoda = 'sucho'
     dispose() {
       ruiny?.dispose(); grass.dispose(); ruch?.dispose(); props?.dispose(); street?.dispose();
       for (const [k, t] of [...shown]) drop(k, t);
-      const bin = [...Object.values(kit.mats), ...Object.values(kit.flat), kit.water, kit.quay, kit.road, kit.ramp, kit.stone, kit.kerb, kit.leaf, kit.bark, kit.needle, kit.farLeaf, kit.farPine, kit.farSpruce, kit.birch, kit.pole, kit.fence, kit.glow, kit.pool, ...signBin(kit.signs), ...kit.shops.bin(), ...mebleBin(kit.meble), ...podworkaBin(kit.podworka), carMat].filter(Boolean);
+      const bin = [...Object.values(kit.mats), ...Object.values(kit.flat), kit.water, kit.quay, kit.road, kit.ramp, kit.stone, kit.kerb, kit.leaf, kit.bark, kit.needle, kit.farLeaf, kit.farPine, kit.farSpruce, kit.birch, kit.pole, kit.fence, kit.glow, kit.pool, ...signBin(kit.signs), ...kit.shops.bin(), ...mebleBin(kit.meble), ...rynekBin(kit.rynek), ...podworkaBin(kit.podworka), carMat].filter(Boolean);
       scene.traverse(o => { if (o.geometry && !shared.has(o.geometry)) o.geometry.dispose(); bin.push(...[o.material].flat().filter(Boolean)); });
       for (const m of new Set(bin)) { for (const v of Object.values(m)) if (v?.isTexture) v.dispose(); m.dispose(); }
       kit.detail.dispose(); garbage.forEach(g => g.dispose()); sun.shadow.map?.dispose();

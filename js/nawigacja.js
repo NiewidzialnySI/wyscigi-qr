@@ -110,7 +110,8 @@ export function autopilot(t, c, w, now, dt, szybko = false) {
   for (const d of [9, 16, 26, 36]) { const p = punkt(t, t.s + d); if (strike(p.x, c.y + 1, p.z, 2.4, true)) { want = Math.min(want, safe(d - 11)); czeka = true; break; } } // tramwaj i autobus
   A.blok = u < 1 && blokuje && !czeka ? A.blok + dt : A.blok >= 6 ? (A.mija = (A.mija ?? 0) + dt) > 3 ? (A.mija = 0) : A.blok : 0; if (A.blok >= 6) want = Math.min(want, 7); A.martwy = u < 0.7 && want > 3 ? (A.martwy ?? 0) + dt : 0;
   const look = 7 + u * 0.42, p = punkt(t, t.s + look), dx = p.x - c.x, dz = p.z - c.z, d = wrap(Math.atan2(dz, dx) - c.a), dist = Math.max(4, Math.hypot(dx, dz)), kr = 2 * Math.sin(d) / dist, maks = Math.min(1 / 10.5, 40 / Math.max(1, u * u));
+  if (A.martwy > 3 && inni.some(o => { const X = o.x - c.x, Z = o.z - c.z, a = X * cs + Z * sn; return a < 0 && a > -17 && Math.abs(Z * cs - X * sn) < 4.2; })) { A.martwy = 0; return { steer: 0, gas: false, brake: false, use: false }; } // ktoś stoi za nami: nie cofa, czeka dalej
   A.want = want; if (A.martwy > 3 && A.martwy < 4.6) return { steer: -Math.sign(d) * 0.8, gas: false, brake: true, use: false }; // zaparkował na przeszkodzie: cofa
-  const ostro = Math.abs(d) > 1.2; if (ostro) want = Math.min(want, 7); void cs, sn; return { steer: Math.max(-1, Math.min(1, kr / maks)), gas: u < want - 0.3, brake: u > want + 2.2 || want < 0.4, use: false };
+  const ostro = Math.abs(d) > 1.2; if (ostro) want = Math.min(want, 7); return { steer: Math.max(-1, Math.min(1, kr / maks)), gas: u < want - 0.3, brake: u > want + 2.2 || want < 0.4, use: false };
 }
 export const wysokosc = (x, z, y) => { const g = height(x, z); return Math.max(g, bridge(x, z, Math.max(g, y ?? g) + 2)?.y ?? -1e9); };

@@ -1,4 +1,5 @@
 // Dane całej Bydgoszczy w kaflach 500 m: wczytywanie, kolizje, woda, nazwy ulic. Bez DOM i three.js.
+import { poprawRynek } from './rynek-dane.js';
 import { DODATKI, skoraBudynku } from './galerie-dane.js';
 import { tunel, ulozTunele } from './tunele.js';
 import { KAFLE, ULICE } from './miasto-dane.js';
@@ -73,6 +74,7 @@ function decode(key, d) {
   t.stalls = (parking?.[key] ?? []).filter(p => inPolys(t.place, p[0], p[1])); // tu malujemy linie miejsc
   t.parked = (parking?.[`${tx}_${tz}`] ?? []).map(p => [...p]); // zaparkowane tylko tam, gdzie wolno (tools/parkingi.py)
   if (t.ramps.length) t.parked = t.parked.filter(p => t.ramps.every(r => Math.hypot(p[0] - r.x - Math.cos(r.a) * 20, p[1] - r.z - Math.sin(r.a) * 20) > 46));
+  poprawRynek(t);
   // Siatka przeszkód: ściany jako odcinki, pnie i auta jako koła
   const grid = t.grid = new Map(), put = (x, z, v) => { const k = Math.floor(x / CELL) * 65536 + Math.floor(z / CELL); grid.has(k) ? grid.get(k).push(v) : grid.set(k, [v]); };
   t.trees.forEach(p => put(p[0], p[1], Object.assign([p[0], p[1], 0.7], { h: 18 * (p[4] ?? p[2]), kind: 'tree', p }))); t.lamps.forEach(p => put(p[0], p[1], Object.assign([p[0], p[1], 0.35], { kind: 'lamp', p }))); // `kind`: to da się rozbić

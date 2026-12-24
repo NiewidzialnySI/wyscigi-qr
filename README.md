@@ -67,6 +67,7 @@ Wysokości terenu, piętra, bryły i dachy budynków oraz kolory pochodzą z dan
 
 - Szybkie auto: [Car Concept](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept), Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Model został uproszczony.
 - Ratusz (`js/ratusz.js`): zbudowany w kodzie według zdjęć [Pit1233, Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Town_Hall_in_Bydgoszcz), CC0.
+- Stary Rynek (`js/rynek.js`, `js/rynek-dane.js`): kamienice nr 1–27, płyta, latarnie, studzienka i pomnik zbudowane w kodzie według zdjęć z [Wikimedia Commons](https://en.wikipedia.org/wiki/Old_Market_Square,_Bydgoszcz) (m.in. Pit1233, CC0). Zdjęcia były tylko wzorem i nie są częścią gry. Szerokość frontów i wysokość domów pochodzą z OpenStreetMap i GUGiK, drobne zdobienia są uproszczone.
 - Zwykłe auta (sedan, kombi, hatchback, SUV, van) powstają w `js/nadwozia.js`, bez plików z zewnątrz.
 - Pozostałe auta w `modele`: [Kenney Car Kit](https://opengameart.org/content/car-kit), CC0. Śmieciarka, bolidy, straż, traktor i odłamki.
 - Elewacje, witryny, drzewa i trawa są rysowane w kodzie (`js/city.js`, `js/trawa.js`).
