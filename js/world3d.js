@@ -123,7 +123,7 @@ export function buildWorld(track, renderer, { pora = track.sky, pogoda = 'sucho'
   kit.noc(T.noc); updates.push(t => kit.water.bumpMap.offset.set(t * 0.03, t * 0.02));
   updates.push(t => blink(kit.signs, t)); const ruch = track.free && airport() ? makeRuch(scene, std, { many, mat4, grass: kit.flat.lawn }) : null; let traffic = null, was = 0;
   const away = (t, p) => Math.hypot(Math.max(0, Math.abs(t.x - p[0]) - TILE / 2), Math.max(0, Math.abs(t.z - p[1]) - TILE / 2));
-  const drop = (k, t) => { shown.delete(k); t.gone = true; if (t.root) { scene.remove(t.root); t.root.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.userData.own) { o.material.map?.dispose(); o.material.dispose(); } if (o.geometry && !shared.has(o.geometry)) o.geometry.dispose(); }); } forget(k); };
+  const drop = (k, t) => { shown.delete(k); t.gone = true; const stary = t.root ?? t.nowy; t.steps = null; if (stary) { scene.remove(stary); scene.userData.kafle = (scene.userData.kafle ?? []).filter(o => o !== stary); stary.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.userData.own) { o.material.map?.dispose(); o.material.dispose(); } if (o.geometry && !shared.has(o.geometry)) o.geometry.dispose(); }); } forget(k); };
   const want = (pts, reach) => {
     for (const p of pts) for (let i = Math.floor((p[0] - reach) / TILE); i <= Math.floor((p[0] + reach) / TILE); i++) for (let j = Math.floor((p[1] - reach) / TILE); j <= Math.floor((p[1] + reach) / TILE); j++) {
       const k = `${i}_${j}`, t = { i, j, x: (i + 0.5) * TILE, z: (j + 0.5) * TILE };
@@ -136,23 +136,26 @@ export function buildWorld(track, renderer, { pora = track.sky, pogoda = 'sucho'
   /** Małe przedmioty kafla: z daleka mają kilka pikseli, więc wtedy ich nie rysujemy. */
   const drobne = root => { const L = [], c = new THREE.Vector3(); root.traverse(o => { if (!o.isMesh || o.userData.own) return; const g = o.isInstancedMesh ? o : o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const s = g.boundingSphere; if (!s || !(s.radius < 14)) return; c.copy(s.center).applyMatrix4(o.matrixWorld); L.push({ o, x: c.x, z: c.z, d: s.radius * (TELEFON ? 75 : 125), m: o.layers.mask }); }); return L; };
   let kolej = 0; const przesiej = pts => { const l = [...shown.values()].filter(t => t.drobne); if (!l.length) return; for (const q of l[kolej++ % l.length].drobne) { const jest = pts.some(p => Math.hypot(p[0] - q.x, p[1] - q.z) < q.d); q.o.layers.mask = jest ? q.m : 0; } };
-  const advance = t => { const r = t.steps.next(); if (r.done) { t.steps = null; t.root = r.value; t.root.traverse(o => { if (o.isMesh && o.castShadow) o.layers.set(1); }); scene.add(t.root); t.root.updateMatrixWorld(true); t.drobne = drobne(t.root); ruiny?.kafel(t); t.root.updateMatrixWorld = () => {}; if (Math.min(...eyes.map(p => away(t, p))) < 260) sun.userData.zmiana++; } };
+  const advance = (t, zaraz) => { const r = t.steps.next(); if (r.done) { t.steps = null; t.nowy = r.value; t.nowy.traverse(o => { if (o.isMesh && o.castShadow) o.layers.set(1); }); if (zaraz || !renderer.przygotuj) pokaz(t); else t.gotow = renderer.przygotuj(t.nowy, scene); } };
+  const pokaz = t => { { t.root = t.nowy; t.nowy = t.gotow = null; t.root.userData.pudlo = new THREE.Box3().setFromObject(t.root).expandByScalar(4); scene.add(t.root); (scene.userData.kafle ??= []).push(t.root); t.root.updateMatrixWorld(true); t.drobne = drobne(t.root); ruiny?.kafel(t); t.root.updateMatrixWorld = () => {}; if (Math.min(...eyes.map(p => away(t, p))) < 260) sun.userData.zmiana++; } };
   function stream(pts) {
     want(pts, VIEW); eyes = pts;
-    let next = null, near = 1e9;
+    let next = null, near = 1e9, pokazany = false;
     for (const [k, t] of shown) {
       const d = Math.min(...pts.map(p => away(t, p)));
       if (d > VIEW + 400) { drop(k, t); continue; }
+      if (t.gotow && !pokazany) { pokazany = true; if (t.gotow()) pokaz(t); }
       if (t.steps && d < near) { near = d; next = t; }
       for (const c of t.root?.userData.cells ?? []) {
         const [x, z, r] = c.userData.at, e = Math.min(...pts.map(p => Math.hypot(Math.max(0, Math.abs(x - p[0]) - r), Math.max(0, Math.abs(z - p[1]) - r)))); c.visible = e < (c.userData.lim ?? 700) * (TELEFON ? 0.6 : 1) + (c.visible ? 15 : 0); // zapas, żeby na granicy nic nie migało
         const n = c.userData.near, f = c.userData.far; if (n) { n.visible = e < (c.userData.close ?? 100) * (TELEFON ? 0.45 : 1) + (n.visible ? 8 : 0); f.visible = !n.visible; } // z daleka drzewo to dwie skrzyżowane plansze
       }
     }
-    if (next) for (let end = performance.now() + (near < 200 ? 12 : 3); next.steps && performance.now() < end;) advance(next);
+    if (next) for (let end = performance.now() + (near < 200 ? 6 : 3); next.steps && performance.now() < end;) advance(next);
   }
 
   /* ---------- podpisy prawdziwych miejsc ---------- */
+  { const t = canvasTex(2, 2, () => {}), s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, sizeAttenuation: false, depthTest: false, depthWrite: false, fog: false, toneMapped: false, transparent: true })); s.visible = false; scene.add(s); } // wzór podpisu, żeby jego program powstał jeszcze na ekranie ładowania
   const pins = ZNAKI.map(m => ({ ...m, s: null }));
   const pin = m => {
     const tex = canvasTex(512, 256, (g, w, h) => {
@@ -238,7 +241,7 @@ export function buildWorld(track, renderer, { pora = track.sky, pogoda = 'sucho'
     /** Czeka, aż okolica podanych miejsc będzie gotowa. */
     async ready(pts, reach = 520) {
       want(pts, reach); await Promise.all([...shown.values()].map(t => t.load));
-      for (const t of shown.values()) while (t.steps) advance(t);
+      for (const t of shown.values()) { while (t.steps) advance(t, true); if (t.nowy) pokaz(t); }
     },
     /** Ustawia słońce i cienie dla jednej kamery; daleka kamera dostaje większy obszar. */
     focus(cam) {
@@ -250,9 +253,10 @@ export function buildWorld(track, renderer, { pora = track.sky, pogoda = 'sucho'
       sky.position.copy(cam.position); sky.updateMatrixWorld();
     },
     update(t, w, pts) {
-      updates.forEach(f => f(t, Math.min(0.1, Math.max(0, t - was)))); stream(pts); przesiej(pts); label(pts); traffic = ruch?.update(pts, w.now ?? w.time, [...(w.traffic?.cars ?? []).map(c => ({ x: c.x, y: c.y, z: c.z, a: c.a, v: c.v, len: c.kind.len, wreck: c.wreck })), ...w.cars.map(c => ({ x: c.x, y: c.y, z: c.z, a: c.a, v: c.speed ?? 0, len: 4 * (c.skala ?? 1), player: true }))]); if (w.traffic) street?.update(w.traffic.cars, t, T.noc > 0.3); grass.step(pts.slice(0, 2).map(p => ({ x: p[0], z: p[1] }))); props?.update(Math.min(0.1, Math.max(0, t - was))); was = t;
+      updates.forEach(f => f(t, Math.min(0.1, Math.max(0, t - was)))); stream(pts); przesiej(pts); label(pts); traffic = ruch?.update(pts, w.now ?? w.time, [...(w.traffic?.cars ?? []).map(c => ({ x: c.x, y: c.y, z: c.z, a: c.a, v: c.v, len: c.kind.len, wreck: c.wreck })), ...w.cars.map(c => ({ x: c.x, y: c.y, z: c.z, a: c.a, v: c.speed ?? 0, len: 4 * (c.skala ?? 1), player: true }))]); if (w.traffic) street?.update(w.traffic.cars, t, T.noc > 0.3, pts); grass.step(pts.slice(0, 2).map(p => ({ x: p[0], z: p[1] }))); props?.update(Math.min(0.1, Math.max(0, t - was))); was = t;
       if (boxes) { w.boxes.forEach((b, i) => boxes.setMatrixAt(i, b.wait > 0 ? zero : mat4(b.x, b.y + 1.9 + Math.sin(t * 2.4 + i) * 0.25, b.z, t * 1.7 + i, 1, 0.5, 0))); boxes.instanceMatrix.needsUpdate = true; }
     },
+    kafle: shown, zwolnij: drop, kit, // dla patrolu (tools/patrol)
     props, zawal: e => ruiny?.zawal(e), ruiny, traffic: () => traffic, info: () => ({ ...ruch?.info(), ...props?.info(), kafle: shown.size, gotowe: [...shown.values()].filter(t => t.root).length }),
     dispose() {
       ruiny?.dispose(); grass.dispose(); ruch?.dispose(); props?.dispose(); street?.dispose();

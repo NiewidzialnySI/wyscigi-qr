@@ -1,6 +1,7 @@
 // Dźwięki. Wolne obroty silnika to nagranie prawdziwego auta (CC0), reszta powstaje raz, przy starcie, z modeli zjawisk:
 // impulsów spalania, tarcia gumy, drgań blachy i szumu powietrza.
 import { BIEGI } from './auta.js';
+import { BRZMIENIA, brzmienie, obrotyPetli, peak, silnik } from './silniki.js';
 let ac, master, buf = null, recorded = null; const engines = new Map();
 export let muted = false;
 const VOL = 0.8, TAU = Math.PI * 2;
@@ -11,19 +12,6 @@ function fill(sec, fn) { const b = ac.createBuffer(1, Math.round(sec * ac.sample
 function loop(sec, fn, fade = 0.12) {
   const n = Math.round(sec * ac.sampleRate), f = Math.round(fade * ac.sampleRate), tmp = new Float32Array(n + f); fn(tmp, ac.sampleRate);
   return fill(sec, d => { for (let i = 0; i < n; i++) { const k = i < f ? i / f : 1; d[i] = tmp[i] * Math.sqrt(k) + (i < f ? tmp[n + i] * Math.sqrt(1 - k) : 0); } });
-}
-const peak = (f, q, sr) => { const w = TAU * f / sr, a = Math.sin(w) / (2 * q), c = Math.cos(w); let x1 = 0, x2 = 0, y1 = 0, y2 = 0; return x => { const y = (a * x - a * x2 + 2 * c * y1 - (1 - a) * y2) / (1 + a); x2 = x1; x1 = x; y2 = y1; y1 = y; return y; }; };
-
-const FIRE = 120; // zapłony na sekundę w wyliczonej pętli: czterocylindrowy silnik przy 3600 obr./min
-function combustion(d, sr) {
-  const pulse = new Float32Array(d.length), cyl = [1, 0.84, 1.08, 0.9]; let t = 0;
-  for (let k = 0; t < d.length; k++) { // każdy cylinder i każdy zapłon trochę inny, stąd chropowatość
-    const p = cyl[k % 4] * (0.9 + Math.random() * 0.2), len = sr * 0.0055;
-    for (let i = 0; i < len && t + i < d.length; i++) { const u = i / len; pulse[Math.floor(t + i)] += p * (Math.exp(-u * 5) * Math.sin(Math.PI * Math.min(1, u * 5)) - 0.35 * Math.exp(-((u - 0.55) ** 2) * 30) + (Math.random() - 0.5) * 0.5 * Math.exp(-u * 4)); }
-    t += sr / FIRE * (1 + (Math.random() - 0.5) * 0.012);
-  }
-  const pipe = [[95, 2.2, 1.5], [210, 3, 1.1], [430, 3.5, 0.7], [880, 3, 0.42], [1700, 2.5, 0.22], [3100, 2, 0.1]].map(([f, q, g]) => [peak(f, q, sr), g]);
-  for (let i = 0; i < d.length; i++) { let s = pulse[i] * 0.3; for (const [f, g] of pipe) s += f(pulse[i]) * g; d[i] = Math.tanh(s * 1.3); }
 }
 function squeal(d, sr) { // pisk opon: guma przykleja się i puszcza około 900 razy na sekundę
   let ph = 0, drift = 0, amp = 1; const air = peak(2300, 1.2, sr), rub = peak(950, 1.6, sr);
@@ -40,7 +28,7 @@ const splash = () => fill(1.3, (d, sr) => { const p = [600, 1300, 2700].map(f =>
 export function build(ctx) { // osobno, żeby dało się policzyć próbkę bez głośników
   ac = ctx; master = ac.createDynamicsCompressor(); Object.assign(master.threshold, { value: -16 }); master.ratio.value = 5; master.attack.value = 0.004; master.release.value = 0.18;
   const g = ac.createGain(); g.gain.value = muted ? 0 : VOL; master.connect(g).connect(ac.destination); master.out = g;
-  buf = { motor: loop(2.4, combustion), squeal: loop(1.7, squeal), air: loop(2, air), hit: crash(0.55, [[410, 22, 0.3], [673, 26, 0.24], [1190, 32, 0.16], [1840, 40, 0.1]], 75, 0.02), scrape: crash(0.32, [[520, 30, 0.2], [930, 36, 0.12]], 95, 0.01), thud: crash(0.35, [[180, 24, 0.3]], 52, 0), blast: blast(), splash: splash() };
+  buf = { squeal: loop(1.7, squeal), air: loop(2, air), hit: crash(0.55, [[410, 22, 0.3], [673, 26, 0.24], [1190, 32, 0.16], [1840, 40, 0.1]], 75, 0.02), scrape: crash(0.32, [[520, 30, 0.2], [930, 36, 0.12]], 95, 0.01), thud: crash(0.35, [[180, 24, 0.3]], 52, 0), blast: blast(), splash: splash() };
 }
 /** Nagranie zapętlone z zakładką, żeby jego krótkość nie biła po uszach. */
 export async function record(url = new URL('../dzwieki/silnik.wav', import.meta.url)) {
@@ -82,30 +70,42 @@ export const sfx = {
   land: p => play('thud', { vol: Math.min(0.7, 0.1 + p * 0.03) }), finish: () => [523, 659, 784, 1047].forEach((f, i) => note(f, i === 3 ? 0.8 : 0.3, { vol: 0.15, at: i * 0.13 })),
 };
 
+const petle = new Map(); // pętla silnika powstaje przy pierwszym użyciu danego auta
+const petla = id => { if (!petle.has(id)) petle.set(id, loop(1.6, (d, sr) => silnik(d, sr, BRZMIENIA[id]))); return petle.get(id); };
+
 /* ---------- silnik, opony i pęd powietrza: jeden zestaw na gracza ---------- */
 const SPOKOJ = BIEGI.slice(1, 6).map(k => k / 1.8), WYSCIG = [13, 24, 36, 48, 80]; // najwyższa prędkość biegu: jazda swobodna i małe auta w wyścigu
-function rig() {
+function rig(id) {
+  const b = BRZMIENIA[id];
   const src = (b, t) => { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.loop = true; g.gain.value = 0; s.connect(g); s.start(0, Math.random() * b.duration); return { s, g, t }; };
-  const e = { motor: src(buf.motor), idle: recorded && src(recorded), tyre: src(buf.squeal), wind: src(buf.air), tone: ac.createBiquadFilter(), out: ac.createGain(), gear: 0, rpm: 900, load: 0, cut: 0, v: 0, at: ac.currentTime };
-  e.tone.type = 'lowpass'; e.tone.Q.value = 0.6; e.out.gain.value = 0; e.motor.g.connect(e.tone); e.idle?.g.connect(e.tone); e.tone.connect(e.out); e.tyre.g.connect(e.out); e.wind.g.connect(e.out); e.out.connect(master);
+  const e = { id, b, motor: src(petla(id)), idle: b.nagranie && recorded && src(recorded), gwizd: b.turbo ? ac.createOscillator() : null, gwizdG: ac.createGain(), tyre: src(buf.squeal), wind: src(buf.air), tone: ac.createBiquadFilter(), out: ac.createGain(), gear: 0, rpm: 900, load: 0, cut: 0, v: 0, at: ac.currentTime };
+  e.tone.type = 'lowpass'; e.tone.Q.value = 0.6; e.out.gain.value = 0; e.motor.g.connect(e.tone); e.idle?.g.connect(e.tone); e.tone.connect(e.out); e.tyre.g.connect(e.out); e.wind.g.connect(e.out); e.gwizdG.gain.value = 0; if (e.gwizd) { e.gwizd.frequency.value = 2000; e.gwizd.connect(e.gwizdG).connect(e.out); e.gwizd.start(); } e.out.connect(master);
   return e;
 }
-/** c: auto z fizyki (speed, slip, gas, boost, air, spin). */
-export function engine(key, c, on, share = 1) {
-  if (!buf) return; let e = engines.get(key);
-  if (e && !e.idle && recorded) { e.out.disconnect(); for (const k of ['motor', 'tyre', 'wind']) e[k].s.stop(); engines.delete(key); e = null; }
-  if (!e) { if (!on) return; engines.set(key, e = rig()); }
+/** Strzał z wydechu. */
+const strzal = (share, at = 0) => play('thud', { vol: 0.2 * share, rate: 2.4 + Math.random(), at });
+/** c: auto z fizyki (speed, slip, gas, boost, air, spin); auto: który model, bo każdy brzmi inaczej. */
+export function engine(key, c, on, share = 1, auto = 'sedan') {
+  if (!buf) return; let e = engines.get(key); const id = on ? brzmienie(auto, c.robot) : e?.id;
+  if (e && (e.id !== id || (e.b.nagranie && !e.idle && recorded))) { e.out.disconnect(); for (const k of ['motor', 'tyre', 'wind']) e[k].s.stop(); e.idle?.s.stop(); e.gwizd?.stop(); engines.delete(key); e = null; }
+  if (!e) { if (!on) return; engines.set(key, e = rig(id)); }
   const t = ac.currentTime, dt = Math.min(0.1, Math.max(0, t - e.at)); e.at = t; const set = (p, v, k = 0.04) => p.setTargetAtTime(v, t, k);
   if (!on) { set(e.out.gain, 0, 0.12); return; }
-  const GEARS = c.skala > 1 ? SPOKOJ : WYSCIG, TOP = c.bieg ? Math.min(4, c.bieg - 1) : 4; if (e.gear > TOP) e.gear = TOP;
-  const v = Math.abs(c.speed), gas = c.gas || c.boost > 0 ? 1 : 0; e.cut = Math.max(0, e.cut - dt);
-  if (v > GEARS[e.gear] && e.gear < TOP && !c.air) { e.gear++; e.cut = 0.16; } else if (e.gear && v < GEARS[e.gear - 1] * 0.72) e.gear--;
-  const lo = e.gear ? 2300 : 900, rev = lo + (6300 - lo) * Math.min(1.08, e.gear ? (v - GEARS[e.gear - 1] * 0.72) / (GEARS[e.gear] - GEARS[e.gear - 1] * 0.72) : v / GEARS[0]);
-  const want = Math.max(900, c.air && gas ? 6500 : v < 2 && gas ? 3000 : rev); e.rpm += (want - e.rpm) * Math.min(1, dt * (e.cut ? 14 : 9));
+  const B = e.b, GEARS = c.skala > 1 ? SPOKOJ : WYSCIG, TOP = c.bieg ? Math.min(4, c.bieg - 1) : 4; if (e.gear > TOP) e.gear = TOP;
+  const v = Math.abs(c.speed), gas = c.gas || c.boost > 0 ? 1 : 0, byl = e.byl ?? 0, jalowe = B.jalowe ?? 900; e.byl = gas; e.cut = Math.max(0, e.cut - dt);
+  let want;
+  if (B.typ) want = B.typ === 'prad' ? Math.max(jalowe, B.max * Math.min(1.1, v / (c.robot ? 45 : 110)) + (gas ? B.max * 0.05 : 0)) : jalowe + (B.max - jalowe) * Math.min(1, gas * 0.7 + v / 170 * 0.35 + (c.air ? 0.12 : 0)); // prąd i śmigła: bez biegów
+  else {
+    if (v > GEARS[e.gear] && e.gear < TOP && !c.air) { e.gear++; e.cut = 0.16; if (B.turbo && share > 0.4) rush(3400, 1300, 0.28, 0.16 * B.turbo, 2); if (B.strzal && Math.random() < B.strzal) strzal(share); } else if (e.gear && v < GEARS[e.gear - 1] * 0.72) e.gear--;
+    const lo = e.gear ? jalowe + (B.max - jalowe) * 0.26 : jalowe, rev = lo + (B.max - lo) * Math.min(1.08, e.gear ? (v - GEARS[e.gear - 1] * 0.72) / (GEARS[e.gear] - GEARS[e.gear - 1] * 0.72) : v / GEARS[0]);
+    want = Math.max(jalowe, c.air && gas ? B.max * 1.03 : v < 2 && gas ? jalowe + (B.max - jalowe) * 0.4 : rev); if (B.strzal && byl && !gas && e.rpm > B.max * 0.6) for (let i = 0; i < 3; i++) if (Math.random() < B.strzal) strzal(share, 0.05 + i * 0.09 + Math.random() * 0.05);
+  }
+  e.rpm += (want - e.rpm) * Math.min(1, dt * (e.cut ? 14 : 9));
   e.load += ((e.cut ? 0.1 : gas) - e.load) * Math.min(1, dt * 12);
-  const fire = e.rpm / 30, mix = Math.max(0, Math.min(1, (e.rpm - 1300) / 1500)), wob = 1 + Math.sin(t * 9.1) * 0.004 + Math.sin(t * 23.7) * 0.003;
-  set(e.motor.s.playbackRate, fire / FIRE * wob); set(e.motor.g.gain, (e.idle ? Math.sqrt(mix) : 1) * (0.3 + e.load * 0.34)); set(e.tone.frequency, 480 + e.rpm * 0.16 + e.load * (900 + e.rpm * 0.42), 0.06);
-  if (e.idle) { set(e.idle.s.playbackRate, fire / 42.8 * wob); set(e.idle.g.gain, Math.sqrt(1 - mix) * (0.3 + e.load * 0.2)); }
+  const u = Math.min(1, e.rpm / B.max), mix = Math.max(0, Math.min(1, (e.rpm - 1300) / 1500)), wob = 1 + Math.sin(t * 9.1) * 0.004 + Math.sin(t * 23.7) * 0.003, G = B.glos ?? 1, cicho = B.typ === 'prad' ? Math.min(1, e.rpm / (B.max * 0.08)) : 1;
+  set(e.motor.s.playbackRate, Math.max(0.02, e.rpm / obrotyPetli(B)) * wob); set(e.motor.g.gain, (e.idle ? Math.sqrt(mix) : 1) * (0.3 + e.load * 0.34) * G * cicho); set(e.tone.frequency, B.typ ? 1200 + u * 3000 + e.load * 2200 : (480 + u * 1010 + e.load * (900 + u * 2650)) * (0.5 + 0.5 * (B.rura ?? 1)), 0.06);
+  if (e.idle) { set(e.idle.s.playbackRate, e.rpm / 1284 * wob); set(e.idle.g.gain, Math.sqrt(1 - mix) * (0.3 + e.load * 0.2)); }
+  if (e.gwizd) { set(e.gwizd.frequency, 1500 + u * 5200, 0.12); set(e.gwizdG.gain, 0.02 * B.turbo * e.load * u, 0.15); }
   const skid = c.air ? 0 : Math.min(1, Math.max(0, (Math.max(c.slip, c.spin > 0 ? 14 : 0, c.burn > 0.1 ? 19 : 0) - 6) / 14)); set(e.tyre.g.gain, skid * 0.3 * (c.trzyma ?? 1) ** 1.6, 0.05); set(e.tyre.s.playbackRate, 0.86 + Math.min(0.3, v * 0.004));
   set(e.wind.g.gain, Math.min(0.4, (v / 74) ** 2 * 0.34) * (c.air ? 1.3 : 1), 0.1); set(e.wind.s.playbackRate, 0.7 + v * 0.012);
   set(e.out.gain, 0.62 * share, 0.08);

@@ -89,9 +89,10 @@ const nameAt = (c, t) => { let i = c.names.length - 1; while (i && c.names[i][0]
 function where(c, d) { let a = 0, b = c.from.length; while (b - a > 1) { const m = (a + b) >> 1; if (c.from[m] <= d) a = m; else b = m; } return on(c.legs[a], d - c.from[a]); }
 
 /** Zegar rozkładu: prawdziwa godzina w Bydgoszczy; w środku nocy, gdy nic nie jeździ, godziny z dnia. */
+const FORMAT = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Warsaw', hourCycle: 'h23', weekday: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' }); let minuta = null; // czas letni i dzień tygodnia sprawdzamy raz na minutę, bo to drogie
 export function clock(now = new Date()) {
-  const f = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Warsaw', hourCycle: 'h23', weekday: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(now).map(p => [p.type, p.value]));
-  let t = +f.hour * 3600 + +f.minute * 60 + +f.second + now.getMilliseconds() / 1000; const night = t < 5 * 3600 || t > 22.75 * 3600;
+  const ms = now.getTime(), nr = Math.floor(ms / 60000); if (minuta?.nr !== nr) minuta = { nr, ...Object.fromEntries(FORMAT.formatToParts(new Date(nr * 60000)).map(p => [p.type, p.value])) }; const f = minuta;
+  let t = +f.hour * 3600 + +f.minute * 60 + (ms - nr * 60000) / 1000; const night = t < 5 * 3600 || t > 22.75 * 3600;
   if (night) t = (t + 12 * 3600) % 86400;
   return { t, day: f.weekday === 'Sat' ? 1 : f.weekday === 'Sun' ? 2 : 0, night };
 }

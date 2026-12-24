@@ -209,30 +209,34 @@ export function* buildTile(t, kit, { many, mat4, parked, clear, props }) {
   const FAM = [p => p[0], p => p[1], p => p[0] + p[1]];
   const drape = (poly, out, f = 0) => {
     if (f === 3) { out.push(poly); return; }
-    const c = poly.map(FAM[f]), hi = Math.max(...c); let k = Math.floor(Math.min(...c) / GRID + 1e-6) + 1, rest = poly;
+    let lo = Infinity, hi = -Infinity; for (const p of poly) { const v = f === 0 ? p[0] : f === 1 ? p[1] : p[0] + p[1]; if (v < lo) lo = v; if (v > hi) hi = v; } let k = Math.floor(lo / GRID + 1e-6) + 1, rest = poly;
     for (; k * GRID < hi - 1e-3 && rest.length > 2; k++) {
       const at = k * GRID, a = [], b = [];
-      for (let i = 0; i < rest.length; i++) { const p = rest[i], q = rest[(i + 1) % rest.length], u = FAM[f](p) - at, v = FAM[f](q) - at; if (u <= 0) a.push(p); if (u >= 0) b.push(p); if (u * v < 0) { const t = u / (u - v), m = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]; a.push(m); b.push(m); } }
+      for (let i = 0; i < rest.length; i++) { const p = rest[i], q = rest[(i + 1) % rest.length], u = (f === 0 ? p[0] : f === 1 ? p[1] : p[0] + p[1]) - at, v = (f === 0 ? q[0] : f === 1 ? q[1] : q[0] + q[1]) - at; if (u <= 0) a.push(p); if (u >= 0) b.push(p); if (u * v < 0) { const t = u / (u - v), m = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]; a.push(m); b.push(m); } }
       if (a.length > 2) drape(a, out, f + 1); rest = b;
     }
     if (rest.length > 2) drape(rest, out, f + 1);
   };
-  const ground = (polys, mat, order, scale = 0, y = 0) => { // polys: wypukłe wielokąty [[x, z], …]
-    const v = [], nr = [], uv = [], idx = [], parts = [];
-    for (const q of polys) for (const p of bezOtworow(q)) drape(p, parts);
+  // Nawierzchnia dużego kafla to setki trójkątów, więc oddaje sterowanie co kawałek i nie zatrzymuje obrazu
+  const ground = function* (polys, mat, order, scale = 0, y = 0) { // polys: wypukłe wielokąty [[x, z], …]
+    let ile = 0;
+    const v = [], nr = [], uv = [], idx = [], parts = [], byly = new Map(); // wspólne narożniki liczymy i rysujemy raz
+    for (const q of polys) { for (const p of bezOtworow(q)) drape(p, parts); if (++ile % 60 === 0) yield; }
     for (const p of parts) {
-      const n = v.length / 3; let area = 0;
+      if (++ile % 400 === 0) yield;
+      let area = 0; const q = [];
       for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; area += a[0] * b[1] - b[0] * a[1]; }
       if (Math.abs(area) < 1e-4) continue; if (area > 0) p.reverse();
       for (const [x, z] of p) {
+        const k = Math.round((x - cx) * 200 + 2e6) * 4194304 + Math.round((z - cz) * 200 + 2e6), stary = byly.get(k); if (stary !== undefined) { q.push(stary); continue; } const n = v.length / 3; byly.set(k, n); q.push(n);
         v.push(x - cx, height(x, z) + y, z - cz); if (scale) uv.push((x - t.ox) / scale, (z - t.oz) / scale);
         const gx = (height(x + 20, z) - height(x - 20, z)) / 40, gz = (height(x, z + 20) - height(x, z - 20)) / 40, l = Math.hypot(gx, 1, gz); nr.push(-gx / l, 1 / l, -gz / l);
       }
-      for (let i = 1; i + 1 < p.length; i++) idx.push(n, n + i, n + i + 1);
+      for (let i = 1; i + 1 < p.length; i++) idx.push(q[0], q[i], q[i + 1]);
     }
     return mesh(v, idx, mat, { uv: scale ? uv : null, order: 1 - order / 100, normal: nr }); // po budynkach, od wierzchniej warstwy do spodniej
   };
-  const surface = (list, mat, order, scale, y = 0) => {
+  const surface = function* (list, mat, order, scale, y = 0) {
     const tri = [];
     for (const p of list) {
       const [o, ...h] = p.map(pairs);
@@ -240,15 +244,15 @@ export function* buildTile(t, kit, { many, mat4, parked, clear, props }) {
       const all = [o, ...h].flat();
       for (const f of THREE.ShapeUtils.triangulateShape(o, h)) tri.push(f.map(i => [all[i].x, all[i].y]));
     }
-    return ground(tri, mat, order, scale, y);
+    yield; yield* ground(tri, mat, order, scale, y);
   };
-  const ribbon = (ls, off, w, mat, order, dash = 0) => {
+  const ribbon = function* (ls, off, w, mat, order, dash = 0) {
     const q = [], put = (ax, az, bx, bz, nx, nz) => { const e = off - w / 2, f = off + w / 2; q.push([[ax + nx * e, az + nz * e], [bx + nx * e, bz + nz * e], [bx + nx * f, bz + nz * f], [ax + nx * f, az + nz * f]]); };
     for (const l of ls) for (let i = 0; i + 3 < l.length; i += 2) {
       const dx = l[i + 2] - l[i], dz = l[i + 3] - l[i + 1], d = Math.hypot(dx, dz); if (d < 0.05) continue; const ux = dx / d, uz = dz / d;
       if (dash) for (let s = 0; s < d; s += dash * 2) { const e = Math.min(d, s + dash); put(l[i] + ux * s, l[i + 1] + uz * s, l[i] + ux * e, l[i + 1] + uz * e, -uz, ux); } else put(l[i], l[i + 1], l[i + 2], l[i + 3], -uz, ux);
     }
-    return ground(q, mat, order);
+    yield* ground(q, mat, order);
   };
   /** Dzieli łamaną na odcinki kończące się na liniach siatki terenu: [ax, ay, az, bx, by, bz]. */
   const along = l => {
@@ -268,30 +272,30 @@ export function* buildTile(t, kit, { many, mat4, parked, clear, props }) {
     mesh(v, idx, kit.kerb, { lim: 260 });
   };
   const F = kit.flat, S = k => kit.G[k][0], town = Math.hypot(cx - 200, cz + 900) < 2600;
-  const plaza = Math.hypot(cx - 100, cz + 300) < 1300; surface(t.land, plaza ? F.plaza : town ? F.land : F.lawn, -20, S(plaza ? 'walk' : town ? 'yard' : 'grass')); surface(t.water, kit.water, -19, 60, -3.2);
+  const plaza = Math.hypot(cx - 100, cz + 300) < 1300; yield* surface(t.land, plaza ? F.plaza : town ? F.land : F.lawn, -20, S(plaza ? 'walk' : town ? 'yard' : 'grass')); yield* surface(t.water, kit.water, -19, 60, -3.2);
   { // nabrzeża i boki mostów
     const v = [], uv = [], idx = [];
     for (const [ls, d] of [[t.quay, 4], [t.rail, 1.1]]) for (const l of ls) { let u = 0; for (const [ax, ay, az, bx, by, bz] of along(l)) { const n = v.length / 3, e = Math.hypot(bx - ax, bz - az) / 8; v.push(ax - cx, ay, az - cz, bx - cx, by, bz - cz, bx - cx, by - d, bz - cz, ax - cx, ay - d, az - cz); uv.push(u, 0, u + e, 0, u + e, d / 8, u, d / 8); u += e; idx.push(n, n + 1, n + 2, n, n + 2, n + 3); } }
     mesh(v, idx, kit.quay, { uv });
   }
   yield;
-  if (plac() && t.builds.some(b => b.orto)) { let r = pairs(plac()).map(p => [p.x, p.y]); for (const [i, s, v] of [[0, 1, t.ox], [0, -1, t.ox + TILE], [1, 1, t.oz], [1, -1, t.oz + TILE]]) { const o = []; r.forEach((p, j) => { const q = r[(j + 1) % r.length], a = (p[i] - v) * s, c = (q[i] - v) * s; if (a >= 0) o.push(p); if (a * c < 0) { const f = a / (a - c); o.push([p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f]); } }); r = o; } if (r.length > 2) surface([[r.flat()]], F.concrete, -17.5, S('asphalt')); }
-  surface(t.green, F.green, -17, S('grass')); surface(t.wood, F.forest, -16.5, S('grass')); { const P = podworka(t.key)?.pow; if (P) [['cmentarz', 'path'], ['piach', 'path'], ['guma', 'asphalt'], ['murawa', 'grass'], ['tartan', 'asphalt'], ['beton', 'asphalt'], ['plyty', 'walk'], ['kostka', 'cobble'], ['trawnik', 'grass'], ['zwir', 'gravel']].forEach(([n, s], i) => { if (P[i]) surface(P[i], F[n], i === 8 ? -16.2 : -16.3, S(s)); }); }
-  surface(t.paths, F.path, -16, S('path')); ground(linieBoisk(t.key), F.paint, -15.9); surface(t.walk, F.walk, -15, S('walk'));
+  if (plac() && t.builds.some(b => b.orto)) { let r = pairs(plac()).map(p => [p.x, p.y]); for (const [i, s, v] of [[0, 1, t.ox], [0, -1, t.ox + TILE], [1, 1, t.oz], [1, -1, t.oz + TILE]]) { const o = []; r.forEach((p, j) => { const q = r[(j + 1) % r.length], a = (p[i] - v) * s, c = (q[i] - v) * s; if (a >= 0) o.push(p); if (a * c < 0) { const f = a / (a - c); o.push([p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f]); } }); r = o; } if (r.length > 2) yield* surface([[r.flat()]], F.concrete, -17.5, S('asphalt')); }
+  yield* surface(t.green, F.green, -17, S('grass')); yield* surface(t.wood, F.forest, -16.5, S('grass')); { const P = podworka(t.key)?.pow; if (P) for (const [i, [n, s]] of [['cmentarz', 'path'], ['piach', 'path'], ['guma', 'asphalt'], ['murawa', 'grass'], ['tartan', 'asphalt'], ['beton', 'asphalt'], ['plyty', 'walk'], ['kostka', 'cobble'], ['trawnik', 'grass'], ['zwir', 'gravel']].entries()) if (P[i]) yield* surface(P[i], F[n], i === 8 ? -16.2 : -16.3, S(s)); }
+  yield* surface(t.paths, F.path, -16, S('path')); yield* ground(linieBoisk(t.key), F.paint, -15.9); yield* surface(t.walk, F.walk, -15, S('walk'));
   yield;
   const edge = r => { const o = []; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) { const on = (a, b, s) => Math.abs(a - s) < 0.3 && Math.abs(b - s) < 0.3; if (on(r[i], r[j], t.ox) || on(r[i], r[j], t.ox + TILE) || on(r[i + 1], r[j + 1], t.oz) || on(r[i + 1], r[j + 1], t.oz + TILE)) continue; o.push([r[j], r[j + 1], r[i], r[i + 1]]); } return o; };
-  kerb(t.asphalt.flat().flatMap(edge)); surface(t.cobble, F.cobble, -13, S('cobble')); surface(t.place, F.lot, -12.5, S('asphalt')); surface(t.asphalt, F.asphalt, -12, S('asphalt')); rynekPlyta(t, kit.rynek, ground);
+  kerb(t.asphalt.flat().flatMap(edge)); yield* surface(t.cobble, F.cobble, -13, S('cobble')); yield* surface(t.place, F.lot, -12.5, S('asphalt')); yield* surface(t.asphalt, F.asphalt, -12, S('asphalt')); yield* rynekPlyta(t, kit.rynek, ground);
   yield;
-  { const q = []; for (const [x, z, a] of t.stalls) { const c = Math.cos(a), s = Math.sin(a), P = (u, v) => [x + c * u - s * v, z + s * u + c * v]; for (const e of [-2.5, 2.5]) q.push([P(-4.6, e - 0.11), P(4.6, e - 0.11), P(4.6, e + 0.11), P(-4.6, e + 0.11)]); } ground(q, F.paint, -11.2); }
-  ribbon(t.train, 0, 6, F.gravel, -11.5); 
+  { const q = []; for (const [x, z, a] of t.stalls) { const c = Math.cos(a), s = Math.sin(a), P = (u, v) => [x + c * u - s * v, z + s * u + c * v]; for (const e of [-2.5, 2.5]) q.push([P(-4.6, e - 0.11), P(4.6, e - 0.11), P(4.6, e + 0.11), P(-4.6, e + 0.11)]); } yield* ground(q, F.paint, -11.2); }
+  yield* ribbon(t.train, 0, 6, F.gravel, -11.5); 
   // Drogi w firmach i na parkingach: osobna, jaśniejsza nawierzchnia z ciemnym brzegiem, więc nie zlewają się w jedną plamę
-  { const w = wewnetrzne(t.key), c = sciezki(t.key); ribbon(w, 0, 7.6, F.servEdge, -11.9); ribbon(w, 0, 6.8, F.serv, -11.8); ribbon(c, 0, 5, F.cycleEdge, -11.7); ribbon(c, 0, 4.5, F.cycle, -11.6); ribbon(c, 0, 0.16, F.paint, -11.5, 2.4); }
+  { const w = wewnetrzne(t.key), c = sciezki(t.key); yield* ribbon(w, 0, 7.6, F.servEdge, -11.9); yield* ribbon(w, 0, 6.8, F.serv, -11.8); yield* ribbon(c, 0, 5, F.cycleEdge, -11.7); yield* ribbon(c, 0, 4.5, F.cycle, -11.6); yield* ribbon(c, 0, 0.16, F.paint, -11.5, 2.4); }
   yield;
-  { const l = linie(t.tx, t.tz); if (l) ground(l, F.paint, -11); else ribbon(t.dash, 0, 0.26, F.paint, -11, 4); }
-  { const q = []; for (const [x, z, a] of przystanki(t.key)) { const c = Math.cos(a), s = Math.sin(a), P = (u, v) => [x + c * u - s * v, z + s * u + c * v]; for (let i = 0; i < 10; i++) { const v = i * 3 - 15, e = i % 2 ? 0.9 : -0.9; q.push([P(e, v), P(-e, v + 3), P(-e + 0.3, v + 3), P(e + 0.3, v)]); } } ground(q, F.yellow, -10.95); }
+  { const l = linie(t.tx, t.tz); if (l) yield* ground(l, F.paint, -11); else yield* ribbon(t.dash, 0, 0.26, F.paint, -11, 4); }
+  { const q = []; for (const [x, z, a] of przystanki(t.key)) { const c = Math.cos(a), s = Math.sin(a), P = (u, v) => [x + c * u - s * v, z + s * u + c * v]; for (let i = 0; i < 10; i++) { const v = i * 3 - 15, e = i % 2 ? 0.9 : -0.9; q.push([P(e, v), P(-e, v + 3), P(-e + 0.3, v + 3), P(e + 0.3, v)]); } } yield* ground(q, F.yellow, -10.95); }
   yield;
-  { const q = []; for (const [x, z, a, w] of t.zebra) for (let e = -w / 2 + 0.7; e < w / 2 - 0.5; e += 2) { const c = Math.cos(a), s = Math.sin(a); q.push([[-2.4, e], [2.4, e], [2.4, e + 1], [-2.4, e + 1]].map(([p, r]) => [x + c * p - s * r, z + s * p + c * r])); } ground(q, F.paint, -11); }
-  for (const o of [-1.45, 1.45]) { ribbon(t.tram, o, 0.15, F.steel, -10.9); ribbon(t.train, o, 0.22, F.steel, -10.9); }
+  { const q = []; for (const [x, z, a, w] of t.zebra) for (let e = -w / 2 + 0.7; e < w / 2 - 0.5; e += 2) { const c = Math.cos(a), s = Math.sin(a); q.push([[-2.4, e], [2.4, e], [2.4, e + 1], [-2.4, e + 1]].map(([p, r]) => [x + c * p - s * r, z + s * p + c * r])); } yield* ground(q, F.paint, -11); }
+  for (const o of [-1.45, 1.45]) { yield* ribbon(t.tram, o, 0.15, F.steel, -10.9); yield* ribbon(t.train, o, 0.22, F.steel, -10.9); }
   // Barierki na mostach
   { const v = [], idx = []; for (const l of t.rail) for (const [ax, ay, az, bx, by, bz] of along(l)) for (const [a, b] of [[0, 0.5], [1.7, 1.95], [1.05, 1.2]]) { const n = v.length / 3; v.push(ax - cx, ay + a, az - cz, bx - cx, by + a, bz - cz, bx - cx, by + b, bz - cz, ax - cx, ay + b, az - cz); idx.push(n, n + 1, n + 2, n, n + 2, n + 3); } mesh(v, idx, kit.fence, { cast: true }); }
   yield;

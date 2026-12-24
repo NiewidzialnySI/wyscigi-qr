@@ -21,8 +21,9 @@ import { migacz } from './migacz.js';
 import { PORY, POGODY } from './warunki.js';
 import { licz, nowePunkty } from './punkty.js';
 import { grupa, nasluchuj } from './lacze.js';
+import { createWspolny } from './wspolny.js';
 import { createEkipa, czytajKod, nowyKod, spakuj } from './ekipa.js';
-import { POWERS, STEP, createCar, createWorld, lapOf, launch, moveTo, rank, step, zderz } from './sim.js';
+import { POWERS, STEP, createCar, createWorld, cudzaMoc, lapOf, launch, moveTo, rank, step, zderz } from './sim.js';
 import { loadUnilever } from './unilever.js';
 import { findMiejsce, findUlica, loadUlice } from './teleport.js';
 import { buildWorld } from './world3d.js';
@@ -175,7 +176,8 @@ const moc = c => !c ? null : c.robot ? 'Skok' : c.spec?.fly ? 'W górę' : sim.t
 const say = (p, text, time = 2.4) => { if (p) p.say = { text, until: clock + time }; };
 const isAway = p => performance.now() - p.seen > AWAY_MS;
 const present = () => [...players.values()].filter(p => !isAway(p));
-const order = () => rank(sim.cars).map(c => racers.find(r => r.car === c));
+const rywale = () => (wspolny?.stan()?.ruszyl && !sim.track.free ? [...ekipa.goscie.values()].filter(g => g.color) : []); // auta z innych urządzeń w tym samym wyścigu
+const order = () => { const all = [...racers, ...rywale()]; return rank(all.map(r => r.car)).map(c => all.find(r => r.car === c)); };
 
 function sendState(p, list = order()) {
   if (!p.conn?.open) return;
@@ -218,7 +220,7 @@ let loading = 0;
 async function loadTrack(ix) {
   const mine = ++loading, track = TRACKS[ix]; ready = false;
   trackIx = ix; sessionStorage.tor = track.id; $('loading').textContent = 'Wczytuję Bydgoszcz…'; $('loading').hidden = false;
-  for (const e of document.querySelectorAll('.race')) e.hidden = !!track.free; $('places').hidden = $('pokoj').hidden = !track.free;
+  for (const e of document.querySelectorAll('.race')) e.hidden = !!track.free; $('places').hidden = !track.free;
   const beat = () => { if (mine === loading && !ready) { for (const p of players.values()) sendState(p, []); setTimeout(beat, 800); } }; if (sim) beat(); // telefony wiedzą, że gra żyje
   await new Promise(f => setTimeout(f, 30)); // najpierw napis, potem budowanie
   if (mine !== loading) return;
@@ -244,7 +246,7 @@ const nextPogoda = () => ustawAure({ pogoda: dalej(POGODY, aura.pogoda) }, true)
 function addRacer(car, player, slot, name) {
   let kind = player ? auto(player.auto) : auto(['szybkie', 'sedan', 'hatchback', 'suv', 'kombi', 'rc'][slot % 6]); if (kind.fly && !sim.track.free) kind = auto('szybkie'); car.spec = kind.spec; car.mass = kind.mass; ubierz(car, player ? player.garaz : { ...DOMYSLNY, efekt: slot % 3 === 1 ? 5 : 0 }); if (sim.track.free) { car.skala = kind.fly ? 1 : DUZE; car.bieg = player ? player.bieg ??= NA_START : 2; } if (player && sim.track.free) launch(car); const color = player?.color ?? COLORS[slot], model = makeCar(color, name, slot + 1, kind);
   model.beam.visible = false;  stage.scene.add(model.root); sim.cars.push(car);
-  const r = { car, model, name, color, player, prev: { x: car.x, y: car.y, z: car.z, a: car.a } };
+  const r = { auto: kind.id, car, model, name, color, player, prev: { x: car.x, y: car.y, z: car.z, a: car.a } };
   if (player) { player.racer = r; player.input = {}; player.cam = null; player.nav = null; }
   racers.push(r); return r;
 }
@@ -259,7 +261,8 @@ function setGrid(humans, total, laps) {
   for (let i = 0; i < n; i++) {
     const player = humans[i - (n - humans.length)] ?? null; // ludzie startują z tyłu, będzie kogo gonić
     const slot = player ? player.slot : freeColors.shift();
-    addRacer(createCar(track, i, player ? null : { lane: Math.random() * 1.6 - 0.8, skill: 0.88 + Math.random() * 0.08 }, track.free ? parkAt(i) : null), player, slot, player ? player.name : track.free ? '' : names[i]);
+    const car = createCar(track, wspolny?.stan() && !track.free ? i + 2 * ekipa.kolejnosc(pokoj.id) : i, player ? null : { lane: Math.random() * 1.6 - 0.8, skill: 0.88 + Math.random() * 0.08 }, track.free ? parkAt(i) : null); car.slot = i;
+    addRacer(car, player, slot, player ? player.name : track.free ? '' : names[i]);
   }
 }
 /** Dołączenie w trakcie jazdy swobodnej: auto staje obok kogoś, kto już jeździ. */
@@ -293,14 +296,24 @@ function swapCar(p, id = nextAuto(p.auto)) {
 }
 const demo = () => { setGrid([], 5, Infinity); audio.deszcz(false); };
 
-function start() {
+/** Wyścig w pokoju: najpierw wszyscy wczytują tę samą trasę, potem ruszają razem. */
+function zacznijWspolnie() {
+  trzymaj = true; toLobby(); trzymaj = false; const w = wspolny.zacznij(TRACKS[trackIx].id, +picked('laps'), teraz()); wspolny.gotow(w.nr); wyslane = 0; drawPanel();
+}
+async function przyjmijWyscig(w, kto) {
+  const ix = TRACKS.findIndex(t => t.id === w.tor && !t.free); if (ix < 0) return wspolny.zakoncz(); pokojStan = `${kto} zaczyna wyścig: ${TRACKS[ix].name}`; $('trasabox').hidden = $('garaz').hidden = $('ulicabox').hidden = true;
+  document.querySelectorAll('[name=track]')[ix].checked = true; document.querySelector('[name=tryb][value=wyscig]').checked = true; trzymaj = true;
+  try { if (ix !== trackIx || !ready) await loadTrack(ix); else toLobby(); } finally { trzymaj = false; } if (trackIx === ix && ready) wspolny?.gotow(w.nr); wyslane = 0; drawPanel();
+}
+function start(wspolnie = null) {
   if (TELEFON && !players.has('dotyk')) addLocal('dotyk', 'Ty', { touch: true });
   if (!present().length) setKeyboard(1); // nikt nie zeskanował kodu: gramy na klawiaturze
   document.activeElement?.blur(); down.clear();
   const humans = present();
   if (!ready || (phase !== 'lobby' && phase !== 'results') || !humans.length) return;
-  setGrid(humans, Math.min(COLORS.length, humans.length + (+picked('bots'))), sim.track.free ? Infinity : +picked('laps'));
-  countdown = sim.track.free ? 0.2 : 3.4; firstFinish = null; phase = 'count'; views = humans; buildHud(); drawPanel();
+  if (pokoj && !sim.track.free && !wspolnie) { if (!wspolny.stan() || wspolny.stan().ruszyl) zacznijWspolnie(); return; }
+  setGrid(humans, wspolnie ? 0 : Math.min(COLORS.length, humans.length + (+picked('bots'))), sim.track.free ? Infinity : wspolnie ? wspolnie.okr : +picked('laps'));
+  countdown = sim.track.free ? 0.2 : wspolnie ? wspolnie.za : 3.4; firstFinish = null; phase = 'count'; views = humans; buildHud(); drawPanel();
 }
 /** Start z telefonu: najpierw przełącza na wybrany tryb, potem rusza. */
 async function startMode(mode) {
@@ -312,7 +325,7 @@ async function startMode(mode) {
   }
   start();
 }
-function toLobby() { phase = 'lobby'; views = []; demo(); buildHud(); drawPanel(); audio.quiet(); }
+function toLobby() { if (!trzymaj) wspolny?.zakoncz(); phase = 'lobby'; views = []; demo(); buildHud(); drawPanel(); audio.quiet(); }
 
 /* ---------- przebieg gry ---------- */
 
@@ -329,12 +342,12 @@ function tick(dt) {
   inputs.clear(); readLocal(dt);
   for (const r of racers) if (r.player) inputs.set(r.car.slot, isAway(r.player) ? {} : prowadz(r, dt) ?? r.player.input);
   sim.now = clock; step(sim, inputs, dt); if (sim.track.free) for (const r of racers) if (r.player) { migacz(r.car, dt, r.player.mig); r.player.mig = null; punktuj(r, dt); }
-  if (pokoj && sim.track.free) for (const g of ekipa.goscie.values()) for (const r of racers) if (r.player) zderz(sim, r.car, g.car);
+  if (pokoj) sim.goscie = rywale().map(g => g.car); if (pokoj && (sim.track.free || wspolny.stan()?.ruszyl)) for (const g of ekipa.goscie.values()) for (const r of racers) if (r.player) zderz(sim, r.car, g.car);
   handleEvents(); audio.deszcz(aura.pogoda === 'deszcz');
   if (phase !== 'race' || sim.track.free) return;
   const people = racers.filter(r => r.player);
   if (firstFinish === null && people.some(r => r.car.finish !== null)) firstFinish = sim.time;
-  if (people.every(r => r.car.finish !== null || isAway(r.player)) || (firstFinish !== null && sim.time - firstFinish > FINISH_WAIT)) {
+  if ((people.every(r => r.car.finish !== null || isAway(r.player)) && rywale().every(g => g.car.finish !== null)) || (firstFinish !== null && sim.time - firstFinish > FINISH_WAIT)) {
     phase = 'results'; resultsAt = performance.now(); views = []; buildHud(); drawPanel(); audio.quiet();
   }
 }
@@ -390,11 +403,12 @@ function handleEvents() {
     if (['zawal', 'mur', 'zar'].includes(e.type)) { // burzenie słychać i widać z daleka
       const d = Math.min(...views.map(p => Math.hypot(p.racer.car.x - e.x, p.racer.car.z - e.z)));
       if (e.type === 'zar') { P.burst(e.x, e.y, e.z, 7, { color: '#ff7a3a', power: 6, add: 1, jitter: 12, vy: 4, g: 26, life: 0.45, size: 0.3, grow: 0.05 }); P.spawn(e.x, e.y, e.z, { color: '#2b2624', jitter: 2, vy: 5, life: 1.4, size: 1.2, grow: 4, alpha: 0.4, drag: 1 }); continue; }
-      if (e.type === 'mur') { if (e.power > 12) { if (d < 160) audio.sfx.mur(e.power); P.burst(e.x, e.y + 2, e.z, 26, { color: '#b3aa9c', jitter: 9, vy: 3, g: 12, life: 1.5, size: 1.1, grow: 4.5, alpha: 0.5, drag: 1.8 }); P.burst(e.x, e.y + 3, e.z, 30, { color: '#8a5a48', jitter: 14, vy: 8, g: 34, life: 1.3, size: 0.36, grow: 0.2, drag: 0.5 }); X?.debris(e.x, e.y + 2, e.z, 0, 0, ['plate', 'small', 'bolt'], 1.6); } continue; }
+      const X = stage.world.props; if (e.type === 'mur') { if (e.power > 12) { if (d < 160) audio.sfx.mur(e.power); P.burst(e.x, e.y + 2, e.z, 26, { color: '#b3aa9c', jitter: 9, vy: 3, g: 12, life: 1.5, size: 1.1, grow: 4.5, alpha: 0.5, drag: 1.8 }); P.burst(e.x, e.y + 3, e.z, 30, { color: '#8a5a48', jitter: 14, vy: 8, g: 34, life: 1.3, size: 0.36, grow: 0.2, drag: 0.5 }); X?.debris(e.x, e.y + 2, e.z, 0, 0, ['plate', 'small', 'bolt'], 1.6); } continue; }
       stage.world.zawal(e); if (d < 500) audio.sfx.zawal(); for (const p of views) { const q = Math.hypot(p.racer.car.x - e.x, p.racer.car.z - e.z); if (p.cam && q < 220) p.cam.shake = Math.max(p.cam.shake, 2.1 * (1 - q / 220)); if (q < 90) { p.zburzone = (p.zburzone ?? 0) + 1; say(p, `Budynek zburzony, razem ${p.zburzone}`, 2.4); } } continue;
     }
     if (e.type === 'iskry') { const c = r?.car; if (c) P.burst(e.x - e.nx * 1.8 * (c.skala ?? 1) * 0.9, e.y + 0.9 * (c.skala ?? 1), e.z - e.nz * 1.8 * (c.skala ?? 1) * 0.9, 5, { color: '#ffc46a', power: 6, add: 1, jitter: 7, vx: c.vx * 0.5, vz: c.vz * 0.5, vy: 4, g: 32, life: 0.5, size: 0.15, grow: 0.03 }); continue; }
     if (e.type === 'cios' && r) { const c = r.car, k = 7; P.burst(c.x + Math.cos(c.a) * k, c.y + 5, c.z + Math.sin(c.a) * k, 22, { color: '#ffe2b0', power: 4, add: 1, jitter: 16, life: 0.3, size: 0.5, grow: 0.1, drag: 3 }); if (r.player?.cam) r.player.cam.shake = 0.7; }
+    if (e.type === 'use' && r?.player && pokoj && !sim.track.free) { moje.push({ nr: ++nrMocy, do: teraz() + 1.5, t: [nrMocy, e.power, racers.filter(q => q.player).indexOf(r), r2(r.car.progress), r2(r.car.lat)] }); wyslane = 0; }
     if (loud) (audio.sfx[e.type === 'use' ? e.power : e.type === 'pad' ? 'turbo' : e.type === 'wall' ? 'bump' : e.type])?.(e.power);
     const cam = r?.player?.cam, X = stage.world.props;
     if (e.type === 'smash') { X?.fell(e); if (['stop', 'vend', 'charger', 'board', 'clock'].includes(e.kind)) P.burst(e.x, e.y + 2.4, e.z, 40, { color: '#d6ecf2', jitter: 11, vy: 5, vx: (e.vx ?? 0) * 0.4, vz: (e.vz ?? 0) * 0.4, g: 34, life: 1, size: 0.16, grow: 0.03, alpha: 0.95 }); if (e.kind === 'hedge') P.burst(e.x, e.y + 1.4, e.z, 26, { color: '#5f7d3c', jitter: 8, vy: 6, g: 18, life: 1.1, size: 0.24, grow: 0.12, alpha: 0.95 }); }
@@ -454,6 +468,7 @@ function trail(r) {
 /* ---------- pokój: wspólna jazda swobodna z innych urządzeń ---------- */
 
 const ekipa = createEkipa(), modele = new Map(); // modele cudzych aut
+let wspolny = null, trzymaj = false, naStart = null, moje = [], nrMocy = 0; const moceInnych = new Map(), r2 = v => Math.round(v * 100) / 100; // wspólny wyścig oraz moce wysłane i odebrane
 let pokoj = null, pokojKod = '', pokojStan = '', wyslane = 0, doKogo = 0;
 const imieMoje = () => $('imie').value.trim().slice(0, 14);
 const imieGracza = p => (p.local ? imieMoje() : '') || p.name;
@@ -468,17 +483,35 @@ async function wejdz(kod) {
   if (pokojKod) await wyjdzZPokoju(); const url = new URL(location.href); url.searchParams.set('pokoj', kod); history.replaceState(null, '', url);
   pokojKod = kod; pokojStan = 'Łączę…'; rysujPokoj();
   try {
-    const g = await grupa(kod, m => { const kto = ekipa.przyjmij(m, teraz()); if (kto) { doWszystkich(`${kto} dołącza`); wyslane = 0; } }, ok => { if (pokojKod === kod) { pokojStan = ok ? 'Wyślij znajomym link albo kod.' : 'Brak połączenia, próbuję dalej…'; rysujPokoj(); } });
-    if (pokojKod !== kod) { g.wyjdz(); return; } pokoj = g;
+    const g = await grupa(kod, m => { const kto = odebrane(m); if (kto) { doWszystkich(`${kto} dołącza`); wyslane = 0; } }, ok => { if (pokojKod === kod) { pokojStan = ok ? 'Wyślij znajomym link albo kod.' : 'Brak połączenia, próbuję dalej…'; rysujPokoj(); } });
+    if (pokojKod !== kod) { g.wyjdz(); return; } wspolny = createWspolny(g.id); pokoj = g; drawPanel();
   } catch (e) { console.warn(e); pokojKod = ''; pokojStan = ''; rysujPokoj(); $('pokojblad').textContent = 'Nie udało się otworzyć pokoju w tej przeglądarce.'; }
 }
 async function wyjdzZPokoju() {
-  const g = pokoj; pokoj = null; pokojKod = pokojStan = ''; ekipa.ludzie.clear(); ekipa.goscie.clear(); zdejmijGosci(); const url = new URL(location.href); url.searchParams.delete('pokoj'); history.replaceState(null, '', url); rysujPokoj(); await g?.wyjdz();
+  const g = pokoj; pokoj = wspolny = null; moceInnych.clear(); moje = []; pokojKod = pokojStan = ''; ekipa.ludzie.clear(); ekipa.goscie.clear(); zdejmijGosci(); const url = new URL(location.href); url.searchParams.delete('pokoj'); history.replaceState(null, '', url); rysujPokoj(); await g?.wyjdz();
+}
+/** Wiadomość z pokoju: kto gdzie jedzie, zaproszenie do wyścigu i użyte moce. */
+function odebrane(m) {
+  if (!m || typeof m !== 'object') return null; const tu = m.tor === undefined || m.tor === TRACKS[trackIx].id; const kto = ekipa.przyjmij(tu ? m : { ...m, g: Array.isArray(m.g) ? [] : null }, teraz()), p = ekipa.ludzie.get(m.id); if (!p || !wspolny) return kto;
+  if (wspolny.odbierz(m.id, m, teraz(), !playing()) === 'nowy') przyjmijWyscig(wspolny.stan(), p.imie).catch(e => console.warn(e)); else if (Array.isArray(m.w) && m.w[3] === -1 && playing() && sim.track.free && p.wola !== m.w[0]) { p.wola = m.w[0]; doWszystkich(`${p.imie} zaczyna wyścig. Zakończ jazdę, żeby dołączyć`); }
+  if (tu && phase === 'race' && Array.isArray(m.u)) for (const u of m.u.slice(0, 6)) { if (!Array.isArray(u) || !u.slice(2).every(Number.isFinite) || !(u[0] > (moceInnych.get(m.id) ?? 0))) continue; moceInnych.set(m.id, u[0]); const g = ekipa.goscie.get(m.id + u[2]); if (g && u.length === 5) cudzaMoc(sim, g.car, u[1], u[3], u[4]); }
+  return kto;
+}
+function pokojWyslij(t) {
+  const jade = playing() || (phase === 'results' && !!wspolny?.stan()), jadacy = jade ? racers.filter(r => r.player) : []; wyslane = t; moje = moje.filter(q => q.do > t);
+  pokoj.wyslij({ imie: imieMoje(), tor: TRACKS[trackIx].id, ...(playing() && sim.track.free ? { zaj: 1 } : {}), g: jadacy.map(r => spakuj(imieGracza(r.player), r.player.auto, r.car, r.player.input.brake)), ...(sim.track.free ? {} : { p: jadacy.map(r => [r2(r.car.progress), r.car.finish === null ? -1 : r2(r.car.finish)]) }), ...(moje.length ? { u: moje.map(q => q.t) } : {}), ...wspolny.wiadomosc(t) });
+}
+setInterval(() => { const t = teraz(); if (pokoj && document.hidden && t - wyslane > 1) { pokojWyslij(t); for (const kto of ekipa.sprzataj(t)) doWszystkich(`${kto} wychodzi`); } }, 1000); // karta w tle dalej jest w pokoju
+/** Silniki dwóch najbliższych cudzych aut: słychać je tym ciszej, im dalej jadą. */
+function slychac() {
+  const ja = views[0]?.racer?.car, gra = ja && playing(), L = !gra ? [] : [...racers.filter(r => !r.player).map(r => [r.car, r.auto]), ...(pokoj ? [...ekipa.goscie.values()].filter(g => g.color).map(g => [g.car, g.auto]) : [])].map(([c, a]) => [Math.hypot(c.x - ja.x, c.z - ja.z), c, a]).filter(q => q[0] < 90).sort((a, b) => a[0] - b[0]);
+  for (const i of [0, 1]) { const q = L[i]; if (q) audio.engine(`obok${i}`, { ...q[1], gas: q[1].gas ?? !q[1].braking, slip: 0, spin: 0 }, true, 0.42 * (1 - q[0] / 90) ** 2, q[2]); else audio.engine(`obok${i}`, null, false); }
 }
 /** Raz na klatkę: wysyła nasze auta, przesuwa i rysuje cudze. */
 function pokojKlatka(dt) {
-  if (!pokoj) return; const t = teraz(), jade = sim.track.free && phase === 'race';
-  if (t - wyslane > (jade ? 0.1 : 1)) { wyslane = t; pokoj.wyslij({ imie: imieMoje(), g: jade ? racers.filter(r => r.player).map(r => spakuj(imieGracza(r.player), r.player.auto, r.car, r.player.input.brake)) : [] }); }
+  if (!pokoj) return; const t = teraz(), w = wspolny.stan(), wolni = [...ekipa.ludzie].filter(([, p]) => !p.zajety).map(([id]) => id), jade = sim.track.free ? phase === 'race' : !!w?.ruszyl;
+  { const k = wspolny.krok(t, wolni); if (typeof k === 'number') { naStart = { od: t, za: k, okr: w.okr }; pokojStan = 'Wyścig trwa.'; } else if (k === 'koniec') { pokojStan = 'Wyścig odwołany.'; drawPanel(); } else if (w && !w.ruszyl) { const cz = wspolny.czekamyNa(wolni).map(id => ekipa.ludzie.get(id)?.imie); pokojStan = cz.length && w.kto === pokoj.id ? `Czekam, aż wczytają trasę: ${cz.join(', ')}` : 'Zaraz ruszamy…'; } }
+  if (t - wyslane > (jade ? 0.1 : w ? 0.3 : 1)) pokojWyslij(t);
   for (const kto of ekipa.sprzataj(t)) doWszystkich(`${kto} wychodzi`);
   ekipa.krok(dt, t);
   for (const [k, m] of modele) if (!jade || !ekipa.goscie.has(k)) { m.model.root.removeFromParent(); m.model.dispose(); modele.delete(k); }
@@ -486,7 +519,7 @@ function pokojKlatka(dt) {
   for (const [k, g] of ekipa.goscie) {
     let m = modele.get(k); if (m && (m.auto !== g.auto || m.imie !== g.imie || (g.cel.lakier && m.color !== g.cel.lakier))) { m.model.root.removeFromParent(); m.model.dispose(); modele.delete(k); m = null; }
     if (!m) { const zajete = new Set([...racers.map(r => r.color), ...[...modele.values()].map(q => q.color)]), color = g.cel.lakier ?? COLORS.find(c => !zajete.has(c)) ?? COLORS[modele.size % COLORS.length], kind = auto(g.auto); m = { auto: g.auto, imie: g.imie, color, model: makeCar(color, g.imie, modele.size + 2, kind) }; m.model.beam.visible = false; stage.scene.add(m.model.root); modele.set(k, m); }
-    g.color = m.color; g.car.skala = auto(g.auto).fly ? 1 : DUZE; g.car.spec = g.car.robot ? PIESZO : auto(g.auto).spec; g.car.hop = g.car.y - grunt(g.car.x, g.car.z, g.car.y); m.model.pose({ ...g.car, promien: null }, g.car.a, dt, clock); g.car.cios = false; if (stage.world.theme.noc < 0.3) m.model.beam.visible = false; trail({ car: g.car });
+    g.color = m.color; g.name = g.imie; g.car.skala = !sim.track.free ? undefined : auto(g.auto).fly ? 1 : DUZE; g.car.spec = g.car.robot ? PIESZO : auto(g.auto).spec; g.car.mass = auto(g.auto).mass; g.car.hop = g.car.y - grunt(g.car.x, g.car.z, g.car.y); m.model.pose({ ...g.car, promien: null }, g.car.a, dt, clock); g.car.cios = false; if (stage.world.theme.noc < 0.3) m.model.beam.visible = false; trail({ car: g.car });
   }
 }
 /** Przenosi gracza na ulicę obok kolejnej osoby z pokoju. */
@@ -640,7 +673,7 @@ function drawMapBase() {
 }
 function drawMap() {
   const g = $('map').getContext('2d'); g.clearRect(0, 0, 999, 999); g.drawImage(mapBase, 0, 0);
-  for (const r of [...racers].sort((a, b) => !!a.player - !!b.player)) { g.beginPath(); g.arc(...mapT(r.car), r.player ? 14 : 9, 0, 7); g.fillStyle = r.color; g.fill(); g.lineWidth = 4; g.strokeStyle = '#15161c'; g.stroke(); }
+  for (const r of [...racers, ...rywale()].sort((a, b) => !!a.player - !!b.player)) { g.beginPath(); g.arc(...mapT(r.car), r.player ? 14 : 9, 0, 7); g.fillStyle = r.color; g.fill(); g.lineWidth = 4; g.strokeStyle = '#15161c'; g.stroke(); }
 }
 
 function drawPanel() {
@@ -654,7 +687,7 @@ function drawPanel() {
     $('board').replaceChildren(...rows.map(([pos, color, name, info]) => { const li = el('li', ''), chip = el('span', 'chip'); chip.style.background = color; li.append(el('span', 'pos', pos), chip, el('span', 'name', name), el('span', 'info', info)); return li; }));
   }
   const n = present().length;
-  $('go').disabled = busy || !ready; set($('go'), TELEFON && phase !== 'results' ? 'Graj' : !n ? 'Graj na klawiaturze' : phase === 'results' ? 'Jeszcze raz' : 'Start');
+  $('go').disabled = busy || !ready; set($('go'), TELEFON && phase !== 'results' ? 'Graj' : !n ? 'Graj na klawiaturze' : phase === 'results' ? 'Jeszcze raz' : 'Start'); if (wspolny?.stan() && !wspolny.stan().ruszyl) { $('go').disabled = true; set($('go'), 'Czekam na innych…'); } else if (pokoj && !sim.track.free && !busy) set($('go'), phase === 'results' ? 'Jeszcze raz wszyscy' : 'Start dla wszystkich');
 }
 
 for (const [i, t] of TRACKS.entries()) {
@@ -736,6 +769,7 @@ function frame(now) {
   if (!ready) { last = now; acc = 0; return; }
   const raw = Math.max(0, now - last), dt = Math.min(0.1, raw / 1000); last = now; clock += dt; acc += dt; slowTick += dt;
   if (raw < 250) { const i = stage.world.info(); view.adapt(raw, i.gotowe < i.kafle); }
+  if (naStart) { const q = naStart; naStart = null; if (wspolny?.stan()?.ruszyl) start({ okr: q.okr, za: Math.max(0.2, q.za - (teraz() - q.od)) }); }
   while (acc >= STEP) { tick(STEP); acc -= STEP; }
   const f = acc / STEP, mix = (a, b) => a + (b - a) * f, list = order();
   for (const c of sim.traffic?.cars ?? []) if (c.fuse > 0 && Math.random() < 0.7) fire(c.x + Math.cos(c.a) * 2.4, c.y + 1.8, c.z + Math.sin(c.a) * 2.4, c.vx, c.vz, 1.3); else if (c.wreck && c.dent > 0.45 && Math.random() < 0.12) stage.parts.spawn(c.x + Math.cos(c.a) * 2.8, c.y + 2, c.z + Math.sin(c.a) * 2.8, { color: '#4a4645', jitter: 1.5, vy: 4, life: 2, size: 0.9, grow: 3.4, alpha: 0.4, drag: 1 });
@@ -745,9 +779,9 @@ function frame(now) {
     r.model.pose({ ...c, ...r.pos, braking: r.player?.nav?.auto && !c.robot ? c.hamuje : r.player?.input.brake }, q.a + wrap(c.a - q.a) * f, dt, clock);
     if (stage.world.theme.noc < 0.3) r.model.beam.visible = false;
     if (c.drzwi && Math.abs(c.speed) > 14) { c.drzwi = false; audio.sfx.drzwi(false); } if (phase !== 'count') trail(r);
-    if (r.player && (phase === 'race' || phase === 'count')) c.cios = false, audio.engine(r.player.id, c, true, 1 / Math.sqrt(views.length));
+    if (r.player && (phase === 'race' || phase === 'count')) c.cios = false, audio.engine(r.player.id, c, true, 1 / Math.sqrt(views.length), r.player.auto);
   }
-  pokojKlatka(dt); stage.world.ruiny?.update(dt, kurz); { const p = views.find(q => q.nav) ?? null; stage.trasa.update(p?.nav.trasa, p?.racer.car, clock); }
+  slychac(); pokojKlatka(dt); stage.world.ruiny?.update(dt, kurz); { const p = views.find(q => q.nav) ?? null; stage.trasa.update(p?.nav.trasa, p?.racer.car, clock); }
   const spots = (views.length ? views.map(p => p.racer.car) : [order()[Math.min(1, racers.length - 1)].car]).map(c => [c.x, c.z]);
   for (const p of views) if (p.nav?.auto) { const q = punkt(p.nav.trasa, p.nav.trasa.s + 260); if (spots.length < 5) spots.push([q.x, q.z]); }
   if (going) spots.push([going.x, going.z]);
@@ -767,4 +801,4 @@ try {
 } catch (e) { console.error(e); $('loading').textContent = 'Nie udało się uruchomić grafiki 3D. Włącz akcelerację sprzętową (WebGL 2) w przeglądarce.'; }
 if (!TELEFON) openRoom();
 { const kod = czytajKod(new URLSearchParams(location.search).get('pokoj')); if (kod) wejdz(kod); }
-window.gra = { view, scena: () => stage.scene, sim: () => sim, gracze: () => racers, swiat: () => stage.world, info: () => ({ ...view.info(), ...stage.world.info(), phase, tor: sim.track.id, auta: racers.map(r => [r.name, +r.car.progress.toFixed(0), +r.car.speed.toFixed(0)]) }), kamera: c => { debugCam = c; } };
+window.gra = { ekipa: () => [...ekipa.goscie.values()], view, scena: () => stage.scene, sim: () => sim, gracze: () => racers, swiat: () => stage.world, info: () => ({ ...view.info(), ...stage.world.info(), phase, tor: sim.track.id, auta: racers.map(r => [r.name, +r.car.progress.toFixed(0), +r.car.speed.toFixed(0)]) }), kamera: c => { debugCam = c; } };

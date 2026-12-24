@@ -30,11 +30,12 @@ export function createEkipa() {
       if (!m || typeof m.id !== 'string' || !/^[0-9a-f]{16}$/.test(m.id) || !Number.isFinite(m.n) || !Array.isArray(m.g)) return null;
       let p = ludzie.get(m.id); const nowy = !p; if (nowy) { if (ludzie.size >= MAX_GOSCI) return null; ludzie.set(m.id, p = { n: -1 }); }
       if (m.n <= p.n) return null; // ta sama wiadomość drugim serwerem albo spóźniona
-      p.n = m.n; p.kiedy = teraz; p.imie = String(m.imie ?? '').slice(0, 14) || 'Gość'; if (m.pa) { ludzie.delete(m.id); for (const k of goscie.keys()) if (k.startsWith(m.id)) goscie.delete(k); return null; }
+      p.n = m.n; p.kiedy = teraz; p.imie = String(m.imie ?? '').slice(0, 14) || 'Gość'; p.zajety = !!m.zaj; if (m.pa) { ludzie.delete(m.id); for (const k of goscie.keys()) if (k.startsWith(m.id)) goscie.delete(k); return null; }
       const mam = new Set();
       m.g.slice(0, 6).forEach((t, i) => {
         const s = rozpakuj(t), k = m.id + i; if (!s) return; mam.add(k); let g = goscie.get(k);
         if (!g || Math.hypot(s.x - g.car.x, s.z - g.car.z) > 45) goscie.set(k, g = { ...g, car: { ...s, speed: 0, hop: 0, safe: 0, shield: 0, jam: 0, yaw: 0 } }); // daleki przeskok to przeniesienie na inną ulicę
+        { const q = Array.isArray(m.p) && Array.isArray(m.p[i]) ? m.p[i] : [], ok = v => Number.isFinite(v) && Math.abs(v) < 1e6; g.car.progress = ok(q[0]) ? q[0] : 0; g.car.finish = ok(q[1]) && q[1] >= 0 ? q[1] : null; } // miejsce w wyścigu
         g.cel = s; g.kiedy = teraz; g.imie = s.imie || p.imie; g.auto = s.auto;
       });
       for (const k of goscie.keys()) if (k.startsWith(m.id) && !mam.has(k)) goscie.delete(k);

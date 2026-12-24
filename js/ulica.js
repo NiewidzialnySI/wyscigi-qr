@@ -121,7 +121,7 @@ export function createTraffic(rng = Math.random, count = 40) {
     c.hold = held && c.v < 1 ? c.hold + dt : held ? c.hold : 0;
     const cs = Math.cos(c.a), sn = Math.sin(c.a); let who = null;
     const see = (o, player) => {
-      const dx = o.x - c.x, dz = o.z - c.z, f = dx * cs + dz * sn, l = -dx * sn + dz * cs;
+      const dx = o.x - c.x, dz = o.z - c.z; if (dx * dx + dz * dz > 4900) return; const f = dx * cs + dz * sn, l = -dx * sn + dz * cs;
       if (o.own?.rusza && Math.abs(l) < 9 && Math.abs(o.y - c.y) < 4 && Math.cos(o.a - c.a) > 0.7) { const gap = f - c.kind.len / 2 - o.len / 2 - 3; if (gap > -1 && gap < 45 && gap > c.v * c.v / 40 - 2) { const v = safe(gap); if (v < want) { want = v; who = { bus: true, f }; } } } // autobus rusza z przystanku: ustąp mu
       if (f < 1 || f > 60 || Math.abs(l) > 9 || Math.abs(o.y - c.y) > 4) return;
       const same = Math.cos((o.a ?? 0) - c.a), loose = player || o.wreck, wide = loose ? 3.6 : same > 0.6 ? 2.6 : same < -0.6 ? 1.4 : 5; if (Math.abs(l) > wide) return;

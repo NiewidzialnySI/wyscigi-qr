@@ -27,7 +27,7 @@ export function makeGrass(scene, std) {
     mesh,
     step(at) {
       if (!pending && at.length === last.length && at.every((p, i) => Math.hypot(p.x - last[i].x, p.z - last[i].z) < 3)) return;
-      last = at.map(p => ({ x: p.x, z: p.z })); pending = false; let n = 0, budget = 260; if (known.size > 40000) known.clear(); const seen = at.length > 1 ? new Set() : null, rad = at.length > 1 ? 28 : R;
+      last = at.map(p => ({ x: p.x, z: p.z })); pending = false; let n = 0, budget = 50; if (known.size > 40000) known.clear(); const seen = at.length > 1 ? new Set() : null, rad = at.length > 1 ? 28 : R;
       for (const p of at) { const ci = Math.round(p.x / STEP), cj = Math.round(p.z / STEP), w = Math.ceil(rad / STEP);
         for (let i = ci - w; i <= ci + w; i++) for (let j = cj - w; j <= cj + w; j++) {
           const d = Math.hypot(i - ci, j - cj) / w; if (d > 1 || n >= MAX) continue; const key = i * 1e6 + j; if (seen) { if (seen.has(key)) continue; seen.add(key); }

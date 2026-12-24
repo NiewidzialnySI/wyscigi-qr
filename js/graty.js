@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { height } from './miasto.js';
 import { LAKIERY, RODZAJE } from './ulica.js';
-import { wholeCar } from './nadwozia.js';
+import { farCar, wholeCar } from './nadwozia.js';
 
 const files = new Map(), loader = new GLTFLoader();
 /** Model z katalogu `modele`, wczytywany raz. */
@@ -42,8 +42,8 @@ export function makeTraffic(scene, carMat) {
   const roofs = { taxi: new THREE.BoxGeometry(0.5, 0.32, 1.1).translate(-0.7, 3.12, 0), police: new THREE.BoxGeometry(0.4, 0.22, 2.2).translate(-0.4, 3.08, 0) }, roofMat = { taxi: new THREE.MeshStandardMaterial({ color: '#ffd23c', emissive: '#c98a10', emissiveIntensity: 0.6 }), police: new THREE.MeshStandardMaterial({ color: '#1540d8', emissive: '#1238ff', emissiveIntensity: 1.6 }) };
   for (const k of RODZAJE) {
     if (k.firma) { const G = !!k.skuter, one = (x, y, z, w, h, e) => new THREE.PlaneGeometry(w, h).rotateY(e > 0 ? 0 : Math.PI).translate(x, y, e * z), geo = mergeGeometries(G ? [one(-1.2, 2.38, 0.535, 0.9, 0.42, 1), one(-1.2, 2.38, 0.535, 0.9, 0.42, -1), new THREE.PlaneGeometry(0.95, 0.46).rotateY(-Math.PI / 2).translate(-1.69, 2.38, 0)] : [1, -1].map(e => one(0.55, 1.36, k.w / 2 + 0.035, 1.25, 0.47, e))), tag = inst(geo, G ? naklejka('Glovo', '#ffc244', '#00a082') : naklejka('Uber', '#0b0b0c', '#ffffff'), false);
-      const main = G ? inst(skuter(k.rower), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45 })) : inst(wholeCar(k.body), carMat); tag.userData.own = true; if (G) main.userData.own = true; sets.set(k, G ? [main, tag] : [main, tag, inst(roofs.taxi, roofMat.taxi, false)]); continue; }
-    if (k.body) { const l = sets.get(k) ?? [inst(wholeCar(k.body), carMat)]; if (k.taxi || k.police) l.push(inst(roofs[k.taxi ? 'taxi' : 'police'], roofMat[k.taxi ? 'taxi' : 'police'], false)); sets.set(k, l); continue; }
+      const main = G ? inst(skuter(k.rower), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45 })) : inst(wholeCar(k.body), carMat); tag.userData.own = true; if (G) main.userData.own = true; const l = G ? [main, tag] : [main, tag, inst(roofs.taxi, roofMat.taxi, false)]; if (!G) l.dal = inst(farCar(k.body), carMat); sets.set(k, l); continue; }
+    if (k.body) { const l = sets.get(k) ?? [inst(wholeCar(k.body), carMat)]; if (k.taxi || k.police) l.push(inst(roofs[k.taxi ? 'taxi' : 'police'], roofMat[k.taxi ? 'taxi' : 'police'], false)); l.dal ??= inst(farCar(k.body), carMat); sets.set(k, l); continue; }
     flat(k.file).then(({ geo, mat }) => { if (gone) return; geo.computeBoundingBox(); const b = geo.boundingBox; geo.translate(-(b.min.x + b.max.x) / 2, 0, 0); const m = mat.clone(); m.roughness = 0.5; const q = inst(geo, m); q.userData = { own: true, fit: [k.len / (b.max.x - b.min.x), 2.7, k.w / (b.max.z - b.min.z)] }; sets.set(k, [q]); }).catch(e => console.warn(e));
   }
   const lampGeo = new THREE.PlaneGeometry(0.55, 0.2).rotateY(-Math.PI / 2), stop = inst(lampGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 0.12, 0.08) }), false);
@@ -54,24 +54,25 @@ export function makeTraffic(scene, carMat) {
   const beam = new THREE.InstancedMesh(new THREE.PlaneGeometry(8, 17).rotateX(-Math.PI / 2).rotateY(-Math.PI / 2).translate(8.5, 0.14, 0), new THREE.MeshBasicMaterial({ map: plama, color: '#7d705a', blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }), MAX), nocne = [front, tail, beam];
   for (const m of nocne) { m.frustumCulled = false; m.count = 0; scene.add(m); }
   return {
-    update(cars, t = 0, noc = false) { for (const m of nocne) m.count = 0;
+    update(cars, t = 0, noc = false, oczy = null) { for (const m of nocne) m.count = 0;
       let am = 0; // migacze: każde auto miga własnym rytmem
-      for (const l of sets.values()) l.forEach(m => { m.count = 0; }); let lit = 0;
+      for (const l of sets.values()) { l.forEach(m => { m.count = 0; }); if (l.dal) l.dal.count = 0; } let lit = 0;
       for (const c of cars) {
-        const l = sets.get(c.kind); if (!l || l[0].count >= MAX) continue; const d = 2.4, up = c.air ? 0 : Math.atan((height(c.x + Math.cos(c.a) * d, c.z + Math.sin(c.a) * d) - height(c.x - Math.cos(c.a) * d, c.z - Math.sin(c.a) * d)) / (2 * d)), dent = c.dent ?? 0, f = l[0].userData.fit ?? [1, 1, 1];
+        const l = sets.get(c.kind); if (!l || l[0].count >= MAX) continue; const daleko = !!(l.dal && oczy && !oczy.some(p => (p[0] - c.x) ** 2 + (p[1] - c.z) ** 2 < 8100)), prosty = !c.kind.body || daleko, bryla = daleko ? l.dal : l[0]; // od 45 m lżejsza bryła z osobnymi światłami
+        const d = 2.4, up = c.air ? 0 : Math.atan((height(c.x + Math.cos(c.a) * d, c.z + Math.sin(c.a) * d) - height(c.x - Math.cos(c.a) * d, c.z - Math.sin(c.a) * d)) / (2 * d)), dent = c.dent ?? 0, f = l[0].userData.fit ?? [1, 1, 1];
         Q.setFromEuler(E.set(c.tilt + dent * 0.03, -c.a, c.on?.[0].br ? 0 : up, 'YZX')); M.compose(V.set(c.x, c.y, c.z), Q, S.set(f[0] * (1 - dent * 0.12), f[1] * (1 - dent * 0.08), f[2])); // zgniecione auto jest krótsze
-        const i = l[0].count; l.forEach((m, j) => { m.setMatrixAt(i, M); m.count = i + 1; if (!j) { C.set(c.kind.file || c.kind.skuter ? '#fff' : c.kind.police ? '#d9dde2' : LAKIERY[c.tint]); if (c.burnt) C.set('#1d1a18'); else if (dent) C.multiplyScalar(1 - dent * 0.45);
+        l.forEach((q, j) => { const m = j ? q : bryla, i = m.count++; m.setMatrixAt(i, M); if (!j) { C.set(c.kind.file || c.kind.skuter ? '#fff' : c.kind.police ? '#d9dde2' : LAKIERY[c.tint]); if (c.burnt) C.set('#1d1a18'); else if (dent) C.multiplyScalar(1 - dent * 0.45);
           if (c.kind.body && !c.burnt) { const mig = c.turn && (t + c.id * 0.13) % 0.8 < 0.45; C.r += (mig && c.turn !== 1 ? 2 : 0) + (mig && c.turn !== -1 ? 4 : 0); C.g += c.brake && !c.wreck ? 2 : 0; C.b += noc && !c.wreck ? 2 : 0; } // lampy świecą w samym nadwoziu (nadwozia.js)
           m.setColorAt(i, C); } });
-        if (noc && !c.wreck && beam.count < MAX) { const one = c.kind.skuter, h = c.kind.body === 'suv' ? 1.55 : one ? 1.7 : 1.3; if (!c.kind.body) for (const e of one ? [0] : [-1, 1]) for (const [m, L] of [[front, c.kind.len / 2 - (one ? 0.7 : 0.12)], [tail, -c.kind.len / 2 + 0.06]]) { const z = e * (c.kind.w / 2 - 0.55); M.compose(V.set(c.x + Math.cos(c.a) * L - Math.sin(c.a) * z, c.y + h, c.z + Math.sin(c.a) * L + Math.cos(c.a) * z), Q, S.set(1, 1, 1)); m.setMatrixAt(m.count++, M); }
+        if (noc && !c.wreck && beam.count < MAX) { const one = c.kind.skuter, h = c.kind.body === 'suv' ? 1.55 : one ? 1.7 : 1.3; if (prosty) for (const e of one ? [0] : [-1, 1]) for (const [m, L] of [[front, c.kind.len / 2 - (one ? 0.7 : 0.12)], [tail, -c.kind.len / 2 + 0.06]]) { const z = e * (c.kind.w / 2 - 0.55); M.compose(V.set(c.x + Math.cos(c.a) * L - Math.sin(c.a) * z, c.y + h, c.z + Math.sin(c.a) * L + Math.cos(c.a) * z), Q, S.set(1, 1, 1)); m.setMatrixAt(m.count++, M); }
           M.compose(V.set(c.x + Math.cos(c.a) * c.kind.len / 2, c.y, c.z + Math.sin(c.a) * c.kind.len / 2), Q, S.set(1, 1, one ? 0.6 : 1)); beam.setMatrixAt(beam.count++, M); }
-        if (c.brake && !c.wreck && !c.kind.skuter && !c.kind.body) for (const e of [-1, 1]) if (lit < MAX) { M.compose(V.set(c.x - Math.cos(c.a) * (c.kind.len / 2 - 0.06) - Math.sin(c.a) * e * 1.2, c.y + (c.kind.body === 'suv' ? 1.75 : 1.5), c.z - Math.sin(c.a) * (c.kind.len / 2 - 0.06) + Math.cos(c.a) * e * 1.2), Q, S.set(1, 1, 1)); stop.setMatrixAt(lit++, M); }
-        if (c.turn && !c.kind.body && !c.burnt && !c.kind.rower && (t + c.id * 0.13) % 0.8 < 0.45) for (const e of c.turn === 2 ? [-1, 1] : [c.turn]) for (const f2 of [-1, 1]) if (am < MAX * 4) { const L = f2 * (c.kind.len / 2 - 0.2), z = e * (c.kind.w / 2 - (c.kind.skuter ? 0.42 : 0.34)); M.compose(V.set(c.x + Math.cos(c.a) * L - Math.sin(c.a) * z, c.y + (f2 > 0 ? 1.3 : 1.62), c.z + Math.sin(c.a) * L + Math.cos(c.a) * z), Q, S.set(1, 1, 1)); amber.setMatrixAt(am++, M); }
+        if (c.brake && !c.wreck && !c.kind.skuter && prosty) for (const e of [-1, 1]) if (lit < MAX) { M.compose(V.set(c.x - Math.cos(c.a) * (c.kind.len / 2 - 0.06) - Math.sin(c.a) * e * 1.2, c.y + (c.kind.body === 'suv' ? 1.75 : 1.5), c.z - Math.sin(c.a) * (c.kind.len / 2 - 0.06) + Math.cos(c.a) * e * 1.2), Q, S.set(1, 1, 1)); stop.setMatrixAt(lit++, M); }
+        if (c.turn && prosty && !c.burnt && !c.kind.rower && (t + c.id * 0.13) % 0.8 < 0.45) for (const e of c.turn === 2 ? [-1, 1] : [c.turn]) for (const f2 of [-1, 1]) if (am < MAX * 4) { const L = f2 * (c.kind.len / 2 - 0.2), z = e * (c.kind.w / 2 - (c.kind.skuter ? 0.42 : 0.34)); M.compose(V.set(c.x + Math.cos(c.a) * L - Math.sin(c.a) * z, c.y + (f2 > 0 ? 1.3 : 1.62), c.z + Math.sin(c.a) * L + Math.cos(c.a) * z), Q, S.set(1, 1, 1)); amber.setMatrixAt(am++, M); }
       }
       for (const m of nocne) { m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; } amber.count = am; amber.instanceMatrix.needsUpdate = true; stop.count = lit; stop.instanceMatrix.needsUpdate = true;
-      for (const l of sets.values()) l.forEach((m, j) => { m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; if (!j) m.instanceColor.needsUpdate = true; });
+      for (const l of sets.values()) for (const m of l.dal ? [...l, l.dal] : l) { m.visible = m.count > 0; if (!m.visible) continue; m.instanceMatrix.needsUpdate = true; if (m === l[0] || m === l.dal) m.instanceColor.needsUpdate = true; }
     },
-    dispose() { gone = true; for (const l of sets.values()) for (const m of l) { scene.remove(m); m.dispose(); if (m.userData.own) { m.geometry.dispose(); m.material.dispose(); } } for (const k of ['taxi', 'police']) { roofs[k].dispose(); roofMat[k].dispose(); } plama.dispose(); for (const m of nocne) { scene.remove(m); m.dispose(); m.geometry.dispose(); m.material.dispose(); } scene.remove(stop, amber); amber.dispose(); amber.geometry.dispose(); amber.material.dispose(); stop.dispose(); lampGeo.dispose(); stop.material.dispose(); },
+    dispose() { gone = true; for (const l of sets.values()) for (const m of l.dal ? [...l, l.dal] : l) { scene.remove(m); m.dispose(); if (m.userData.own) { m.geometry.dispose(); m.material.dispose(); } } for (const k of ['taxi', 'police']) { roofs[k].dispose(); roofMat[k].dispose(); } plama.dispose(); for (const m of nocne) { scene.remove(m); m.dispose(); m.geometry.dispose(); m.material.dispose(); } scene.remove(stop, amber); amber.dispose(); amber.geometry.dispose(); amber.material.dispose(); stop.dispose(); lampGeo.dispose(); stop.material.dispose(); },
   };
 }
 

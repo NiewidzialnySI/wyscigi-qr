@@ -91,7 +91,11 @@ Szyldy (`js/sklepy.js`) mają nazwy z mapy oraz kolory i krój zbliżone do znan
 
 W jeździe swobodnej moc w trakcie turbo wybija auto, w powietrzu rozkłada skrzydła, a przy rozłożonych włącza turbo, które unosi i przyspiesza (`glide` w `js/sim.js`).
 
-Pokój łączy do 9 urządzeń w jednej jeździe swobodnej (`js/ekipa.js`, `grupa` w `js/lacze.js`). Każde urządzenie liczy swoje auta i około 10 razy na sekundę rozsyła ich stan, zaszyfrowany kluczem z kodu pokoju, przez publiczne serwery MQTT. Ruch uliczny i zniszczenia otoczenia każdy ma własne.
+Pokój łączy do 9 urządzeń w jeździe swobodnej albo w wyścigu (`js/ekipa.js`, `grupa` w `js/lacze.js`). Każde urządzenie liczy swoje auta i około 10 razy na sekundę rozsyła ich stan, zaszyfrowany kluczem z kodu pokoju, przez publiczne serwery MQTT. Ruch uliczny i zniszczenia otoczenia każdy ma własne.
+
+Wyścig w pokoju (`js/wspolny.js`): „Start dla wszystkich” wysyła trasę i liczbę okrążeń, każdy ją wczytuje, a odliczanie rusza razem. Miejsca, wyniki, rakiety, olej i zakłócacz działają między urządzeniami. `node tools/patrol/duo.mjs [wyscig|swobodna]` sprawdza to dwoma prawdziwymi oknami gry.
+
+Każde auto ma własny silnik (`js/silniki.js`): układ cylindrów, wydech i obroty są opisane liczbami, a dźwięk liczy się w przeglądarce.
 
 ## Gra na samym telefonie
 

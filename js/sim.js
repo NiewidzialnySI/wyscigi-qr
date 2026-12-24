@@ -73,7 +73,7 @@ export function hit(w, car, type) {
 }
 
 function pickPower(w, car) {
-  const order = rank(w.cars), n = order.length, back = n > 1 ? order.indexOf(car) / (n - 1) : 0.5;
+  const order = rank([...w.cars, ...(w.goscie ?? [])]), n = order.length, back = n > 1 ? order.indexOf(car) / (n - 1) : 0.5;
   const table = n === 1 ? { turbo: 1 } : back === 0
     ? { olej: 4, tarcza: 4, turbo: 1 }
     : { turbo: 3, rakieta: 3 + back * 2, olej: 1.5 - back, tarcza: 1.5, emp: back * 2 };
@@ -98,6 +98,9 @@ export function usePower(w, car) {
     w.shots.push({ type: p, id: w.nextId = (w.nextId || 0) + 1, owner: car, s, lat: car.lat, ...pt, y: oil ? pt.y : Math.max(pt.y + 1, car.y + 0.6), life: oil ? 30 : 4.5, arm: 0.5 });
   }
 }
+
+/** Moc użyta przez gracza z innego urządzenia: olej, rakieta i zakłócacz działają też na nasze auta. */
+export function cudzaMoc(w, gosc, power, progress, lat) { if (w.track.free || !['olej', 'rakieta', 'emp'].includes(power)) return; usePower(w, { ...gosc, slot: -1, power, progress, lat: clamp(lat, -w.track.half, w.track.half), spin: 0 }); }
 
 function stepShots(w, dt) {
   const { track } = w;

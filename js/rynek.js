@@ -41,13 +41,13 @@ export function rynekKit(std, noca, lekko) {
 export const rynekBin = k => [...Object.values(k.mats).filter(Boolean), k.plyta, k.jasna, k.bruk, k.braz, k.zeliwo, k.woda]; export const rynekShared = k => [k.lampa, k.klosz, k.latarnia, k.szklo];
 
 /** Płyta rynku przycięta do kafla: ciemniejszy pas przy domach i jasny środek z dużych płyt. */
-export function rynekPlyta(t, kit, ground) {
+export function* rynekPlyta(t, kit, ground) {
   if (!/^(-1|0)_(-1|0)$/.test(t.key)) return;
   const tnij = (p, os, g, s) => { const o = []; p.forEach((a, i) => { const b = p[(i + 1) % p.length], u = (a[os] - g) * s, v = (b[os] - g) * s; if (u >= 0) o.push(a); if (u * v < 0) { const k = u / (u - v); o.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]); } }); return o; };
   for (const [r, m, order, skala] of [[PLYTA, kit.plyta, -11.6, 10], [SRODEK, kit.jasna, -11.4, 12.5], [PLAC_KROLA, kit.bruk, -11.6, 9], [PRZEJSCIE, kit.bruk, -11.5, 9]]) {
     const P = []; for (let i = 0; i < r.length; i += 2) P.push(new THREE.Vector2(r[i], r[i + 1])); if (THREE.ShapeUtils.isClockWise(P)) P.reverse(); const out = [];
     for (const f of THREE.ShapeUtils.triangulateShape(P, [])) { let q = f.map(i => [P[i].x, P[i].y]); q = tnij(q, 0, t.ox, 1); q = q.length > 2 ? tnij(q, 0, t.ox + TILE, -1) : q; q = q.length > 2 ? tnij(q, 1, t.oz, 1) : q; q = q.length > 2 ? tnij(q, 1, t.oz + TILE, -1) : q; if (q.length > 2) out.push(q); }
-    ground(out, m, order, skala);
+    yield* ground(out, m, order, skala);
   }
 }
 

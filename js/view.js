@@ -12,6 +12,18 @@ export function createView(canvas) {
   renderer.autoClear = false;
   // Zintegrowane karty dostają lżejsze cienie i wygładzanie
   const gl = renderer.getContext(), dbg = gl.getExtension('WEBGL_debug_renderer_info'), light = /Intel|Mali|Adreno|SwiftShader|Basic Render/i.test(dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : '');
+  if (!/[?&]debug/.test(location.search)) renderer.debug.checkShaderErrors = false; // odpytywanie karty o błędy zatrzymuje obraz przy każdym nowym materiale
+  /** Przygotowuje nowy kawałek miasta w tle: programy karty i obrazki. Zwraca funkcję, która mówi, czy już można go pokazać. */
+  const znane = new WeakMap(), kamera = new THREE.PerspectiveCamera(); kamera.layers.enable(1);
+  renderer.przygotuj = (root, scene) => {
+    const nowe = [], tex = new Set(); root.traverse(o => { if (!o.isMesh) return; const typ = `${+!!o.isInstancedMesh}${+!!o.instanceColor}${+o.receiveShadow}${Object.keys(o.geometry.attributes).join()}`; for (const m of [o.material].flat()) { let z = znane.get(m); if (!z) znane.set(m, z = new Set()); if (!z.has(typ)) { z.add(typ); nowe.push(o); for (const v of Object.values(m)) if (v?.isTexture && !v.isRenderTargetTexture && v.image) tex.add(v); } } });
+    const obrazki = [...tex], pora = performance.now(); let mat = null;
+    return () => {
+      if (!mat) { const was = renderer.getRenderTarget(); renderer.setRenderTarget(rt); try { mat = [...renderer.compile({ traverse: f => nowe.forEach(f), traverseVisible() {} }, kamera, scene)]; } finally { renderer.setRenderTarget(was); } return false; }
+      const t = obrazki.pop(); if (t) { renderer.initTexture(t); return false; }
+      return performance.now() - pora > 2500 || mat.every(m => renderer.properties.get(m).currentProgram?.isReady() !== false);
+    };
+  };
   renderer.shadowSize = TELEFON ? 1024 : light ? 2048 : 3072;
   const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: TELEFON ? 0 : light ? 2 : 4 });
   rt.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType);
@@ -20,13 +32,16 @@ export function createView(canvas) {
   const forgetShadows = () => { for (const k of kept) { k?.map?.depthTexture?.dispose(); k?.map?.dispose(); } kept.length = 0; };
   const copyDepth = (from, to) => { const fb = t => renderer.properties.get(t).__webglFramebuffer, S = renderer.state; S.bindFramebuffer(gl.READ_FRAMEBUFFER, fb(from)); S.bindFramebuffer(gl.DRAW_FRAMEBUFFER, fb(to)); gl.blitFramebuffer(0, 0, from.width, from.height, 0, 0, to.width, to.height, gl.DEPTH_BUFFER_BIT, gl.NEAREST); S.bindFramebuffer(gl.READ_FRAMEBUFFER, null); S.bindFramebuffer(gl.FRAMEBUFFER, fb(to)); };
   let eye = 0, frame = 0;
+  // Kawałki miasta w całości poza kadrem odpadają od razu, bez sprawdzania setek ich części
+  const stozek = new THREE.Frustum(), macierz = new THREE.Matrix4(), widac = (scene, cam) => { stozek.setFromProjectionMatrix(macierz.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); for (const o of scene.userData.kafle ?? []) o.visible = stozek.intersectsBox(o.userData.pudlo); };
   renderer.shadowMap.render = (lights, scene, cam) => {
     const sun = lights.find(l => l.userData.miejsce !== undefined); if (!sun || !renderer.shadowMap.needsUpdate) return draw(lights, scene, cam);
     if (owner !== sun) { forgetShadows(); owner = sun; }
+    const miasto = scene.userData.kafle ?? [], byly = miasto.map(o => o.visible), kafle = v => miasto.forEach((o, i) => { o.visible = v ?? byly[i]; }); // zapamiętany cień potrzebuje całej okolicy, bieżący tylko rzeczy ruchomych
     const sh = sun.shadow, live = sh.map, k = kept[eye] ??= { map: null, key: '', at: 0 }, key = `${sun.userData.miejsce}|${sun.userData.zmiana}`, mask = cam.layers.mask;
-    if (k.key !== key || frame - k.at > 90 + eye * 7) { sh.map = k.map; cam.layers.mask = 2; draw(lights, scene, cam); k.map = sh.map; k.key = key; k.at = frame; renderer.shadowMap.needsUpdate = true; }
-    sh.map = live; cam.layers.mask = 1; const clear = renderer.clear; renderer.clear = () => copyDepth(k.map, sh.map);
-    try { draw(lights, scene, cam); } finally { renderer.clear = clear; cam.layers.mask = mask; }
+    if (k.key !== key || frame - k.at > 90 + eye * 7) { sh.map = k.map; cam.layers.mask = 2; kafle(true); draw(lights, scene, cam); k.map = sh.map; k.key = key; k.at = frame; renderer.shadowMap.needsUpdate = true; }
+    sh.map = live; cam.layers.mask = 1; kafle(false); const clear = renderer.clear; renderer.clear = () => copyDepth(k.map, sh.map);
+    try { draw(lights, scene, cam); } finally { renderer.clear = clear; cam.layers.mask = mask; kafle(); }
   };
   // Cienie w zakamarkach (SSAO) w połowie rozdzielczości: pod autami, przy ścianach, we wnękach
   const ao = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
@@ -86,7 +101,7 @@ export function createView(canvas) {
     info: () => ({ W, H, scale, useBloom, useAo, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }),
     /** Dopasowuje rozdzielczość do sprzętu, żeby gra pozostała płynna. */
     adapt(ms, busy = false) {
-      if (busy) return; // doczytywanie miasta to chwilowe przycięcie, nie powód do obniżania jakości
+      if (busy && ms > 70) return; // doczytywanie miasta to chwilowe przycięcie, nie powód do obniżania jakości
       if (TELEFON) { // telefon: liczy się tylko rozdzielczość, wystarcza płynne 30 klatek
         if (ms > 36) { slow++; fast = 0; } else { slow = Math.max(0, slow - 0.5); fast = ms < 20 ? fast + 1 : 0; }
         if (slow > 30) { slow = 0; scale = Math.max(0.45, scale - 0.1); rest = Math.min(7200, rest * 2); } if (fast > rest && scale < 1) { fast = 0; scale = Math.min(1, scale + 0.06); } return;
@@ -103,7 +118,7 @@ export function createView(canvas) {
         eye = i; cam.layers.enable(1); const x = Math.round((i % cols) * W / cols), y = Math.round((rows - 1 - ((i / cols) | 0)) * H / rows), w = Math.round(W / cols), h = Math.round(H / rows);
         cam.aspect = w / h; cam.updateProjectionMatrix();
         rt.viewport.set(x, y, w, h); rt.scissor.set(x, y, w, h); rt.scissorTest = true;
-        renderer.setRenderTarget(rt); before(i, h); renderer.shadowMap.needsUpdate = true; renderer.render(scene, cam);
+        renderer.setRenderTarget(rt); before(i, h); cam.updateMatrixWorld(); widac(scene, cam); renderer.shadowMap.needsUpdate = true; renderer.render(scene, cam);
       });
       rt.scissorTest = false; rt.viewport.set(0, 0, W, H);
       if (useAo) { const U = aoQuad.material.uniforms; ao.scissorTest = true; cams.forEach((cam, i) => { const w = 1 / cols, h = 1 / rows, x = (i % cols) * w, y = (rows - 1 - ((i / cols) | 0)) * h, t = Math.tan(cam.fov * Math.PI / 360); U.rect.value.set(x, y, w, h); U.tan.value.set(t * cam.aspect, t); U.nf.value.set(cam.near, cam.far); ao.viewport.set(x * ao.width, y * ao.height, w * ao.width, h * ao.height); ao.scissor.copy(ao.viewport); renderer.setRenderTarget(ao); aoQuad.render(renderer); }); }
