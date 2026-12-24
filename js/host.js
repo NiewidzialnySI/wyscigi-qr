@@ -31,7 +31,7 @@ import { MAX_GOSCI, createEkipa, czytajKod, nowyKod, spakuj } from './ekipa.js';
 import { POWERS, STEP, createCar, createWorld, cudzaMoc, lapOf, launch, moveTo, rank, step, zderz } from './sim.js';
 import { loadUnilever } from './unilever.js';
 import { findCel, findMiejsce, loadAdresy, loadUlice } from './teleport.js';
-import { makePanel, makeSzybkie } from './funkcje.js';
+import { makePanel, makeSzybkie, KAMERY } from './funkcje.js';
 import { podepnij } from './podpowiedz.js';
 import { buildWorld } from './world3d.js';
 import { makeCar, makeParticles, makeShots, makeSkids } from './fx.js';
@@ -204,7 +204,7 @@ function sendState(p, list = order()) {
 
 /** Stan wszystkich funkcji auta: czyta go panel na ekranie i w telefonie. */
 function stanPanelu(p) {
-  const c = p?.racer?.car, a = auto(p?.auto); return { free: !!sim?.track.free, fly: (p && flying(p)) || false, rob: !!c?.robot, maRob: !!a.robot, bieg: c?.bieg ?? null, sw: c?.swiatla ?? p?.swiatla ?? MIJANIA, mig: c?.turn ?? 0, drzwi: !!c?.drzwi, maDrzwi: !!p?.racer?.model.drzwi?.(), kab: !!p?.kabina, efekt: p?.garaz?.efekt ?? 0, autoNazwa: a.name, pogoda: aura.pogoda, pora: aura.pora ?? TRACKS[trackIx].sky, ekipa: !!pokoj && ekipa.goscie.size > 0, czat: !!pokojKod };
+  const c = p?.racer?.car, a = auto(p?.auto); return { free: !!sim?.track.free, fly: (p && flying(p)) || false, rob: !!c?.robot, maRob: !!a.robot, bieg: c?.bieg ?? null, sw: c?.swiatla ?? p?.swiatla ?? MIJANIA, mig: c?.turn ?? 0, drzwi: !!c?.drzwi, maDrzwi: !!p?.racer?.model.drzwi?.(), kab: !!p?.kabina, camD: p?.camD ?? 1, efekt: p?.garaz?.efekt ?? 0, autoNazwa: a.name, pogoda: aura.pogoda, pora: aura.pora ?? TRACKS[trackIx].sky, ekipa: !!pokoj && ekipa.goscie.size > 0, czat: !!pokojKod };
 }
 const OPCJE = ['track', 'laps', 'bots', 'pogoda', 'pora', 'place'], pola = k => [...document.querySelectorAll(`[name=${k}]`)].filter(i => !i.closest('label')?.hidden);
 /** Ustawienia z menu do wyboru na telefonie: { nazwa: [[wartość, opis], …] }. */
@@ -319,6 +319,7 @@ function sprzet(p, co) {
   else if (co === 'trasastop') koniecTrasy(p);
   else if (co === 'drzwi') { if (!m.drzwi()) return say(p, 'To auto nie ma otwieranych drzwi', 1.8); if (!c.drzwi && Math.abs(c.speed) > 11) return say(p, 'Zwolnij, żeby otworzyć drzwi', 1.6); c.drzwi = !c.drzwi; audio.sfx.drzwi(c.drzwi); }
   else if (co === 'widok') { p.kabina = !p.kabina; say(p, p.kabina ? 'Widok z kabiny' : 'Widok zza auta', 1.2); }
+  else if (co === 'kamera') { p.camD = ((p.camD ?? 1) + 1) % KAMERY.length; say(p, `Kamera: ${KAMERY[p.camD]}`, 1.2); }
   else if (co === 'robot') { if (!m.robot) return say(p, 'W robota zmienia się auto „Robot”', 2.2); if (p.zmiana > clock) return; p.zmiana = clock + 1; c.robot = !c.robot; c.skala = rozmiar(c.robot); c.wings = false; c.spec = c.robot ? PIESZO : auto(p.auto).spec; c.mass = c.robot ? 4 : auto(p.auto).mass; audio.sfx.zmiana(); if (p.cam) p.cam.shake = 0.6; stage.parts.burst(c.x, c.y + 3, c.z, 40, { color: '#ffd9a0', power: 4, add: 1, jitter: 14, vy: 5, g: 26, life: 0.8, size: 0.2, grow: 0.05, drag: 1 }); if (c.robot) say(p, p.keys !== undefined ? 'Spacja: skok, przytrzymaj: lot. F: cios, G: laser' : 'Moc: skok, przytrzymaj: lot', 4); }
 }
 /** Zmiana auta na następne albo na wskazane. W jeździe swobodnej działa od razu. */
@@ -647,13 +648,13 @@ function chase(p, pos, dt) {
   if (c.spin <= 0) k.a += wrap(want - k.a) * alpha(7, dt);
   k.y += (pos.y - k.y) * alpha(c.air ? 7 : 16, dt);
   const ahead = height(pos.x + Math.cos(k.a) * 14, pos.z + Math.sin(k.a) * 14) - height(pos.x, pos.z); k.tilt = (k.tilt ?? 0) + ((c.deck || c.air ? 0 : ahead) * 0.38 - (k.tilt ?? 0)) * alpha(5, dt);
-  const fly = c.spec?.fly, K = c.skala > 1 && !fly ? 1.78 : 1;
+  const fly = c.spec?.fly, K = c.skala > 1 && !fly ? 1.78 : 1, CD = [0.72, 1, 1.42][p.camD ?? 1];
   if (p.kabina && !c.robot && c.spin <= 0) { // oczy kierowcy: kamera sztywno w aucie
     const o = p.racer.model.oko, m = p.racer.model.root; o.updateWorldMatrix(true, false); const V = new THREE.Vector3(); o.getWorldPosition(k.cam.position); if (k.cam.near !== 0.12) { k.cam.near = 0.12; k.cam.updateProjectionMatrix(); }
     k.fov += (72 - k.fov) * alpha(5, dt); k.cam.fov = k.fov; k.cam.up.set(0, 1, 0).applyQuaternion(m.quaternion); V.set(10, -1.1, c.steer * 0.9).applyQuaternion(m.quaternion).add(k.cam.position); k.cam.lookAt(V); k.back = 9; p.racer.model.kokpit(c, clock, p.nav?.wsk ? `${metry(p.nav.wsk.za)}: ${p.nav.wsk.tekst}` : c.street); return k.cam;
   }
   if (k.cam.near !== 0.4) { k.cam.near = 0.4; k.cam.up.set(0, 1, 0); }
-  k.back += ((c.wings ? 11 * K + v * 0.02 : fly ? (fly === 'samolot' ? 14 : 8.5) + v * 0.02 : c.robot ? 23 + v * 0.05 : phase === 'count' ? 6.6 * K + countdown * 1.6 : 7.4 * K + v * 0.018 + (c.boost > 0 ? 1.4 : 0) + Math.min(5, (c.hop ?? 0) * 0.35)) - k.back) * alpha(4, dt);
+  k.back += (CD * (c.wings ? 11 * K + v * 0.02 : fly ? (fly === 'samolot' ? 14 : 8.5) + v * 0.02 : c.robot ? 23 + v * 0.05 : phase === 'count' ? 6.6 * K + countdown * 1.6 : 7.4 * K + v * 0.018 + (c.boost > 0 ? 1.4 : 0) + Math.min(5, (c.hop ?? 0) * 0.35)) - k.back) * alpha(4, dt);
   k.fov += (62 + Math.min(1, v / 80) * 16 + (c.boost > 0 ? 9 : 0) - k.fov) * alpha(5, dt);
   k.shake = Math.max(0, k.shake - dt * 2.2);
   const dol = sim.track.free && podZiemia(pos.x, pos.z, pos.y); if (dol) for (let d = 1; d < k.back; d += 0.6) { const X = pos.x - Math.cos(k.a) * (d + 0.7), Z = pos.z - Math.sin(k.a) * (d + 0.7); if (!wolne(X, Z, pos.y, pos.x, pos.z)) { k.back = Math.max(2.2, d); break; } } // w przejściu kamera zostaje między ścianami

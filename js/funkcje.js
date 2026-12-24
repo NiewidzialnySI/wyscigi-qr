@@ -12,6 +12,7 @@ export const IKONY = {
 };
 /** [klucz, nazwa, klawisz, stan(s) → [opis, czy włączone], kiedy(s)]. `s` ma ten sam kształt u gospodarza i w pilocie. */
 const wolna = s => s.free, naKolach = s => !s.fly && !s.rob;
+export const KAMERY = ['blisko', 'normalnie', 'daleko'];
 export const FUNKCJE = [
   ['Światła i sygnały', [
     ['swiatla', 'Światła', 'L', s => [SWIATLA[s.sw ?? 2].replace(/^Światła /, ''), (s.sw ?? 2) > 0], s => !s.fly], ['dlugie', 'Długie', '', s => [s.sw === 3 ? 'włączone' : 'wyłączone', s.sw === 3], s => !s.fly],
@@ -20,6 +21,7 @@ export const FUNKCJE = [
   ]],
   ['Auto', [
     ['nastepne', 'Zmień auto', 'C', s => [s.autoNazwa ?? '', false], wolna], ['garaz', 'Garaż', 'B', () => ['lakier, LED-y, nitro', false]], ['drzwi', 'Drzwi', 'O', s => [s.drzwi ? 'otwarte' : 'zamknięte', !!s.drzwi], s => naKolach(s) && s.maDrzwi !== false], ['widok', 'Widok', 'V', s => [s.kab ? 'z kabiny' : 'zza auta', !!s.kab]],
+    ['kamera', 'Odległość kamery', '', s => [KAMERY[s.camD ?? 1], false], s => !s.kab],
     ['biegminus', 'Bieg niżej', '−', s => [s.bieg ? `teraz ${s.bieg}` : 'teraz automat', false], s => wolna(s) && naKolach(s)], ['biegplus', 'Bieg wyżej', '+', s => [s.bieg ? `teraz ${s.bieg}` : 'teraz automat', false], s => wolna(s) && naKolach(s)], ['automat', 'Automat', '0', s => ['bez biegów', s.bieg === 0], s => wolna(s) && naKolach(s)],
     ['robot', 'Robot', 'R', s => [s.rob ? 'na nogach' : 'na kołach', !!s.rob], s => s.maRob], ['cios', 'Cios', 'F', () => ['robot', false], s => s.rob], ['laser', 'Laser', 'G', () => ['robot', false], s => s.rob],
   ]],

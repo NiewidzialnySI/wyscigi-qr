@@ -26,10 +26,16 @@ header { grid-area: head; min-width: 0; display: flex; align-items: center; gap:
 #info { flex: 1; min-width: 0; font-variant-numeric: tabular-nums; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.2; }
 #skrzynia { display: flex; align-items: center; gap: 8px; } #skrzynia button { padding: 0 16px; height: 48px; min-width: 58px; font-size: 22px; background: #3b3d49; color: var(--paper); } #bieg { min-width: 1.3em; text-align: center; font-size: 28px; color: var(--go); }
 #szybkie { grid-area: szyb; display: flex; gap: 6px; } #szybkie .sz { flex: 1; background: #3b3d49; min-width: 0; padding: 0 6px; } #szybkie .sz[data-f=menu] { flex: 1.7; background: var(--go); }
-#wybor { grid-row: 2 / -1; grid-column: 1 / -1; z-index: 2; background: var(--ink); display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
-#wybor button { display: grid; align-content: center; gap: 6px; padding: 12px; border-radius: 14px; font-size: 25px; } #wybor small { font-size: 16px; font-weight: 400; }
-:is(#wyscig, #ustbtn) { background: #3b3d49; color: var(--paper); } #ustbtn { border: 2px solid #5b5d6d; background: none; } #wybor button:disabled { opacity: .5; }
-@media (orientation: portrait) { #wybor { grid-template-columns: 1fr; } }
+#wybor { grid-row: 2 / -1; grid-column: 1 / -1; z-index: 2; background: var(--ink); display: grid; align-content: start; gap: 10px; }
+#wyborGlowny, #wyborMini { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#wyborGlowny button, #wyborMini button:not(.wstecz) { display: grid; align-content: center; gap: 6px; padding: 16px 12px; border-radius: 14px; font-size: 25px; }
+#wyborGlowny small, #wyborMini small { font-size: 16px; font-weight: 400; }
+#minigry, #wyscig { background: #3b3d49; color: var(--paper); }
+#wyborMini { grid-template-columns: auto 1fr; }
+.wstecz { background: none; border: 2px solid #5b5d6d; color: var(--paper); font-size: 26px; padding: 0 20px; border-radius: 14px; }
+#wybor button:disabled { opacity: .5; }
+@media (orientation: portrait) { #wyborGlowny, #wyborMini { grid-template-columns: 1fr; } .wstecz { justify-self: start; width: auto; padding: 10px 26px; } }
+header #ustbtn { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 2px solid #5b5d6d; background: none; color: var(--paper); font-size: 19px; padding: 0; display: grid; place-items: center; }
 #gauge { grid-area: gauge; background: #3b3d49; border-radius: 7px; position: relative; }
 #gauge i { position: absolute; top: 0; bottom: 0; width: 44px; left: calc(50% - 22px); background: var(--me); border-radius: 7px; }
 #steer { display: none; grid-area: steer; background: #3b3d49; border-radius: 14px; position: relative; overflow: hidden; touch-action: none; }
