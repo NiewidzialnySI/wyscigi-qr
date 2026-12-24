@@ -14,6 +14,7 @@ import { makeGrass } from './trawa.js';
 import { mebleBin, mebleShared } from './meble.js';
 import { rynekBin, rynekShared } from './rynek.js';
 import { DONICE, OGRODKI } from './rynek-dane.js';
+import { OGRODKI_DLUGA } from './blanki-dane.js';
 import { podworkaBin, podworkaShared } from './podworka.js';
 import { TELEFON } from './telefon.js';
 import { carMaterial, farCar, wholeCar } from './nadwozia.js';
@@ -222,7 +223,7 @@ export function buildWorld(track, renderer, { pora = track.sky, pogoda = 'sucho'
     const wire = add(new THREE.CylinderGeometry(0.07, 0.07, A.distanceTo(B), 5).rotateX(Math.PI / 2), std({ color: '#444' })); wire.position.copy(mid); wire.lookAt(B);
     const man = add(merge([new THREE.CapsuleGeometry(0.8, 2.6, 4, 10).translate(0, 5.6, 0), new THREE.SphereGeometry(0.75, 12, 10).translate(0, 8.6, 0), new THREE.CapsuleGeometry(0.34, 3.2, 4, 8).rotateX(0.35).translate(0, 2, 0.8), new THREE.CapsuleGeometry(0.34, 3.2, 4, 8).rotateX(-0.35).translate(0, 2, -0.8), new THREE.CylinderGeometry(0.1, 0.1, 17, 6).rotateZ(Math.PI / 2).translate(0, 6, 0.9)]).scale(0.5, 0.5, 0.5), std({ color: '#7a5a34', metalness: 0.75, roughness: 0.4 })); man.position.copy(mid); man.lookAt(B.x, mid.y, B.z);
     // Ogródki kawiarniane na Starym Rynku
-    const spots = OGRODKI.filter(([x, z]) => track.free || dist(x, z) > H + 4).map(([x, z, a]) => mat4(x, height(x, z), z, -a));
+    const spots = [...OGRODKI, ...OGRODKI_DLUGA].filter(([x, z]) => track.free || dist(x, z) > H + 4).map(([x, z, a]) => mat4(x, height(x, z), z, -a));
     many(new THREE.ConeGeometry(4.1, 1, 4).rotateY(Math.PI / 4).translate(0, 5.7, 0), std({ side: THREE.DoubleSide, flatShading: true }), spots, { colors: ['#f4f1ea'] });
     many(merge([new THREE.CylinderGeometry(0.09, 0.09, 5.8, 6).translate(0, 2.9, 0), box(1, 0.2, 1, 0, 0.1, 0), ...[-1.35, 1.35].flatMap(z => [box(1.5, 0.1, 1.5, 0, 1.5, z), box(0.14, 1.5, 0.14, 0, 0.75, z), ...[-1, 1].flatMap(e => [box(0.8, 0.08, 0.9, e * 1.5, 0.92, z), box(0.08, 0.9, 0.9, e * 1.9, 1.5, z), ...[-0.36, 0.36].map(q => box(0.6, 0.9, 0.07, e * 1.5, 0.45, z + q))])])]), std({ color: '#5a4030' }), spots);
     { const d = DONICE.filter(([x, z]) => track.free || dist(x, z) > H + 3).map(([x, z, a]) => mat4(x, height(x, z), z, -a)); many(merge([box(2.6, 1.5, 0.12, 0, 0.75, 1.24), box(2.6, 1.5, 0.12, 0, 0.75, -1.24), box(0.12, 1.5, 2.6, 1.24, 0.75, 0), box(0.12, 1.5, 2.6, -1.24, 0.75, 0)]), std({ color: '#8a4a2a', roughness: 0.95 }), d); many(merge([box(2.4, 1.3, 2.4, 0, 0.65, 0), ...[0, 1, 2, 3, 4, 5].map(i => new THREE.IcosahedronGeometry(0.55, 0).translate(Math.cos(i) * 0.75, 1.5, Math.sin(i * 1.9) * 0.75))]), std({ color: '#4d6b35', roughness: 1 }), d); }

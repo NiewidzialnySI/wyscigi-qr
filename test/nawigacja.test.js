@@ -15,7 +15,8 @@ const m = n => ZNAKI.find(z => z.name === n);
 
 test('trasa łączy każde dwa znane miejsca i nie ma w niej przerw', () => {
   const start = m('Stary Rynek'); let n = 0;
-  for (const z of ZNAKI) { if (z === start) continue; const t = wyznacz(start, z); assert.ok(t, z.name); n++; const k = t.pts.at(-1), b = najblizej(z.x, z.z); assert.ok(Math.hypot(k[0] - b.x, k[1] - b.z) < 14, `${z.name}: koniec trasy ${Math.hypot(k[0] - b.x, k[1] - b.z)}`); for (let i = 1; i < t.pts.length; i++) assert.ok(t.pts[i][2] > t.pts[i - 1][2]); const prosto = Math.hypot(z.x - start.x, z.z - start.z); assert.ok(t.dl < prosto * 3.2 + 3500, `${z.name}: ${t.dl} zamiast ${prosto}`); assert.equal(t.man.at(-1).typ, 'cel'); }
+  // zapas 5500 (2,75 km): uliczki wokół rynku są zamknięte dla aut, więc na Wyspę Młyńską jedzie się legalnym objazdem
+  for (const z of ZNAKI) { if (z === start) continue; const t = wyznacz(start, z); assert.ok(t, z.name); n++; const k = t.pts.at(-1), b = najblizej(z.x, z.z); assert.ok(Math.hypot(k[0] - b.x, k[1] - b.z) < 14, `${z.name}: koniec trasy ${Math.hypot(k[0] - b.x, k[1] - b.z)}`); for (let i = 1; i < t.pts.length; i++) assert.ok(t.pts[i][2] > t.pts[i - 1][2]); const prosto = Math.hypot(z.x - start.x, z.z - start.z); assert.ok(t.dl < prosto * 3.2 + 5500, `${z.name}: ${t.dl} zamiast ${prosto}`); assert.equal(t.man.at(-1).typ, 'cel'); }
   assert.ok(n > 30);
 });
 for (const [a, b] of [['Dworzec Główny', 'Focus Mall'], ['Stary Rynek', 'Katedra']]) test(`autopilot dojeżdża: ${a} – ${b}`, async t => {

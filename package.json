@@ -1,1 +1,1 @@
-{ "name": "wyscigi-qr", "private": true, "type": "module", "scripts": { "test": "node --test" } }
+{"name":"wyscigi-qr","private":true,"type":"module","scripts":{"test":"node --test"},"devDependencies":{"@gltf-transform/cli":"4.5.1","@playwright/cli":"0.1.27"}}

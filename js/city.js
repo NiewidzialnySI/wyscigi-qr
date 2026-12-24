@@ -1,7 +1,7 @@
 // Budowa kafla Bydgoszczy w 3D: nawierzchnie, budynki, tory, zieleń, latarnie i zaparkowane auta.
 import * as THREE from 'three';
 import { bezOtworow, otwor } from './tunele.js';
-import { GRID, RAMP, TILE, height } from './miasto.js';
+import { GRID, RAMP, TILE, height, idBudynku } from './miasto.js';
 import { FONT, box, canvasTex, merge, noiseCanvas, rng } from './models.js';
 import { detale, detaleKit } from './detale.js';
 import { RATUSZ_GRID, RATUSZ_SIZE, buildRatusz, drawRatusz } from './ratusz.js';
@@ -302,7 +302,7 @@ export function* buildTile(t, kit, { many, mat4, parked, clear, props }) {
   const Z8 = [0, 0, 0, 0, 0, 0, 0, 0];
   const block = (k, x, z, a, w, d, y0, y1, col, uv = [0, 0, w / 20, 0, w / 20, (y1 - y0) / 24, 0, (y1 - y0) / 24]) => { const c = Math.cos(a), s = Math.sin(a), p = [[-w, -d], [w, -d], [w, d], [-w, d]].map(([u, v]) => [x + (c * u - s * v) / 2, z + (s * u + c * v) / 2]); p.forEach((q, i) => { const r = p[(i + 1) % 4]; quad(k, [r[0], y0, r[1]], [q[0], y0, q[1]], [q[0], y1, q[1]], [r[0], y1, r[1]], uv, col); }); return p; };
   let count = 0; const SC = [], DA = [], fronty = new Map(); // fronty: ściany Starego Rynku, które dostają własną elewację
-  const naFront = (a, c, base) => { const f = frontSciany(a.x, a.y, c.x, c.y); if (f) wystaje(a.x, a.y, c.x, c.y); if (f) for (const q of srodkiFrontow(a.x, a.y, c.x, c.y)) if (!fronty.has(q)) fronty.set(q, base); return f; };
+  const naFront = (a, c, base, dom) => { const f = frontSciany(a.x, a.y, c.x, c.y); if (f) wystaje(a.x, a.y, c.x, c.y); if (f) for (const q of srodkiFrontow(a.x, a.y, c.x, c.y)) if (!fronty.has(q)) fronty.set(q, [base, idBudynku(dom)]); return f; };
   /** Budynek z prawdziwego modelu 3D: połacie z pomiaru lotniczego, ściany opuszczone od ich krawędzi. */
   const solid = (b, base, low, shop, kind, key, tint, seed) => {
     const edges = new Map(), id = (p, q) => { const a = p.map(v => Math.round(v * 4)).join(), c = q.map(v => Math.round(v * 4)).join(); return a < c ? a + '|' + c : c + '|' + a; };
@@ -323,7 +323,7 @@ export function* buildTile(t, kit, { many, mat4, parked, clear, props }) {
         const e = Math.min(ya, yc), gf = shop && e > shop + 3 ? shop : 0, fl = Math.max(1, Math.round((e - gf) / FLOOR[kind])), bays = len < 3 ? 0 : Math.max(1, Math.round(len / BAY[kind])), o = (seed + i) % 4, SO = (seed * 3 + i * 5) % 16, u0 = o / 4 + 0.004, u1 = bays ? (o + bays) / 4 + 0.004 : u0, v0 = kind === 4 ? 0 : (seed % 4) / 4, v1 = v0 + (kind === 4 ? 1 : fl / 4);
         if (e < 0.4) continue;
         if (b.skora) { const [W, H, cok] = skoraDane(b.skora), s0 = (i % 4) * 0.25; quad('g_' + b.skora, [c.x, base, c.y], [a.x, base, a.y], [a.x, base + ya, a.y], [c.x, base + yc, c.y], [s0, 0, s0 + len / W, 0, s0 + len / W, ya / H, s0, yc / H], C.set('#fff')); if (base - low > 0.05) quad('gladki', [c.x, low - 0.5, c.y], [a.x, low - 0.5, a.y], [a.x, base, a.y], [c.x, base, c.y], Z8, C.set(cok)); continue; }
-        const wl = naFront(a, c, base); if (wl) { quad('gladki', [c.x, low - 0.5, c.y], [a.x, low - 0.5, a.y], [a.x, base + ya, a.y], [c.x, base + yc, c.y], Z8, C.set(wl.kolor)); continue; }
+        const wl = naFront(a, c, base, b); if (wl) { quad('gladki', [c.x, low - 0.5, c.y], [a.x, low - 0.5, a.y], [a.x, base + ya, a.y], [c.x, base + yc, c.y], Z8, C.set(wl.kolor)); continue; }
         quad(key, [c.x, base + gf, c.y], [a.x, base + gf, a.y], [a.x, base + e, a.y], [c.x, base + e, c.y], [u0, v0, u1, v0, u1, v1, u0, v1], tint);
         SC.push([a.x, a.y, c.x, c.y, base + gf, base + e, bays, fl, kind, seed, o, 0, gf, base]);
         if (gf) parter(c, a, base, base + gf, bays, seed + i);
@@ -353,7 +353,7 @@ export function* buildTile(t, kit, { many, mat4, parked, clear, props }) {
     for (let i = 0; i < n; i++) {
       const p = pts[i], q = pts[(i + 1) % n], len = Math.hypot(q.x - p.x, q.y - p.y); if (len < 0.05) continue;
       if (b.skora) { const [W, H, cok] = skoraDane(b.skora), s0 = (i % 4) * 0.25; quad('g_' + b.skora, [q.x, base, q.y], [p.x, base, p.y], [p.x, h, p.y], [q.x, h, q.y], [s0, 0, s0 + len / W, 0, s0 + len / W, b.h / H, s0, b.h / H], C.set('#fff')); quad('gladki', [q.x, low - 0.5, q.y], [p.x, low - 0.5, p.y], [p.x, base, p.y], [q.x, base, q.y], Z8, C.set(cok)); continue; }
-      const wl = naFront(p, q, base); if (wl) { quad('gladki', [q.x, low - 0.5, q.y], [p.x, low - 0.5, p.y], [p.x, h, p.y], [q.x, h, q.y], Z8, C.set(wl.kolor)); continue; }
+      const wl = naFront(p, q, base, b); if (wl) { quad('gladki', [q.x, low - 0.5, q.y], [p.x, low - 0.5, p.y], [p.x, h, p.y], [q.x, h, q.y], Z8, C.set(wl.kolor)); continue; }
       const bays = len < 3 ? 0 : Math.max(1, Math.round(len / BAY[kind])), o = (seed + i) % 4, SO = (seed * 3 + i * 5) % 16, u0 = o / 4 + 0.004, u1 = bays ? (o + bays) / 4 + 0.004 : u0, v0 = kind === 4 ? 0 : (seed % 4) / 4, v1 = v0 + (kind === 4 ? 1 : floors / 4);
       quad(key, [q.x, gf, q.y], [p.x, gf, p.y], [p.x, h, p.y], [q.x, h, q.y], [u0, v0, u1, v0, u1, v1, u0, v1], tint);
       if (base - low > 0.05) quad('gladki', [q.x, low - 0.5, q.y], [p.x, low - 0.5, p.y], [p.x, base, p.y], [q.x, base, q.y], Z8, C.set('#8d857a'));

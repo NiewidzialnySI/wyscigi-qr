@@ -1,4 +1,5 @@
 // Stary Rynek: które ściany dostają własne elewacje, płyta rynku i latarnie. Obrysy z OpenStreetMap, wysokości z GUGiK, w jednostkach gry (1 m = 2).
+import { FRONTY_BLANKI, poprawBlanki } from './blanki-dane.js';
 /** [wygląd, lewy i prawy koniec ściany widzianej z zewnątrz, wysokość, kolor muru pod spodem]. */
 export const FRONTY = [
   ['n1', -44.2, -39, -15.4, -29.4, 35.7, '#cfd2a8'], ['n1bok', -34.2, -71, -44.2, -39, 35.2, '#cfd2a8'], ['n3', -15.4, -29.4, 4.8, -23.2, 29.7, '#e0c98a'], ['n5', 4.8, -23.2, 28.6, -16.2, 32.2, '#d9b3bd'], ['n7', 28.6, -16.2, 44.2, -11.8, 30, '#dfe2ea'], ['n7bok', 44.2, -11.8, 60.2, -68.8, 27.6, '#dfe2ea'],
@@ -6,9 +7,10 @@ export const FRONTY = [
   ['e15', 120, 21.6, 110.4, 58.9, 24.2, '#d3cd86'], ['e17', 110.4, 58.9, 107.3, 71, 24.2, '#b4c6e2'], ['e19', 107.3, 71, 103.4, 86, 24.4, '#ecd6b8'], ['e21', 103.4, 86, 99.6, 99.8, 24.6, '#c9d9e0'], ['e23', 99.6, 99.8, 96.2, 113, 33, '#e2cf9c'], ['e25', 96.2, 113, 93.2, 124.2, 23.8, '#eddfbd'], ['e27', 93.2, 124.2, 86.4, 150.6, 26, '#eee2c4'], ['e27bok', 86.4, 150.6, 111.8, 157.6, 26, '#eee2c4'],
   ['s24', 71.6, 159, 19.8, 143.8, 21.6, '#f0dca6'], ['s24bok', 63.4, 184.8, 71.6, 159, 21.6, '#f0dca6'], ['s22', 19.8, 143.8, 7, 140, 30.8, '#efe0ae'], ['s20', 7, 140, -16.8, 132, 37.4, '#e3d3a4'], ['s18', -16.8, 132, -30.4, 127.8, 30.8, '#e6c0b8'], ['s16', -30.4, 127.8, -55.4, 121.2, 33.2, '#a9bfc0'], ['s14', -55.4, 121.2, -68, 117.2, 30, '#efe9da'], ['s12', -68, 117.2, -80.8, 113, 29.8, '#ddd3c2'], ['s12bok', -80.8, 113, -107.4, 191.4, 29.4, '#ddd3c2'],
   ['z1', -98.6, 117, -115.6, 111.8, 26, '#ecd999'], ['z1bok', -113.8, 167, -98.6, 117, 26, '#ecd999'],
+  ...FRONTY_BLANKI,
 ].map(([s, ax, az, bx, bz, h, kolor]) => { const L = Math.hypot(bx - ax, bz - az), rx = (bx - ax) / L, rz = (bz - az) / L; return { s, ax, az, bx, bz, h, kolor, L, rx, rz, nx: -rz, nz: rx }; });
 /** Front, który zakrywa ścianę o podanych końcach, albo undefined. */
-export const frontSciany = (ax, az, bx, bz) => { const L = Math.hypot(bx - ax, bz - az) || 1, x = (ax + bx) / 2, z = (az + bz) / 2; return x < -125 || x > 125 || z < -85 || z > 195 ? undefined : FRONTY.find(f => { const u = (x - f.ax) * f.rx + (z - f.az) * f.rz, o = (x - f.ax) * f.nx + (z - f.az) * f.nz; return u > -1 && u < f.L + 1 && Math.abs(o) < 1.7 && Math.abs(((bx - ax) * f.rx + (bz - az) * f.rz) / L) > 0.96; }); };
+export const frontSciany = (ax, az, bx, bz) => { const L = Math.hypot(bx - ax, bz - az) || 1, x = (ax + bx) / 2, z = (az + bz) / 2; return x < -300 || x > 125 || z < -85 || z > 425 ? undefined : FRONTY.find(f => { const u = (x - f.ax) * f.rx + (z - f.az) * f.rz, o = (x - f.ax) * f.nx + (z - f.az) * f.nz; return u > -1 && u < f.L + 1 && Math.abs(o) < 1.7 && Math.abs(((bx - ax) * f.rx + (bz - az) * f.rz) / L) > 0.96; }); };
 
 /** Fronty, których środek leży na tej ścianie (jedna ściana z mapy bywa wspólna dla kilku kamienic). */
 export const srodkiFrontow = (ax, az, bx, bz) => frontSciany(ax, az, bx, bz) ? FRONTY.filter(f => { const u = (x, z) => (x - f.ax) * f.rx + (z - f.az) * f.rz, o = (x, z) => Math.abs((x - f.ax) * f.nx + (z - f.az) * f.nz), a = u(ax, az), b = u(bx, bz), m = f.L / 2; return Math.min(a, b) <= m && Math.max(a, b) >= m && o(ax, az) < 2.5 && o(bx, bz) < 2.5; }) : [];
@@ -22,7 +24,7 @@ export const SRODEK = [-52, -24, 0, -10, 62, 9, 102, 19, 84, 92, 72, 134, -64, 9
 const w = (r, x, z) => { let c = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (r[i + 1] > z !== r[j + 1] > z && x < (r[j] - r[i]) * (z - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i]) c = !c; return c; };
 export const naRynku = (x, z) => x > -90 && x < 122 && z > -45 && z < 160 && w(PLYTA, x, z);
 /** Szyld albo pylon, który należy do przerobionej ściany lub stałby na płycie. */
-export const zRynku = (x, z) => naRynku(x, z) || (x > -125 && x < 125 && z > -85 && z < 195 && FRONTY.some(f => { const u = (x - f.ax) * f.rx + (z - f.az) * f.rz, o = (x - f.ax) * f.nx + (z - f.az) * f.nz; return u > -1 && u < f.L + 1 && o > -2.5 && o < 4; }));
+export const zRynku = (x, z) => naRynku(x, z) || (x > -300 && x < 125 && z > -85 && z < 425 && FRONTY.some(f => { const u = (x - f.ax) * f.rx + (z - f.az) * f.rz, o = (x - f.ax) * f.nx + (z - f.az) * f.nz; return u > -1 && u < f.L + 1 && o > -2.5 && o < 4; }));
 
 const wzdluz = (s, us, o) => { const f = FRONTY.find(q => q.s === s); return us.map(u => [f.ax + f.rx * u + f.nx * o, f.az + f.rz * u + f.nz * o, Math.atan2(f.rz, f.rx)]); };
 /** Latarnie z dwoma kloszami, stoją wzdłuż pierzei. */
@@ -35,9 +37,10 @@ export const STUDZIENKA = [37.9, 134.9], POMNIK = [-62.9, -18.3], KAMIEN = [-38.
 
 /** Poprawia dane kafla przy wczytywaniu: własne latarnie zamiast umownych i stromy szczyt kamienicy nr 14. */
 export function poprawRynek(t) {
-  if (!/^(-1|0)_(-1|0)$/.test(t.key)) return; const moje = p => Math.floor(p[0] / 1000) === t.tx && Math.floor(p[1] / 1000) === t.tz;
+  if (!/^(-1|0)_(-1|0)$/.test(t.key)) return []; const moje = p => Math.floor(p[0] / 1000) === t.tx && Math.floor(p[1] / 1000) === t.tz;
   t.asphalt = t.asphalt.filter(p => { let x = 0, z = 0; const r = p[0], n = r.length / 2; for (let i = 0; i < r.length; i += 2) { x += r[i] / n; z += r[i + 1] / n; } return !naRynku(x, z); }); t.trees = t.trees.filter(p => !naRynku(p[0], p[1])); for (const p of DONICE) if (moje(p)) t.trees.push([p[0], p[1], 0.42, 1]);
   t.lamps = t.lamps.filter(p => !naRynku(p[0], p[1])); for (const p of LATARNIE) if (moje(p)) t.lamps.push(Object.assign([p[0], p[1], p[2], 0], { retro: true }));
   const b = t.builds.find(q => { let x = 1e9, z = 1e9; for (let i = 0; i < q.r.length; i += 2) { x = Math.min(x, q.r[i]); z = Math.min(z, q.r[i + 1]); } return Math.abs(x + 80.4) < 0.3 && Math.abs(z - 117.2) < 0.3; });
   if (b?.parts) { const E = 30, K = 41, A = [-55.4, 121.2], B = [-68, 117.2], M = [-61.7, 119.2], a = [-74.2, 179.4], c = [-80, 157], m = [-73.6, 158.9], k = [-77.3, 178.6]; b.parts = [[[...A, E], [...a, E], [...k, E + 5], [...m, K], [...M, K]], [[...B, E], [...M, K], [...m, K], [...c, E]], [[...m, K], [...k, E + 5], [-80.4, 178, E], [-75, 158, E]]]; b.h = K; }
+  return poprawBlanki(t);
 }

@@ -178,7 +178,7 @@ export function createTraffic(rng = Math.random, count = 40) {
       for (const c of cars) {
         c.nerve ??= 0.82 + rng() * 0.25;
         if (c.wreck) { slide(c, dt, smash); burn(c, dt); } else if (!drive(c, dt, now, players, wide)) c.dead = true;
-        const far = Math.min(...pts.map(p => Math.hypot(p[0] - c.x, p[1] - c.z))); if (far > GONE || outside(c.x, c.z) || (c.wreck && c.age > 45 && far > 140) || (!c.wreck && c.wait > 40 && far > NEAR)) c.dead = true;
+        const far = Math.min(...pts.map(p => Math.hypot(p[0] - c.x, p[1] - c.z))); if (far > GONE || outside(c.x, c.z) || (c.wreck && c.age > 45 && far > 140) || (c.wreck && c.age > 5 && c.v < 1 && players.some(p => p.zator > 5 && Math.hypot(p.x - c.x, p.z - c.z) < 34)) || (!c.wreck && c.wait > 40 && far > NEAR)) c.dead = true;
         const big = (tick + c.id) % 3 ? null : strike(c.x, c.y + 1, c.z, 1.3, !c.wreck); if (big) { if (far > 130) c.dead = true; else { const vn = (c.vx - big.vx) * big.nx + (c.vz - big.vz) * big.nz; c.x += big.nx * big.deep; c.z += big.nz * big.deep; if (vn < -2) this.shove(c, c.x - big.nx * 2, c.z - big.nz * 2, -big.nx * vn * 1.3 * c.kind.m, -big.nz * vn * 1.3 * c.kind.m); } }
       }
       for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) { // rozbite auto wpada na następne

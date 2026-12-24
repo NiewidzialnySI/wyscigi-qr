@@ -74,7 +74,7 @@ function decode(key, d) {
   t.stalls = (parking?.[key] ?? []).filter(p => inPolys(t.place, p[0], p[1])); // tu malujemy linie miejsc
   t.parked = (parking?.[`${tx}_${tz}`] ?? []).map(p => [...p]); // zaparkowane tylko tam, gdzie wolno (tools/parkingi.py)
   if (t.ramps.length) t.parked = t.parked.filter(p => t.ramps.every(r => Math.hypot(p[0] - r.x - Math.cos(r.a) * 20, p[1] - r.z - Math.sin(r.a) * 20) > 46));
-  poprawRynek(t);
+  const mury = poprawRynek(t);
   // Siatka przeszkód: ściany jako odcinki, pnie i auta jako koła
   const grid = t.grid = new Map(), put = (x, z, v) => { const k = Math.floor(x / CELL) * 65536 + Math.floor(z / CELL); grid.has(k) ? grid.get(k).push(v) : grid.set(k, [v]); };
   t.trees.forEach(p => put(p[0], p[1], Object.assign([p[0], p[1], 0.7], { h: 18 * (p[4] ?? p[2]), kind: 'tree', p }))); t.lamps.forEach(p => put(p[0], p[1], Object.assign([p[0], p[1], 0.35], { kind: 'lamp', p }))); // `kind`: to da się rozbić
@@ -83,6 +83,7 @@ function decode(key, d) {
   const wall = (ax, az, bx, bz, h = 2.4, dom = null) => { const n = Math.ceil(Math.hypot(bx - ax, bz - az) / CELL * 2), seen = new Set(), v = Object.assign([ax, az, bx, bz], { h, dom }); if (dom) (dom.sciany ??= []).push(v); for (let i = 0; i <= n; i++) { const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n, k = `${Math.floor(x / CELL)}:${Math.floor(z / CELL)}`; if (!seen.has(k)) { seen.add(k); put(x, z, v); } } };
   for (const b of t.builds) for (const s of DODATKI[b.skora] ?? []) wall(...s, 38);
   for (const b of t.builds) { b.box = box(b.r); for (let i = 0, j = b.r.length - 2; i < b.r.length; j = i, i += 2) wall(b.r[j], b.r[j + 1], b.r[i], b.r[i + 1], b.h + 1, b); }
+  for (const m of mury) wall(...m);
   for (const l of t.rail) for (let i = 0; i + 3 < l.length; i += 2) wall(l[i], l[i + 1], l[i + 2], l[i + 3]);
   return t;
 }

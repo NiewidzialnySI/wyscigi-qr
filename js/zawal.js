@@ -1,7 +1,7 @@
 // Widok zawalonego budynku: wycina jego ściany z siatek kafla, zapada je pod ziemię w kurzu i zostawia gruz.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { TILE, height, tileAt, wObrysie } from './miasto.js';
+import { TILE, height, idBudynku, tileAt, wObrysie } from './miasto.js';
 import { rng } from './models.js';
 
 const odl = (r, x, z) => { let d = 1e9; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) { const ax = r[j], az = r[j + 1], dx = r[i] - ax, dz = r[i + 1] - az, u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); d = Math.min(d, Math.hypot(ax + dx * u - x, az + dz * u - z)); } return d; };
@@ -18,7 +18,7 @@ export function makeZawal(scene, kafle, wspolne, std, odswiez) {
       if (o.isInstancedMesh) { let any = false; for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, M); if (M.elements[0] === 0 && M.elements[5] === 0) continue; V.setFromMatrixPosition(M).applyMatrix4(o.matrixWorld); if (!moje(V.x, V.y, V.z, 0, 0)) continue; M.makeScale(0, 0, 0); o.setMatrixAt(i, M); any = true; } if (any) o.instanceMatrix.needsUpdate = true; return; }
       const g = o.geometry, p = g.attributes.position; if (!p || wspolne.has(g)) return; g.boundingBox ?? g.computeBoundingBox(); if (!B.copy(g.boundingBox).applyMatrix4(o.matrixWorld).intersectsBox(box)) return;
       const ix = g.index, n = ix ? ix.count : p.count, e = o.matrixWorld.elements, prosto = e[0] === 1 && e[5] === 1 && e[10] === 1, take = [], a = new THREE.Vector3(), c = new THREE.Vector3(), d = new THREE.Vector3();
-      for (let i = 0; i < n; i += 3) {
+      if (o.userData.domy) { for (const [id, od, po] of o.userData.domy) if (id === idBudynku(b)) for (let i = od; i < po; i++) take.push(i * 3); } else for (let i = 0; i < n; i += 3) {
         const i0 = ix ? ix.getX(i) : i, i1 = ix ? ix.getX(i + 1) : i + 1, i2 = ix ? ix.getX(i + 2) : i + 2; if (i0 === i1 && ix) continue; a.fromBufferAttribute(p, i0); if (prosto) { const x = a.x + e[12], z = a.z + e[14]; if (x < x0 - 40 || x > x1 + 40 || z < z0 - 40 || z > z1 + 40) continue; a.x = x; a.y += e[13]; a.z = z; } else a.applyMatrix4(o.matrixWorld);
         c.fromBufferAttribute(p, i1).applyMatrix4(o.matrixWorld); d.fromBufferAttribute(p, i2).applyMatrix4(o.matrixWorld); const X = (a.x + c.x + d.x) / 3, Y = (a.y + c.y + d.y) / 3, Z = (a.z + c.z + d.z) / 3; let nx = (c.y - a.y) * (d.z - a.z) - (c.z - a.z) * (d.y - a.y), ny = (c.z - a.z) * (d.x - a.x) - (c.x - a.x) * (d.z - a.z), nz = (c.x - a.x) * (d.y - a.y) - (c.y - a.y) * (d.x - a.x); const L = Math.hypot(nx, ny, nz) || 1; if (!moje(X, Y, Z, nx / L, nz / L)) continue; take.push(i);
       }

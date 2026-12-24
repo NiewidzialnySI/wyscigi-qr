@@ -80,6 +80,12 @@ export function shopWalls(key) {
 }
 const pumps = ([x, z, a, L, W]) => { const n = Math.max(1, Math.min(5, Math.round(L / 15))), m = W > 26 ? 2 : 1, o = []; for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const u = (i + 0.5) / n * L - L / 2, v = m > 1 ? (j - 0.5) * W * 0.5 : 0; o.push([x + Math.cos(a) * u - Math.sin(a) * v, z + Math.sin(a) * u + Math.cos(a) * v]); } return o; };
 
+/** Zewnętrzne ściany budynku z dokładnego modelu: krawędzie połaci, które występują tylko raz. */
+const scianyDachu = b => { if (b.krawedzie) return b.krawedzie; const E = new Map(), k = p => p.map(v => Math.round(v * 4)).join(); for (const p of b.parts) p.forEach((a, i) => { const c = p[(i + 1) % p.length], q = k(a) < k(c) ? k(a) + '|' + k(c) : k(c) + '|' + k(a); E.has(q) ? E.set(q, null) : E.set(q, [a[0], a[1], c[0], c[1]]); }); return b.krawedzie = [...E.values()].filter(Boolean); };
+/** Szyld stoi według obrysu z mapy, a ściana z modelu bywa o metr czy dwa dalej: dosuwa go do niej. */
+const dosun = (t, p) => { const nx = Math.cos(p.a), nz = Math.sin(p.a); let n = null; for (const b of t.builds) { if (!b.parts || p.x < b.box[0] - 3 || p.x > b.box[1] + 3 || p.z < b.box[2] - 3 || p.z > b.box[3] + 3) continue; for (const [ax, az, bx, bz] of scianyDachu(b)) { const dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz); if (l < 1.5 || Math.abs(dx * nx + dz * nz) > l * 0.2) continue; const o = (ax + bx) / 2 - p.x, q = (az + bz) / 2 - p.z, u = -o * nz + q * nx, od = o * nx + q * nz; if (Math.abs(u) < l / 2 + 0.5 && od > -5 && od < 3 && (n === null || Math.abs(od) < Math.abs(n[0]))) n = [od, u, l]; } }
+  if (n && Math.abs(n[0]) > 0.7) { const zapas = Math.max(0, n[2] / 2 - p.w / 2), s = n[1] + Math.max(-zapas, Math.min(zapas, -n[1])); p.x += nx * (n[0] + 0.15) - nz * s; p.z += nz * (n[0] + 0.15) + nx * s; p.dosuniety = true; } };
+const przySciana = (t, p) => t.builds.some(b => { if (p.x < b.box[0] - 3 || p.x > b.box[1] + 3 || p.z < b.box[2] - 3 || p.z > b.box[3] + 3) return false; const r = b.r; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) { const dx = r[i] - r[j], dz = r[i + 1] - r[j + 1], u = Math.max(0, Math.min(1, ((p.x - r[j]) * dx + (p.z - r[j + 1]) * dz) / (dx * dx + dz * dz || 1))); if (Math.hypot(r[j] + dx * u - p.x, r[j + 1] + dz * u - p.z) < 1.1) return true; } return false; });
 export function* shopTile(key, root, cx, cz, k, std, t, front, { many, mat4, clear }) {
   const d = store?.get(key); if (!d) return; const g = new THREE.Group(); g.position.set(-cx, 0, -cz); root.add(g); const o = { parent: g };
   const under = p => { const x = p[0] - Math.cos(p[2]), z = p[1] - Math.sin(p[2]), b = t.builds.find(q => x > q.box[0] && x < q.box[1] && z > q.box[2] && z < q.box[3]); return b ? Math.max(6.4, Math.min(60, b.h * (b.parts ? 0.72 : 1) - 2.2)) : 6.4; }; // duży napis tuż pod dachem
@@ -98,7 +104,7 @@ export function* shopTile(key, root, cx, cz, k, std, t, front, { many, mat4, cle
   const ki = d.kiosks.filter(p => clear(p[0], p[1])), km = ki.map(p => mat4(p[0], height(p[0], p[1]), p[1], -p[2])); many(k.booth, k.white, km, { ...o, colors: ki.map(p => ['#7d2f2a', '#2f5a48', '#d8d2c4', '#2c4a6b', '#c98a2b'][Math.abs(Math.round(p[0])) % 5]) }); many(k.pane, k.glass, km, o); many(k.lid, k.dark, km, o);
   for (const [x, z, a, l, name] of ki) plates.push({ x: x + Math.cos(a) * 3.7, z: z + Math.sin(a) * 3.7, a, w: 6.4, h: 1.2, s: name, l, y: 5.2, base: height(x, z) });
   many(k.roof, k.white, ro, o); many(k.pump, k.white, pu, o); many(k.screen, k.dark, pu, o); many(k.isle, k.grey, is, o); many(k.post, k.grey, po, o); many(k.roof, k.dark, st, o); yield;
-  if (!plates.length) return;
+  if (!plates.length) return; for (const p of plates) if (p.base === undefined) dosun(t, p);
   // Wszystkie szyldy kafla na jednym obrazku
   const cells = new Map(); for (const p of plates) { p.k = p.s + (p.cn ?? ''); if (!cells.has(p.k)) cells.set(p.k, [cells.size, p]); }
   const cols = 4, rows = Math.max(1, Math.ceil(cells.size / cols)), cw = 384, ch = 72, H = rows * ch, tex = canvasTex(cw * cols, H, q => { for (const [i, p] of cells.values()) kaseton(q, (i % cols) * cw, Math.floor(i / cols) * ch, cw, ch, p.s, p.l, p.cn); });
@@ -110,6 +116,7 @@ export function* shopTile(key, root, cx, cz, k, std, t, front, { many, mat4, cle
   }
   const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); q.setIndex(idx); q.computeVertexNormals();
   const m = new THREE.Mesh(q, std({ map: tex, emissiveMap: tex, emissive: '#fff', emissiveIntensity: 0.22, roughness: 0.5 })); m.userData.own = true; root.add(m); many(k.roof, k.dark, bx, o);
+  { const nogi = []; for (const p of plates) if (p.base === undefined && !p.dosuniety && !przySciana(t, p)) for (const e of [-1, 1]) { const x = p.x - Math.sin(p.a) * e * p.w * 0.4, z = p.z + Math.cos(p.a) * e * p.w * 0.4, y = height(x, z) - 0.3; nogi.push(mat4(x, y, z, -p.a, [0.4, height(p.x, p.z) + p.y - y, 0.4])); } many(k.post, k.dark, nogi, o); } // szyld bez ściany za plecami stoi na nogach
   yield;
   // Witryny pod szyldami, markizy i okrągłe semafory z ikoną
   const S = { v: [], uv: [], c: [], i: [] }, A = { v: [], c: [], i: [] }, I = { v: [], uv: [], i: [] }, C = new THREE.Color(), face = (q, i0, flip) => { const n = q.v.length / 3 - 4; q.i.push(...(flip ? [n, n + 1, n + 2, n, n + 2, n + 3] : [n, n + 2, n + 1, n, n + 3, n + 2])); };
