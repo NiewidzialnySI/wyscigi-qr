@@ -6,6 +6,12 @@
 <title>Pilot – Wyścigi QR</title>
 <meta name="theme-color" content="#23242e">
 <link rel="icon" href="icon.svg">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="ikony/180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Wyścigi QR">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="stylesheet" href="pad.css">
 <link rel="stylesheet" href="panel.css">
 </head>
@@ -22,6 +28,7 @@
   <button>Dołącz</button>
   <p id="msg" role="status"></p>
   <p>Nie masz komputera obok? <a href="./">Graj na samym telefonie</a></p>
+  <button id="instaluj" type="button" hidden>Zainstaluj jako aplikację</button><p id="instalujopis" role="status" hidden></p>
 </form>
 <div id="pad">
   <header>
@@ -38,6 +45,7 @@
   <div id="gauge" aria-hidden="true"><i></i></div>
   <div id="steer" aria-label="Kierownica"><i></i></div>
   <div id="brake" class="pedal">Hamulec</div>
+  <div id="drift" class="pedal">Drift</div>
   <div id="use" class="pedal empty">Moc</div>
   <div id="gas" class="pedal">Gaz</div>
 </div>

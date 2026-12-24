@@ -9,14 +9,14 @@ const $ = id => document.getElementById(id);
 const pamiec = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* tryb prywatny */ } } };
 
 export function makeDotyk() {
-  const input = { steer: 0, gas: false, brake: false, use: false }, zone = $('dkier'), knob = zone.firstElementChild;
+  const input = { steer: 0, gas: false, brake: false, use: false, drift: false }, zone = $('dkier'), knob = zone.firstElementChild;
   let tilt = pamiec.get('dotyk') === 'tilt', seen = false, listening = false, finger = null, from = 0, lock = null;
   const show = () => { document.body.dataset.kier = tilt ? 'tilt' : 'palec'; for (const i of document.querySelectorAll('[name=kier]')) i.checked = (i.value === 'tilt') === tilt; };
   const steer = v => { input.steer = v; knob.style.transform = `translateX(${v * 100}%)`; };
   for (const i of document.querySelectorAll('[name=kier]')) i.addEventListener('change', () => { tilt = i.value === 'tilt'; pamiec.set('dotyk', i.value); steer(0); show(); });
   show();
 
-  for (const [id, key] of [['dgaz', 'gas'], ['dhamulec', 'brake'], ['dmoc', 'use']]) {
+  for (const [id, key] of [['dgaz', 'gas'], ['dhamulec', 'brake'], ['dmoc', 'use'], ['ddrift', 'drift']]) {
     const el = $(id), on = new Set(), set = () => { input[key] = on.size > 0; el.classList.toggle('on', input[key]); };
     el.addEventListener('pointerdown', e => { e.preventDefault(); el.setPointerCapture(e.pointerId); on.add(e.pointerId); set(); });
     for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(ev, e => { on.delete(e.pointerId); set(); });
@@ -26,7 +26,7 @@ export function makeDotyk() {
   zone.addEventListener('pointermove', e => { if (e.pointerId !== finger) return; const v = (e.clientX - from) / 70; steer(Math.abs(v) < 0.08 ? 0 : Math.max(-1, Math.min(1, v))); });
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) zone.addEventListener(ev, e => { if (e.pointerId === finger) { finger = null; steer(0); } });
   $('dotyk').addEventListener('contextmenu', e => e.preventDefault());
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { input.gas = input.brake = input.use = false; if (finger !== null) { finger = null; steer(0); } } else if (lock) awake(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { input.gas = input.brake = input.use = input.drift = false; if (finger !== null) { finger = null; steer(0); } } else if (lock) awake(); });
 
   async function awake() { try { lock = await navigator.wakeLock?.request('screen'); } catch { /* opcjonalne */ } }
   const palec = () => { tilt = false; steer(0); show(); };

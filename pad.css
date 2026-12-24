@@ -20,7 +20,7 @@ button { font: inherit; font-weight: 700; font-size: 22px; padding: 14px 22px; b
 #msg { min-height: 1.4em; line-height: 1.4; }
 
 #pad { height: 100%; display: grid; gap: 8px; padding: 8px 10px 10px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none;
-  grid-template: "head head" auto "szyb szyb" auto "gauge gauge" 14px "brake use" minmax(0, 2fr) "brake gas" minmax(0, 3fr) / 1fr 1fr; }
+  grid-template: "head head" auto "szyb szyb" auto "gauge gauge" 14px "brake use" minmax(0, 2fr) "drift gas" minmax(0, 3fr) / 1fr 1fr; }
 header { grid-area: head; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 48px; font-size: 20px; }
 #who { color: var(--me); max-width: 30%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #info { flex: 1; min-width: 0; font-variant-numeric: tabular-nums; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.2; }
@@ -36,6 +36,8 @@ header { grid-area: head; min-width: 0; display: flex; align-items: center; gap:
 #steer i { position: absolute; width: 84px; height: 84px; border-radius: 50%; left: calc(50% - 42px); top: calc(50% - 42px); background: var(--me); }
 .pedal { display: grid; place-items: center; border-radius: 14px; font-size: 26px; font-weight: 700; touch-action: none; }
 #brake { grid-area: brake; background: #a83328; }
+#drift { grid-area: drift; background: #6b4fc0; } .lata #drift { display: none; } .lata #brake { grid-row-end: -1; }
+#instaluj { background: #3b3d49; color: var(--paper); }
 #gas { grid-area: gas; background: #2e7d59; }
 #use { grid-area: use; background: var(--p, #ffc531); color: var(--ink); }
 #use.empty { background: #2c2e39; color: #9a9ca8; }
@@ -43,7 +45,7 @@ header { grid-area: head; min-width: 0; display: flex; align-items: center; gap:
 .pedal.on { filter: brightness(1.45); }
 body[data-mode=touch] #gauge { display: none; }
 body[data-mode=touch] #steer { display: block; }
-body[data-mode=touch] #pad { grid-template: "head head head head" auto "szyb szyb szyb szyb" auto "steer steer brake use" minmax(0, 2fr) "steer steer gas gas" minmax(0, 3fr) / 1fr 1fr 1fr 1fr; }
+body[data-mode=touch] #pad { grid-template: "head head head head" auto "szyb szyb szyb szyb" auto "steer steer brake use" minmax(0, 2fr) "steer steer drift gas" minmax(0, 3fr) / 1fr 1fr 1fr 1fr; }
 
 #join a { color: var(--go); }
 /* Okna na cały ekran: adres, trasa, ustawienia */

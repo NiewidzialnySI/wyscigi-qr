@@ -4,6 +4,7 @@ import * as plan from './plan.js';
 import { loadZnaki, signCircles } from './pojazdy.js';
 import { loadRuch } from './ruch.js';
 import { TELEFON, makeDotyk } from './telefon.js';
+import { instalacja } from './instalacja.js';
 import { atFuel, loadSklepy, shopWalls } from './sklepy.js';
 import { loadMeble, mebleWalls } from './meble-dane.js';
 import { loadPodworka, podworkaWalls } from './podworka-dane.js';
@@ -103,7 +104,7 @@ function accept(conn) {
       player.seen = performance.now();
       if (msg.t === 'in' && msg.n > player.inputSeq) { // kanał nie gwarantuje kolejności
         player.inputSeq = msg.n;
-        player.input = { steer: Number(msg.s) || 0, gas: !!msg.g, brake: !!msg.b, use: !!msg.u };
+        player.input = { steer: Number(msg.s) || 0, gas: !!msg.g, brake: !!msg.b, use: !!msg.u, drift: !!msg.d };
       } else if (msg.t === 'start') startMode(msg.m, player);
       else if (msg.t === 'koniec') { if (ready && playing()) sim.track.free ? loadTrack(trackIx) : toLobby(); }
       else if (msg.t === 'sprzet') sprzet(player, msg.k);
@@ -143,6 +144,7 @@ function addLocal(id, name, extra) {
   const p = { id, slot, color: COLORS[slot], racer: null, input: {}, local: true, seen: Infinity, name, turn: 0, auto: picked('auto'), garaz: { ...mojGaraz }, ...extra }; p.color = p.garaz.lakier ?? COLORS[slot];
   players.set(id, p); if (phase === 'race' && sim.track.free) joinRide(p);
 }
+instalacja($('instaluj'), $('instalujopis'));
 const dotyk = TELEFON ? makeDotyk() : null; if (TELEFON) { document.body.classList.add('telefon'); const z = $('credit').cloneNode(true); z.id = 'zrodla'; $('menu').append(z); }
 const kick = id => { const p = players.get(id); if (p) p.seen = -Infinity; }; // sweep() posprząta
 /** Ustawia liczbę graczy przy klawiaturze. Jeden gracz może używać obu zestawów klawiszy. */
@@ -389,7 +391,7 @@ function prowadz(r, dt) {
   if (T.koniec) { say(p, `Jesteś na miejscu: ${n.nazwa}`, 5); mow(p, `Jesteś na miejscu. ${n.nazwa}`); audio.sfx.finish(); p.nav = null; c.bieg = p.bieg; return null; }
   n.poza = d > (lot ? 90 : 26) ? (n.poza ?? 0) + dt : 0; if (n.poza > 1.2 && !(c.air && !c.spec?.fly)) { n.poza = -2; const nowa = n.auto && !lot ? trasaOdAuta(c, n.cel) : wyznacz(c, n.cel, c.a); if (nowa) { n.trasa = nowa; if (!n.auto) say(p, 'Nowa trasa', 1.5); } }
   n.licz = (n.licz ?? 0) - dt; if (n.licz <= 0) { n.licz = 0.1; n.wsk = wskazowka(n.trasa); podpowiedz(p, n); }
-  if (!n.auto || c.spec?.fly || c.robot || n.czeka) return n.czeka ? { brake: Math.abs(c.speed) > 1 } : null; const i = p.input; n.reka = i.gas || i.brake || Math.abs(i.steer) > 0.4 ? (n.reka ?? 0) + dt : 0;
+  if (!n.auto || c.spec?.fly || c.robot || n.czeka) return n.czeka ? { brake: Math.abs(c.speed) > 1 } : null; const i = p.input; n.reka = i.gas || i.brake || i.drift || Math.abs(i.steer) > 0.4 ? (n.reka ?? 0) + dt : 0;
   if (n.reka > 0.25) { n.auto = false; n.reka = 0; c.bieg = p.bieg; say(p, p.touch || p.conn ? 'Prowadzisz sam. „Auto jedzie” odda kierownicę' : 'Prowadzisz sam. K: auto znów jedzie samo', 3); return null; }
   c.bieg = 0; const u = autopilot(n.trasa, c, sim, clock, dt, n.szybko), w = n.wsk; p.mig = null; if (c.mig) { const m = w && w.za < 32 && w.typ !== 'cel' ? (w.typ === 'rondo' ? (w.za < 4 ? 1 : 0) : Math.sign(w.kat)) : 0; c.mig.w = m; c.mig.sam = !!m; c.mig.skret = false; c.mig.t = 0; } return u;
 }
@@ -656,7 +658,7 @@ function drawHud(list) {
     if (sim.track.free) { rysujNav(p, c); set(h.lap, c.street || 'Bydgoszcz'); set(h.of, c.spec?.fly || c.wings ? `Wysokość ${Math.max(0, Math.round((c.hop ?? 0) / 2))} m` : c.dmg > 0.04 ? `Uszkodzenia ${Math.round(c.dmg * 100)}%` : ''); drawMini(h.mini, c, p.nav?.trasa); }
     else { set(h.pos, list.indexOf(p.racer) + 1); set(h.of, `/${list.length}`); set(h.lap, `Okrążenie ${lapOf(sim, c)}/${sim.laps}`); }
     set(h.power, moc(c) ? moc(c) + (p.keys === undefined ? '' : p.keys ? ' · Enter' : ' · Spacja') : ''); h.power.dataset.p = c.power ?? (moc(c) ? 'turbo' : '');
-    if (p.touch) dotyk.label(moc(c) ?? 'Moc', c.spec?.fly ? 'W dół' : c.wings ? 'Złóż' : 'Hamulec'), $('dmoc').classList.toggle('pusta', !moc(c)), $('dakcja1').hidden = $('dakcja2').hidden = !sim.track.free || !!c.spec?.fly, set($('dakcja1'), c.robot ? 'Cios' : 'Bieg −'), set($('dakcja2'), c.robot ? 'Laser' : 'Bieg +'), $('dmoc').dataset.p = c.power ?? (moc(c) ? 'turbo' : '');
+    if (p.touch) dotyk.label(moc(c) ?? 'Moc', c.spec?.fly ? 'W dół' : c.wings ? 'Złóż' : 'Hamulec'), $('dmoc').classList.toggle('pusta', !moc(c)), $('ddrift').hidden = !!c.spec?.fly, $('dakcja1').hidden = $('dakcja2').hidden = !sim.track.free || !!c.spec?.fly, set($('dakcja1'), c.robot ? 'Cios' : 'Bieg −'), set($('dakcja2'), c.robot ? 'Laser' : 'Bieg +'), $('dmoc').dataset.p = c.power ?? (moc(c) ? 'turbo' : '');
     { const b = sim.track.free && !c.spec?.fly && !c.robot; h.bieg.hidden = !b; if (b) { set(h.bieg, c.speed < -2 ? 'R' : c.bieg || 'A'); h.bieg.dataset.max = c.bieg && c.speed * 1.8 > BIEGI[c.bieg] - 3 ? 1 : ''; } const mig = c.turn && clock % 0.74 < 0.4; h.lewy.classList.toggle('on', !!mig && c.turn !== 1); h.prawy.classList.toggle('on', !!mig && c.turn !== -1); h.lewy.hidden = h.prawy.hidden = !!(c.spec?.fly || c.robot); if (!!mig !== !!p.tik) { p.tik = !!mig; if (c.turn || !mig) audio.sfx.tik(p.tik); } }
     set(h.kmh, Math.round(Math.abs(c.speed) * 1.8)); h.hp.style.setProperty('--hp', `${Math.round(100 - Math.min(1, c.dmg ?? 0) * 100)}%`); h.hp.hidden = !(c.dmg > 0.04);
     set(h.msg, isAway(p) ? 'Rozłączony' : phase === 'count' ? Math.min(3, Math.ceil(countdown)) : sim.time < 0.9 ? 'Start!' : c.finish !== null ? `Meta! ${list.indexOf(p.racer) + 1}. miejsce` : c.jam > 0 ? 'Zakłócenia' : c.fuse > 0 ? 'Auto się pali!' : p.say?.until > clock ? p.say.text : '');

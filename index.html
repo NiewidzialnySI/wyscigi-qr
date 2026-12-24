@@ -6,6 +6,12 @@
 <title>Wyścigi QR</title>
 <meta name="description" content="Wyścigi zdalnie sterowanych aut na dużym ekranie. Zeskanuj kod, a telefon staje się pilotem.">
 <link rel="icon" href="icon.svg">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="ikony/180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Wyścigi QR">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="stylesheet" href="host.css">
 <link rel="stylesheet" href="panel.css">
 <script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }</script>
@@ -31,6 +37,7 @@
       <form id="ulicaform"><label for="ulica">Albo spod adresu</label><input id="ulica" type="text" autocomplete="off" placeholder="np. Gdańska 10"><button>Ustaw</button><p id="ulicawynik" role="status"></p></form></fieldset>
     <fieldset id="pogoda" class="chips"><legend>Pogoda</legend></fieldset>
     <fieldset id="pora" class="chips"><legend>Pora dnia</legend></fieldset>
+    <button id="instaluj" type="button" hidden>Zainstaluj jako aplikację</button><p id="instalujopis" role="status" hidden></p>
     <section id="pokoj"><h2>Graj ze znajomymi</h2>
       <p class="opis">Każdy gra na swoim telefonie albo komputerze, razem w jeździe swobodnej albo w wyścigu.</p>
       <label for="imie">Twoje imię</label><input id="imie" type="text" maxlength="14" autocomplete="off" placeholder="np. Ola">
@@ -102,7 +109,7 @@
 <nav id="szybkie" aria-label="Szybkie przyciski"></nav>
 <div id="panel" hidden></div>
 <div id="hint" hidden></div>
-<div id="dotyk"><div id="dkier" aria-label="Kierownica"><i></i></div><div id="dakcja1">Bieg −</div><div id="dakcja2">Bieg +</div><div id="dhamulec">Hamulec</div><div id="dmoc">Moc</div><div id="dgaz">Gaz</div></div>
+<div id="dotyk"><div id="dkier" aria-label="Kierownica"><i></i></div><div id="dakcja1">Bieg −</div><div id="dakcja2">Bieg +</div><div id="ddrift">Drift</div><div id="dhamulec">Hamulec</div><div id="dmoc">Moc</div><div id="dgaz">Gaz</div></div>
 <div id="loading" role="status">Wczytuję Bydgoszcz…</div>
 <script src="vendor/peerjs.min.js"></script>
 <script src="vendor/qrcode.js"></script>

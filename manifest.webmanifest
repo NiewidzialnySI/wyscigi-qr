@@ -1,0 +1,20 @@
+{
+  "id": "./",
+  "name": "Wyścigi QR: Bydgoszcz",
+  "short_name": "Wyścigi QR",
+  "description": "Wyścigi i jazda swobodna po prawdziwej Bydgoszczy. Telefon jest pilotem albo całą grą.",
+  "lang": "pl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#23242e",
+  "theme_color": "#23242e",
+  "categories": ["games"],
+  "icons": [
+    { "src": "ikony/192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "ikony/512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "ikony/maska.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

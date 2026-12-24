@@ -10,7 +10,8 @@ Można też grać bez telefonu: WASD i spacja, strzałki i Enter (dwie osoby na 
 
 W jeździe swobodnej można rozbić latarnie, znaki, światła i inne auta. Uszkodzone auto jest wolniejsze. Naprawia je postój na stacji paliw albo zmiana auta. Całkiem rozbite zapala się i wybucha.
 
-- Drift: gaz i hamulec naraz podczas skrętu.
+- Drift: gaz i hamulec naraz podczas skrętu, a na telefonie przycisk „Drift”, który sam trzyma gaz.
+- Instalacja: przycisk „Zainstaluj jako aplikację” w menu albo ta sama opcja w menu przeglądarki; na iPhonie Udostępnij, potem „Do ekranu początkowego”. Miejsca, które raz się wczytały, działają też bez internetu (`sw.js`).
 - Palenie gumy: gaz i hamulec na postoju, ze skrętem bączki. Punkty dają drift, skoki, palenie gumy i mijanie na styk (`js/punkty.js`).
 - Kierunkowskazy: `Q` i `E`, awaryjne: `X`.
 - Samolot i dron są na liście pojazdów w jeździe swobodnej.

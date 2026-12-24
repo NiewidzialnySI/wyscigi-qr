@@ -125,10 +125,11 @@ body[data-phase=count] aside, body[data-phase=race] aside, body[data-phase=resul
 .telefon #bar { top: calc(6px + env(safe-area-inset-top)); } .telefon #bar button { padding: 10px 12px; font-size: 14px; }
 .telefon .tl { left: calc(12px + env(safe-area-inset-left)); top: 8px; } .telefon .tl .of { font-size: 14px; }
 .telefon .bl { left: calc(12px + env(safe-area-inset-left)); bottom: auto; top: calc(var(--u) * 17); font-size: 15px; }
-.telefon .speed { right: auto; left: 50%; transform: translateX(-50%); bottom: 22px; } .telefon .speed b { font-size: 30px; } .telefon .speed small { font-size: 12px; }
+.telefon .speed { right: auto; left: calc(14px + env(safe-area-inset-left)); bottom: calc(22px + min(46vh, 190px) + env(safe-area-inset-bottom)); } .telefon .speed b { font-size: 30px; } .telefon .speed small { font-size: 12px; }
 .telefon .mini { right: calc(10px + env(safe-area-inset-right)); top: 10px; bottom: auto; width: 30vmin; height: 30vmin; }
 .telefon #map { right: calc(10px + env(safe-area-inset-right)); left: auto; top: 10px; bottom: auto; width: 28vmin; height: auto; transform: none; }
 .telefon .msg { inset: 0 0 30%; font-size: calc(var(--u) * 20); } .telefon .msg.small { font-size: calc(var(--u) * 7); }
+#instaluj { padding: 12px 14px; background: #2e7d59; color: #fff; font-size: inherit; font-weight: 700; } #instalujopis { font-size: .95em; line-height: 1.4; }
 .telefon[data-phase=count] #dotyk, .telefon[data-phase=race] #dotyk { display: block; }
 #dotyk > div { position: fixed; display: grid; place-items: center; touch-action: none; border-radius: 16px; font-weight: 700; font-size: 18px; text-align: center; color: #fff; text-shadow: 0 1px 3px #000a; border: 2px solid #ffffff50; }
 #dkier { left: calc(12px + env(safe-area-inset-left)); bottom: calc(14px + env(safe-area-inset-bottom)); width: min(38vw, 300px); height: min(46vh, 190px); background: #15161c40; }
@@ -138,12 +139,13 @@ body[data-phase=count] aside, body[data-phase=race] aside, body[data-phase=resul
 #dhamulec { right: calc(24px + min(19vw, 130px) + env(safe-area-inset-right)); bottom: calc(14px + env(safe-area-inset-bottom)); width: min(17vw, 115px); height: min(25vh, 96px); background: #a8332899; font-size: 15px !important; }
 #dmoc { right: calc(24px + min(19vw, 130px) + env(safe-area-inset-right)); bottom: calc(26px + min(25vh, 96px) + env(safe-area-inset-bottom)); width: min(17vw, 115px); height: min(18vh, 72px); background: var(--p, #ffc531); color: #15161c !important; text-shadow: none !important; font-size: 16px !important; }
 #dmoc.pusta { background: #15161c50; color: #fff9 !important; }
+#ddrift { right: calc(36px + min(19vw, 130px) + min(17vw, 115px) + env(safe-area-inset-right)); bottom: calc(14px + env(safe-area-inset-bottom)); width: min(15vw, 110px); height: min(25vh, 96px); background: #6b4fc0a0; font-size: 16px !important; }
 #dotyk .on { filter: brightness(1.5); }
 .telefon #credit { font-size: 8px; max-width: 34vw; opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; bottom: 4px; }
 .telefon #planlegend { font-size: 11px; }
 @media (orientation: landscape) { .telefon #tracks { grid-template-columns: repeat(4, 1fr); } .telefon #auta { grid-template-columns: repeat(5, 1fr); } }
 #zrodla { font-size: 13px; color: #c3c0b6; }
-@media (orientation: portrait) { .telefon .speed { left: 14px; transform: none; bottom: calc(24px + min(46vh, 190px) + env(safe-area-inset-bottom)); } }
+@media (orientation: portrait) { .telefon .speed { bottom: calc(110px + min(46vh, 190px) + env(safe-area-inset-bottom)); } }
 /* Pokój do wspólnej jazdy */
 #pokoj { display: grid; gap: 8px; font-size: clamp(15px, 1.05vw, 20px); } #pokoj .opis, #pokojstan, #pokojblad { font-size: .88em; line-height: 1.35; color: #c3c0b6; } #pokoj p:empty { display: none; }
 #pokoj input { font: inherit; width: 100%; min-width: 0; padding: 8px 11px; border-radius: 8px; border: 2px solid #4a4d5a; background: #15161c; color: var(--paper); user-select: text; -webkit-user-select: text; } #pokoj button { padding: 9px 14px; font-size: inherit; }
@@ -175,3 +177,4 @@ body:is([data-phase=lobby], [data-phase=results]) #panel { display: none; }
 .nstrz { grid-row: 1 / 3; width: calc(var(--u) * 8); height: calc(var(--u) * 8); background: #fff; clip-path: polygon(50% 0, 92% 48%, 65% 48%, 65% 100%, 35% 100%, 35% 48%, 8% 48%); rotate: var(--kat, 0rad); } .nstrz[data-typ=cel] { clip-path: circle(38%); background: #35ff62; rotate: none; } .nstrz[data-typ=rondo] { background: #ffd23a; }
 .telefon .nav { top: calc(58px + env(safe-area-inset-top)); --u: 1.05vmin; } .telefon #garaz { width: min(440px, 88vw); } .telefon .mig { width: 16px; height: 14px; } .telefon .bieg { font-size: 24px; }
 #dakcja1, #dakcja2 { bottom: calc(26px + min(25vh, 96px) + min(18vh, 72px) + 12px + env(safe-area-inset-bottom)); width: min(13vw, 92px); height: min(14vh, 56px); background: #15161c90; font-size: 15px !important; } #dakcja2 { right: calc(24px + env(safe-area-inset-right)); } #dakcja1 { right: calc(34px + min(13vw, 92px) + env(safe-area-inset-right)); }
+@media (orientation: portrait) { #ddrift { right: calc(12px + env(safe-area-inset-right)); bottom: calc(26px + min(46vh, 190px) + env(safe-area-inset-bottom)); width: calc(12px + 36vw); height: 72px; } #dakcja1, #dakcja2 { right: auto; bottom: calc(26px + min(46vh, 190px) + env(safe-area-inset-bottom)); } #dakcja1 { left: calc(12px + env(safe-area-inset-left)); } #dakcja2 { left: calc(22px + min(13vw, 92px) + env(safe-area-inset-left)); } }

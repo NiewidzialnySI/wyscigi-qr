@@ -6,6 +6,7 @@ import { podepnij } from './podpowiedz.js';
 import { DOMYSLNY, czytajGaraz } from './garaz.js';
 import { makeGaraz } from './garaz-ui.js';
 import { ZNAKI } from './znaki.js';
+import { instalacja } from './instalacja.js';
 
 const $ = id => document.getElementById(id);
 const code = location.hash.slice(1).toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -17,10 +18,11 @@ const randomId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b 
 // Osobne ID na kartę: po odświeżeniu wracasz do swojego auta, a dwie karty to dwóch graczy.
 const id = (() => { try { return sessionStorage.padId ||= randomId(); } catch { return randomId(); } })();
 
-const input = { steer: 0, gas: false, brake: false, use: false };
+const input = { steer: 0, gas: false, brake: false, use: false, drift: false };
 const garaz = (() => { try { return czytajGaraz(JSON.parse(store.get('garaz') ?? '{}')); } catch { return { ...DOMYSLNY }; } })();
 let mode = 'tilt', conn = null, peer = null, seq = 0, stateSeq = -1, lastState = 0, state = null, playing = false, connecting = false, attempt = 0;
 
+instalacja($('instaluj'), $('instalujopis'));
 $('name').value = store.get('imie') || '';
 if (store.get('tryb') === 'touch') document.querySelector('[value=touch]').checked = true;
 if (!code) {
@@ -127,6 +129,7 @@ function receive(msg) {
   else if (msg.power && !before?.power) navigator.vibrate?.(45);
   $('use').textContent = msg.powerName ?? 'Moc'; $('use').dataset.p = msg.power ?? ''; $('use').classList.toggle('empty', !msg.power);
   { const t = msg.fly ? 'W dół' : msg.wings ? 'Złóż' : 'Hamulec'; if ($('brake').textContent !== t) $('brake').textContent = t; }
+  $('pad').classList.toggle('lata', !!msg.fly);
   if (msg.phase === 'race') note = '';
   document.documentElement.style.setProperty('--me', msg.color);
   $('who').textContent = msg.name;
@@ -140,7 +143,7 @@ function sendInput() {
   if (!conn?.open || !state || state.full) return;
   // Poza wyścigiem wystarczy podtrzymywać obecność.
   if (state.phase !== 'race' && state.phase !== 'count' && seq++ % 10) return;
-  conn.send({ t: 'in', n: seq++, s: Math.round(input.steer * 100) / 100, g: input.gas ? 1 : 0, b: input.brake ? 1 : 0, u: input.use ? 1 : 0 });
+  conn.send({ t: 'in', n: seq++, s: Math.round(input.steer * 100) / 100, g: input.gas ? 1 : 0, b: input.brake ? 1 : 0, u: input.use ? 1 : 0, d: input.drift ? 1 : 0 });
 }
 
 /* ---------- widok ---------- */
@@ -213,7 +216,7 @@ function setSteer(v) {
   $('steer').firstElementChild.style.left = `calc(${50 + v * 50}% - ${42 + v * 42}px)`;
 }
 
-for (const key of ['gas', 'brake', 'use']) {
+for (const key of ['gas', 'brake', 'use', 'drift']) {
   const el = $(key), fingers = new Set();
   const set = () => { input[key] = fingers.size > 0; el.classList.toggle('on', input[key]); };
   el.addEventListener('pointerdown', e => { e.preventDefault(); el.setPointerCapture(e.pointerId); fingers.add(e.pointerId); set(); });
@@ -246,7 +249,7 @@ addEventListener('keyup', onKey(false));
 
 addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { input.gas = input.brake = input.use = false; keys.clear(); }
+  if (document.hidden) { input.gas = input.brake = input.use = input.drift = false; keys.clear(); }
   else if (playing) keepAwake();
 });
 addEventListener('pagehide', () => conn?.open && conn.send({ t: 'bye' }));
