@@ -28,6 +28,15 @@
       <div><h2>Graj telefonem</h2><p id="status" role="status">Tworzę pokój…</p></div>
     </section>
     <ol id="board" aria-label="Gracze"></ol>
+    <section id="pokoj"><h2>Graj z innymi</h2>
+      <label for="imie">Twoja nazwa</label><input id="imie" type="text" maxlength="14" autocomplete="off" placeholder="np. Ola">
+      <div id="pokojbez"><ul id="serwery" aria-label="Serwery"></ul><p id="serwerystan" role="status"></p>
+        <button id="serwernowy" type="button">Załóż własny serwer</button>
+        <details id="nakod"><summary>Prywatny pokój na kod</summary><button id="pokojnowy" type="button">Utwórz pokój</button>
+          <form id="pokojform"><label for="pokojwpis">Albo wpisz kod znajomego</label><input id="pokojwpis" type="text" maxlength="8" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="6 znaków"><button>Dołącz</button></form></details>
+        <p id="pokojblad" role="status"></p></div>
+      <div id="pokojw" hidden><b id="pokojkod"></b><button id="pokojlink" type="button">Wyślij link</button><button id="pokojkoniec" type="button">Wyjdź</button><p id="pokojstan" role="status"></p><ul id="pokojludzie" aria-label="Gracze na serwerze"></ul><div id="czatmenu"></div></div>
+    </section>
     <fieldset id="tryb"><legend>Co robimy?</legend>
       <label><input type="radio" name="tryb" value="wyscig"><span><b>Wyścig</b><small>Okrążenia, moce i boty</small></span></label>
       <label><input type="radio" name="tryb" value="swobodna"><span><b>Jazda swobodna</b><small>Cała Bydgoszcz bez limitu</small></span></label>
@@ -38,13 +47,6 @@
     <fieldset id="pogoda" class="chips"><legend>Pogoda</legend></fieldset>
     <fieldset id="pora" class="chips"><legend>Pora dnia</legend></fieldset>
     <button id="instaluj" type="button" hidden>Zainstaluj jako aplikację</button><p id="instalujopis" role="status" hidden></p>
-    <section id="pokoj"><h2>Graj ze znajomymi</h2>
-      <p class="opis">Każdy gra na swoim telefonie albo komputerze, razem w jeździe swobodnej albo w wyścigu.</p>
-      <label for="imie">Twoje imię</label><input id="imie" type="text" maxlength="14" autocomplete="off" placeholder="np. Ola">
-      <div id="pokojbez"><button id="pokojnowy" type="button">Utwórz pokój</button>
-        <form id="pokojform"><label for="pokojwpis">Albo wpisz kod znajomego</label><input id="pokojwpis" type="text" maxlength="8" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="6 znaków"><button>Dołącz</button></form><p id="pokojblad" role="status"></p></div>
-      <div id="pokojw" hidden><b id="pokojkod"></b><button id="pokojlink" type="button">Wyślij link</button><button id="pokojkoniec" type="button">Wyjdź</button><p id="pokojstan" role="status"></p><ul id="pokojludzie" aria-label="Osoby w pokoju"></ul></div>
-    </section>
     <fieldset id="kierowanie" class="row"><legend>Kierowanie</legend>
       <label><input type="radio" name="kier" value="palec" checked><span>Kciukiem</span></label>
       <label><input type="radio" name="kier" value="tilt"><span>Przechyłem</span></label>
@@ -90,6 +92,7 @@
         <dt><kbd>P</kbd></dt><dd>pogoda: sucho, deszcz, śnieg, gołoledź</dd>
         <dt><kbd>N</kbd></dt><dd>pora dnia</dd>
         <dt><kbd>T</kbd></dt><dd>przenieś pod adres, np. Długa 41</dd>
+        <dt><kbd>Z</kbd></dt><dd>czat na serwerze</dd>
         <dt><kbd>U</kbd></dt><dd>menu ze wszystkimi funkcjami</dd>
         <dt><kbd>H</kbd></dt><dd>pokaż lub schowaj podpowiedzi</dd>
       </dl>
@@ -110,7 +113,11 @@
 <div id="panel" hidden></div>
 <div id="hint" hidden></div>
 <div id="dotyk"><div id="dkier" aria-label="Kierownica"><i></i></div><div id="dakcja1">Bieg −</div><div id="dakcja2">Bieg +</div><div id="ddrift">Drift</div><div id="dhamulec">Hamulec</div><div id="dmoc">Moc</div><div id="dgaz">Gaz</div></div>
+<section id="czat" aria-label="Czat" hidden><ol id="czatlog" role="log"></ol><form id="czatform"><input id="czatpole" type="text" autocomplete="off" placeholder="Napisz do wszystkich" aria-label="Wiadomość na czat"><button>Wyślij</button><button id="czatzamknij" type="button">Zamknij</button></form><p id="czatblad" role="status"></p></section>
+<form id="nowyserwer" class="okno" role="dialog" aria-labelledby="nowytyt" hidden><h2 id="nowytyt">Własny serwer</h2><label for="sernazwa">Nazwa</label><input id="sernazwa" type="text" maxlength="24" autocomplete="off" placeholder="np. Ekipa z Fordonu"><label for="serhaslo">Hasło (puste: każdy może wejść)</label><input id="serhaslo" type="password" maxlength="40" autocomplete="new-password"><p role="status"></p><button class="glowny">Załóż serwer</button><button type="button">Anuluj</button><p class="opis">Serwer działa, dopóki ktoś na nim jest.</p></form>
+<form id="haslobox" class="okno" role="dialog" aria-labelledby="haslotyt" hidden><h2 id="haslotyt"></h2><label for="haslo">Hasło serwera</label><input id="haslo" type="password" maxlength="40" autocomplete="off"><p role="status"></p><button class="glowny">Wejdź</button><button type="button">Anuluj</button></form>
 <div id="loading" role="status">Wczytuję Bydgoszcz…</div>
+<form id="powitanie" role="dialog" aria-modal="true" aria-labelledby="powtyt" hidden><div><h1 id="powtyt">Wyścigi QR</h1><label for="powimie">Jak masz się nazywać w grze?</label><input id="powimie" type="text" maxlength="14" autocomplete="nickname" placeholder="np. Ola"><button>Dalej</button><p>Tę nazwę zobaczą inni gracze. Zmienisz ją w menu.</p></div></form>
 <script src="vendor/peerjs.min.js"></script>
 <script src="vendor/qrcode.js"></script>
 <script type="module" src="js/host.js"></script>

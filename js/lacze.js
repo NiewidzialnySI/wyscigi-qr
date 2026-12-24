@@ -1,5 +1,6 @@
 // Zapasowe łącze przez publiczny serwer MQTT, gdy telefon i ekran są w różnych sieciach i nie widzą się bezpośrednio.
 // Serwer widzi tylko zaszyfrowane dane: klucz powstaje z kodu pokoju, a kod jest wyłącznie w kodzie QR.
+// Gra łączy się ze wszystkimi naraz, więc wystarczy, że działa jeden. Własny serwer MQTT (wss) dopisuje się tu na początku, a te darmowe zostają jako zapas.
 const SERWERY = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
 const enc = new TextEncoder(), dec = new TextDecoder();
 const hex = b => Array.from(new Uint8Array(b), v => v.toString(16).padStart(2, '0')).join('');

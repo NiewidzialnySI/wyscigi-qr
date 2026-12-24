@@ -94,6 +94,8 @@ W jeździe swobodnej moc w trakcie turbo wybija auto, w powietrzu rozkłada skrz
 
 Pokój łączy do 9 urządzeń w jeździe swobodnej albo w wyścigu (`js/ekipa.js`, `grupa` w `js/lacze.js`). Każde urządzenie liczy swoje auta i około 10 razy na sekundę rozsyła ich stan, zaszyfrowany kluczem z kodu pokoju, przez publiczne serwery MQTT. Ruch uliczny i zniszczenia otoczenia każdy ma własne.
 
+Serwery (`js/serwery.js`, `js/serwery-ui.js`): cztery publiczne są na liście zawsze, własny zakłada gracz i może dać mu hasło. To takie same pokoje, tylko z listą: jedna osoba z każdego serwera co 4 s ogłasza jego nazwę i liczbę graczy, a serwer bez ogłoszeń znika po 13 s. Kod serwera na hasło liczy się z hasła (PBKDF2), więc bez niego nie da się czytać czatu ani dołączyć. Na serwerach bez hasła czat jest publiczny. Wiadomości mają limit (5 na 10 s), a każdego gracza można u siebie wyciszyć. `node tools/patrol/serwery.mjs` sprawdza to w trzech oknach gry bez internetu.
+
 Wyścig w pokoju (`js/wspolny.js`): „Start dla wszystkich” wysyła trasę i liczbę okrążeń, każdy ją wczytuje, a odliczanie rusza razem. Miejsca, wyniki, rakiety, olej i zakłócacz działają między urządzeniami. `node tools/patrol/duo.mjs [wyscig|swobodna]` sprawdza to dwoma prawdziwymi oknami gry.
 
 Witryny sklepów (`js/witryny.js`) są narysowane od zera: Stara Mydlarnia, Katarynka, Sweet Factory, Folkstar i Muzeum Mydła według zdjęć ulic Batorego, Mostowej i Długiej z [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Streets_in_Bydgoszcz_by_name), sieci według ich typowych frontów, a pozostałe według branży.
