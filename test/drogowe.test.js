@@ -5,7 +5,7 @@ import { loadRuch } from '../js/ruch.js';
 import { RODZAJE, createTraffic, drogaPod, drogi, loadDrogi } from '../js/ulica.js';
 import { licz, nowePunkty } from '../js/punkty.js'; import { migacz } from '../js/migacz.js';
 const file = f => JSON.parse(readFileSync(new URL(`../miasto/${f}.json`, import.meta.url), 'utf8')), STEP = 1 / 60;
-const b = readFileSync(new URL('../miasto/teren.bin', import.meta.url)); await loadTerrain(async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); await loadRuch(async k => file(k)); await loadDrogi(async () => file('drogi'));
+const b = readFileSync(new URL('../miasto/teren-lekki.bin', import.meta.url)); await loadTerrain(async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); await loadRuch(async k => file(k)); await loadDrogi(async () => file('drogi'));
 const rnd = s => () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
 test('auta stają na znaku stop, ustępują i nie blokują się na zawsze', () => {
   const t = createTraffic(rnd(11)), me = { x: 22276, z: -5935, y: -99, vx: 0, vz: 0, a: 0 }; let stops = 0, bad = 0, held = 0, worst = 0, sig = 0, turns = 0, hits = 0, n = 0;

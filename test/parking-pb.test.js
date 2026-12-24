@@ -6,7 +6,7 @@ import { height, loadTerrain, loadTile } from '../js/miasto.js';
 import { STEP, createCar, createWorld, step } from '../js/sim.js';
 import { KIER, MIEJSCA_PB, PB, SZLABANY, naParkingu, pietro, uvP, wParkingu, xzP } from '../js/parking-pb.js';
 
-await loadTerrain(async () => { const b = readFileSync(new URL('../miasto/teren.bin', import.meta.url)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); });
+await loadTerrain(async () => { const b = readFileSync(new URL('../miasto/teren-lekki.bin', import.meta.url)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); });
 const swiat = () => createWorld(FREE, Infinity, () => 0.5); swiat();
 for (const k of ['-1_0', '0_0']) await loadTile(...k.split('_').map(Number), async q => JSON.parse(readFileSync(new URL(`../miasto/${q}.json`, import.meta.url))));
 const auto = (w, u, v, a, y) => { const [x, z] = xzP(u, v), c = createCar(FREE, 0, null, { x, z, a: KIER + a }); if (y !== undefined) c.y = y; w.cars.push(c); return c; };

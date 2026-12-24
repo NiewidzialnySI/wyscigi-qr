@@ -6,7 +6,7 @@ import { height, loadTerrain, loadTile, touch } from '../js/miasto.js';
 import { STEP, createCar, createWorld, step } from '../js/sim.js';
 import { POL, bezOtworow, obrys, otwor, podZiemia, tunele, wSrodku } from '../js/tunele.js';
 
-await loadTerrain(async () => { const b = readFileSync(new URL('../miasto/teren.bin', import.meta.url)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); });
+await loadTerrain(async () => { const b = readFileSync(new URL('../miasto/teren-lekki.bin', import.meta.url)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); });
 const read = k => JSON.parse(readFileSync(new URL(`../miasto/${k}.json`, import.meta.url)));
 const swiat = () => { const w = createWorld(FREE, Infinity, () => 0.5); return w; };
 { swiat(); const [x, , z] = tunele.box; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) await loadTile(Math.floor(x / 1000) + i, Math.floor(z / 1000) + j, async k => read(k)); }

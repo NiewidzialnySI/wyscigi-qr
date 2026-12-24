@@ -1,6 +1,8 @@
 // Dane całej Bydgoszczy w kaflach 500 m: wczytywanie, kolizje, woda, nazwy ulic. Bez DOM i three.js.
 import { poprawRynek } from './rynek-dane.js';
 import { kafelRonda, naJezdni } from './rondo-dane.js';
+import { mebleKafla } from './meble-dane.js';
+import { podworkaKafla } from './podworka-dane.js';
 import { DODATKI, skoraBudynku } from './galerie-dane.js';
 import { AUTA } from './unilever-dane.js';
 import { tunel, ulozTunele } from './tunele.js';
@@ -55,7 +57,7 @@ function decode(key, d) {
   for (const b of t.builds) if (isRatusz(b.r)) { b.ratusz = true; b.r = Float64Array.from(RATUSZ.wall); }
   const R = random(tx * 7349 + tz * 91193 + 5), o = f(d.o ?? []);
   // Prawdziwe drzewa z pomiaru laserowego. Na skraju miasta pomiar się kończy, tam zostają drzewa ze zdjęć i z map.
-  const real = drzewa?.get(key) ?? [], edge = real.length && [-1, 0, 1].some(a => [-1, 0, 1].some(b => !drzewa.get(`${tx + a}_${tz + b}`)?.length)), cells = new Set(real.map(p => Math.floor(p[0] / 14) * 65536 + Math.floor(p[1] / 14)));
+  const real = drzewa?.get(key) ?? [], edge = real.length && (skraj.has(key) ? skraj.get(key) : [-1, 0, 1].some(a => [-1, 0, 1].some(b => !drzewa.get(`${tx + a}_${tz + b}`)?.length))), cells = new Set(real.map(p => Math.floor(p[0] / 14) * 65536 + Math.floor(p[1] / 14)));
   const old = p => { if (!real.length || (edge && ![-1, 0, 1].some(a => [-1, 0, 1].some(b => cells.has((Math.floor(p[0] / 14) + a) * 65536 + Math.floor(p[1] / 14) + b))))) t.trees.push(p); }; t.trees.push(...real);
   for (let i = 0; i < o.length; i += 2) old([o[i], o[i + 1], 0.7 + R() * 0.5]);
   if (!real.length || edge) for (const p of t.wood) { // las: siatka z rozrzutem
@@ -97,9 +99,11 @@ function decode(key, d) {
 /* ---------- wysokość terenu: siatka co 10 m, każde oczko to dwa trójkąty ---------- */
 export const GRID = 20;
 let ter = null, tx0 = 0, tz0 = 0, tw = 0, th = 0;
-export async function loadTerrain(read = () => fetch(new URL('../miasto/teren.bin', import.meta.url), { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(`Teren: ${r.status}`); return r.arrayBuffer(); })) {
-  if (ter) return; const d = new Int16Array(await new Response(new Blob([await read()]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); [tx0, tz0, tw, th] = d; ter = d.subarray(4);
-  for (let j = 0; j < th; j++) for (let i = 1, o = j * tw; i < tw; i++) ter[o + i] += ter[o + i - 1]; // w pliku są różnice
+export async function loadTerrain(read = () => fetch(new URL('../miasto/teren-lekki.bin', import.meta.url), { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(`Teren: ${r.status}`); return r.arrayBuffer(); })) {
+  if (ter) return; const b = await new Response(new Blob([await read()]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), B = new Uint8Array(b, 8), n = B.length / 2, d = new Int16Array(n); [tx0, tz0, tw, th] = new Int16Array(b, 0, 4);
+  // W pliku są różnice od płaszczyzny przez trzech sąsiadów: najpierw młodsze bajty, potem starsze (tools/kawalki.mjs)
+  for (let j = 0, k = 0; j < th; j++) for (let i = 0, lewo = 0; i < tw; i++, k++) { const u = B[k] | B[n + k] << 8; lewo += u >> 1 ^ -(u & 1); d[k] = lewo + (j ? d[k - tw] : 0); }
+  ter = d;
   ulozTunele(place, height);
 }
 /* ---------- mosty nad ziemią, schody i skocznie ---------- */
@@ -108,13 +112,14 @@ let extra = () => [];
 export const setExtra = f => { extra = f; };
 const things = { spans: [], steps: [], ramps: [] }, spanGrid = new Map(), rampGrid = new Map();
 const cellKey = (x, z) => Math.floor(x / 80) * 65536 + Math.floor(z / 80), store = (m, k, v) => { const l = m.get(k); if (!l) m.set(k, [v]); else if (!l.includes(v)) l.push(v); };
-let drzewa = null;
+let drzewa = null; const skraj = new Map(); // skraj: czy na tym kaflu kończy się pomiar drzew
+const drzewo = (b, at, tx, tz) => { const h = b.getUint8(at + 4) * 0.4, c = b.getUint8(at + 5), r = Math.max(h * 0.13, Math.min(h * 0.3, (c >> 4) || h * 0.17)); return [tx * TILE + b.getUint16(at, true) / 60, tz * TILE + b.getUint16(at + 2, true) / 60, Math.max(0.45, r / 4.6), (c & 15) + 1, h / 17.5]; };
 /** Drzewa z GUGiK (tools/drzewa.py): [x, z, szerokość, rodzaj, wysokość]; rodzaj: 1 liściaste, 2 sosna, 3 świerk, 4 brzoza, 5 dąb, 6 olsza. */
 export async function loadDrzewa(read = () => fetch(new URL('../miasto/drzewa.bin', import.meta.url), { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(`Drzewa: ${r.status}`); return r.arrayBuffer(); })) {
   if (drzewa) return; const b = new DataView(await read()), n = b.getUint32(0, true), m = new Map(); let at = 4 + n * 8;
   for (let i = 0; i < n; i++) {
     const tx = b.getInt16(4 + i * 8, true), tz = b.getInt16(6 + i * 8, true), k = b.getUint32(8 + i * 8, true), l = []; m.set(`${tx}_${tz}`, l);
-    for (let j = 0; j < k; j++, at += 6) { const h = b.getUint8(at + 4) * 0.4, c = b.getUint8(at + 5), r = Math.max(h * 0.13, Math.min(h * 0.3, (c >> 4) || h * 0.17)); l.push([tx * TILE + b.getUint16(at, true) / 60, tz * TILE + b.getUint16(at + 2, true) / 60, Math.max(0.45, r / 4.6), (c & 15) + 1, h / 17.5]); }
+    for (let j = 0; j < k; j++, at += 6) l.push(drzewo(b, at, tx, tz));
   }
   drzewa = m;
 }
@@ -161,14 +166,20 @@ export const grunt = (x, z, y) => tunel(x, z, y) ?? height(x, z);
 const tiles = new Map();
 export const exists = (tx, tz) => KAFLE.has(`${tx}_${tz}`);
 export const tileAt = (x, z) => { const t = tiles.get(keyOf(x, z)); return t && !t.then ? t : null; };
-/** Wczytuje kafel; `read` podmienia się w testach. */
-export function loadTile(tx, tz, read = k => fetch(new URL(`../miasto/${k}.json`, import.meta.url), { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(`Kafel ${k}: ${r.status}`); return r.json(); })) {
+/** Wkłada do pamięci drzewa, podwórka, meble, auta i place jednego kafla; null je zapomina. */
+function dodaj(key, o) {
+  drzewa ??= new Map(); parking ??= {}; place_ ??= {}; podworkaKafla(key, o?.p); mebleKafla(key, o?.m); if (!o) { drzewa.delete(key); skraj.delete(key); delete parking[key]; delete place_[key]; return; }
+  parking[key] = o.a; place_[key] = o.l; skraj.set(key, !!o.s); const s = atob(o.d ?? ''), b = new DataView(Uint8Array.from(s, c => c.charCodeAt(0)).buffer), [tx, tz] = key.split('_').map(Number), l = []; for (let at = 0; at < b.byteLength; at += 6) l.push(drzewo(b, at, tx, tz)); drzewa.set(key, l);
+}
+const plik = k => fetch(new URL(`../miasto/${k}.json`, import.meta.url), { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(`Kafel ${k}: ${r.status}`); return r.json(); }), zDodatkami = new Set();
+/** Wczytuje kafel razem z jego dodatkami (miasto/dodatki); własne `read` w testach daje sam kafel, a dodatki pochodzą wtedy z loadMeble, loadDrzewa itd. */
+export function loadTile(tx, tz, read = k => Promise.all([plik(k), plik('dodatki/' + k)]).then(([d, o]) => { dodaj(k, o); zDodatkami.add(k); return d; })) {
   const k = `${tx}_${tz}`;
   if (!exists(tx, tz)) return Promise.resolve(null);
   if (!tiles.has(k)) tiles.set(k, read(k).then(d => { const t = decode(k, d); tiles.set(k, t); return t; }, e => { tiles.delete(k); throw e; }));
   return Promise.resolve(tiles.get(k));
 }
-export const forget = key => { if (!tiles.get(key)?.then) tiles.delete(key); };
+export const forget = key => { if (tiles.get(key)?.then) return; tiles.delete(key); if (zDodatkami.delete(key)) dodaj(key, null); };
 
 /** Wysokość przeszkód nad ziemią: niższe można przeskoczyć albo przelecieć. */
 const WZROST = { lamp: 13, sign: 6, light: 7, parked: 2.6, fence: 3, hedge: 2.4, rail: 1.4, bench: 1.6, bin: 1.6, bells: 3, bikes: 1.8, rack: 1.8, charger: 3.4, vend: 3.7, post: 2.6, clock: 8.5, bollard: 1.6, board: 10, column: 7.5, gate: 2.2, stop: 5 };

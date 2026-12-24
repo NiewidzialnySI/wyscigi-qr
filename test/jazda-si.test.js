@@ -5,7 +5,7 @@ import { createTraffic, lane, lanes, drogi, loadDrogi, naTorze } from '../js/uli
 import { autopilot, punkt, sledz, wyznacz } from '../js/nawigacja.js';
 import { FREE, TRACKS } from '../js/tracks.js'; import { STEP, createCar, createWorld, step } from '../js/sim.js'; import { auto } from '../js/auta.js';
 const file = f => JSON.parse(readFileSync(new URL(`../miasto/${f}.json`, import.meta.url), 'utf8')), wrap = d => Math.atan2(Math.sin(d), Math.cos(d));
-const b = readFileSync(new URL('../miasto/teren.bin', import.meta.url)); await loadTerrain(async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); await loadThings(async () => file('obiekty')); await loadDrogi(async () => file('drogi'));
+const b = readFileSync(new URL('../miasto/teren-lekki.bin', import.meta.url)); await loadTerrain(async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); await loadThings(async () => file('obiekty')); await loadDrogi(async () => file('drogi'));
 const rnd = s => () => { s = (s * 16807) % 2147483647; return s / 2147483647; }, proc = (a, u) => a.sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(a.length * u))] ?? 0;
 for (const [nazwa, x, z, ziarno] of [['Stary Rynek', 0, 0, 7], ['Rondo Jagiellonów', 1000, -60, 42], ['Unilever', -4500, -2900, 7], ['Fordon', 22276, -5935, 42]]) test(`auta z miasta jadą gładko: ${nazwa}`, t => {
   const T = createTraffic(rnd(ziarno)), me = { x, z, y: -99, vx: 0, vz: 0, a: 0 }, L = new Map(), obr = [], skokObr = [], bok = [], rozjazd = []; let s = 0, stoi = 0, zmiany = 0, nagle = 0;

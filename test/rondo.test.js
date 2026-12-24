@@ -8,7 +8,7 @@ import { ZEJ, tunele, ulozTunele } from '../js/tunele.js';
 import { loadDrogi, drogi } from '../js/ulica.js';
 
 await loadDrogi(async () => JSON.parse(readFileSync(new URL('../miasto/drogi.json', import.meta.url))));
-await loadTerrain(async () => { const b = readFileSync(new URL('../miasto/teren.bin', import.meta.url)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); }); ulozTunele(place, height);
+await loadTerrain(async () => { const b = readFileSync(new URL('../miasto/teren-lekki.bin', import.meta.url)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); }); ulozTunele(place, height);
 const srodek = q => q.reduce((s, p) => [s[0] + p[0] / q.length, s[1] + p[1] / q.length], [0, 0]);
 test('oznakowanie leży na jezdni i zastępuje linie z ogólnych danych', () => {
   const l = linieRonda(); assert.ok(l.length > 400); let poza = 0; for (const q of l) { const [x, z] = srodek(q); if (x > 895 && z > -388 && !naJezdni(x, z)) { poza++; if (Math.hypot(x - 1011.7, z + 272) < 80) assert.fail(`linia poza jezdnią ${x.toFixed(0)},${z.toFixed(0)}`); } } assert.ok(poza < 6, `${poza} poza jezdnią`);

@@ -1,6 +1,8 @@
 // Cmentarze, place zabaw, boiska, działki i podwórka (dane: tools/podworka.py) oraz ich kształt do zderzeń. Bez DOM i three.js.
 let store = null; const ready = new Map();
 export async function loadPodworka(read = () => fetch(new URL('../miasto/podworka.json', import.meta.url), { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(`Podwórka: ${r.status}`); return r.json(); })) { store ??= await read(); }
+/** Dane jednego kafla z kawałka miasta (tools/kawalki.mjs); null zapomina kafel. */
+export function podworkaKafla(key, d) { store ??= {}; if (d) store[key] = d; else delete store[key]; }
 export const GROB = 3.2; // odstęp między grobami w rzędzie
 /** Zawartość kafla: groby rozwinięte z rzędów, nawierzchnie i przedmioty. */
 export function podworka(key) {

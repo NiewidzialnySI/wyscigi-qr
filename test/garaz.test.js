@@ -10,7 +10,7 @@ import { STEP, createCar, createWorld, step } from '../js/sim.js';
 import { akcja, rozwal } from '../js/burzenie.js';
 
 const read = k => JSON.parse(readFileSync(new URL(`../miasto/${k}.json`, import.meta.url)));
-{ const b = readFileSync(new URL('../miasto/teren.bin', import.meta.url)); await loadTerrain(async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); await loadThings(async () => read('obiekty')); for (let i = -1; i < 1; i++) for (let j = -1; j < 1; j++) await loadTile(i, j, async k => read(k)); }
+{ const b = readFileSync(new URL('../miasto/teren-lekki.bin', import.meta.url)); await loadTerrain(async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); await loadThings(async () => read('obiekty')); for (let i = -1; i < 1; i++) for (let j = -1; j < 1; j++) await loadTile(i, j, async k => read(k)); }
 const swiat = (id = 'sedan') => { const w = createWorld(FREE, 1, () => 0.5), c = createCar(FREE, 0, null, { x: -20, z: 110, a: 0 }), a = AUTA.find(q => q.id === id); w.cars.push(c); Object.assign(c, { spec: a.spec, skala: SKALA, x: -20, z: 110, a: 0, vx: 0, vz: 0, y: height(-20, 110) }); return [w, c]; };
 const jedz = (w, input, t) => { for (let i = 0; i < t / STEP; i++) step(w, new Map([[0, input]])); return w.cars[0]; };
 
