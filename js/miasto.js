@@ -1,5 +1,6 @@
 // Dane całej Bydgoszczy w kaflach 500 m: wczytywanie, kolizje, woda, nazwy ulic. Bez DOM i three.js.
 import { poprawRynek } from './rynek-dane.js';
+import { kafelRonda, naJezdni } from './rondo-dane.js';
 import { DODATKI, skoraBudynku } from './galerie-dane.js';
 import { AUTA } from './unilever-dane.js';
 import { tunel, ulozTunele } from './tunele.js';
@@ -39,12 +40,15 @@ const box = r => { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (let i = 0; i <
 const inPolys = (list, x, z) => list.some(p => { const b = p.box ??= box(p[0]); return x >= b[0] && x <= b[1] && z >= b[2] && z <= b[3] && inPoly(p, x, z); });
 const random = s => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
+/** Końce mostów, na których dane stawiają poręcz w poprzek jezdni (środki tych odcinków). */
+const WJAZDY = [[-15718, -5365.5], [-738.5, -767], [-936, -1726], [-6336, -2188.5], [-6345, -2180.5], [15406.5, 2545], [15417.5, 2557.5], [2335, 233.8]];
+const bezZapor = lista => lista.flatMap(l => { const o = [[l[0], l[1]]]; for (let i = 0; i + 3 < l.length; i += 2) { const x = (l[i] + l[i + 2]) / 2, z = (l[i + 1] + l[i + 3]) / 2; if (WJAZDY.some(p => Math.hypot(p[0] - x, p[1] - z) < 1.6)) o.push([l[i + 2], l[i + 3]]); else o.at(-1).push(l[i + 2], l[i + 3]); } return o.filter(q => q.length > 2).map(q => Float64Array.from(q)); });
 /** Zamienia zapis kafla (decymetry względem rogu) na jednostki świata i dokłada drzewa, latarnie i auta. */
 function decode(key, d) {
   const [tx, tz] = key.split('_').map(Number), ox = tx * TILE, oz = tz * TILE, q = K / 10;
   const f = r => { const o = new Float64Array(r.length); for (let i = 0; i < r.length; i += 2) { o[i] = r[i] * q + ox; o[i + 1] = r[i + 1] * q + oz; } return o; };
   const P = k => (d[k] ?? []).map(p => p.map(f)), L = k => (d[k] ?? []).map(f);
-  const t = { key, tx, tz, ox, oz, land: P('l'), water: P('w'), green: P('g'), wood: P('f'), asphalt: P('a'), cobble: P('c'), kostka: P('k'), paths: P('p'), walk: P('s'), deck: P('m'), quay: L('q'), rail: L('e'), dash: L('d'), tram: L('t'), train: L('r'),
+  const t = { key, tx, tz, ox, oz, land: P('l'), water: P('w'), green: P('g'), wood: P('f'), asphalt: P('a'), cobble: P('c'), kostka: P('k'), paths: P('p'), walk: P('s'), deck: P('m'), quay: L('q'), rail: bezZapor(L('e')), dash: L('d'), tram: L('t'), train: L('r'),
     zebra: (d.z ?? []).map(([x, z, a, w]) => [x * q + ox, z * q + oz, a, w * q]), names: (d.n ?? []).map(([n, w, l]) => ({ name: ULICE[n], w: w * q, l: f(l) })),
     builds: (d.b ?? []).map(([h, kind, roof, r, tint, parts, orto]) => ({ orto: orto === 1 || orto === 3, tint: tint < 0 ? undefined : tint, parts: parts?.map(p => { const o = []; for (let i = 0; i < p.length; i += 3) o.push([p[i] * q + ox, p[i + 1] * q + oz, p[i + 2] * q]); return o; }), h: h * q, kind, roof: roof ? f(roof) : null, r: f(r) })), trees: [], lamps: [], parked: [] };
   if (zburzone.size) t.builds = t.builds.filter(b => !zburzone.has(idBudynku(b))); t.builds.forEach(skoraBudynku);
@@ -78,6 +82,7 @@ function decode(key, d) {
   const mury = poprawRynek(t);
   // Siatka przeszkód: ściany jako odcinki, pnie i auta jako koła
   const grid = t.grid = new Map(), put = (x, z, v) => { const k = Math.floor(x / CELL) * 65536 + Math.floor(z / CELL); grid.has(k) ? grid.get(k).push(v) : grid.set(k, [v]); };
+  if (kafelRonda(tx, tz)) for (const k of ['trees', 'lamps']) t[k] = t[k].filter(p => !naJezdni(p[0], p[1])); // jezdnia ronda jest szersza niż w danych
   t.trees.forEach(p => put(p[0], p[1], Object.assign([p[0], p[1], 0.7], { h: 18 * (p[4] ?? p[2]), kind: 'tree', p }))); t.lamps.forEach(p => put(p[0], p[1], Object.assign([p[0], p[1], 0.35], { kind: 'lamp', p }))); // `kind`: to da się rozbić
   t.parked.forEach(p => { const all = []; for (const e of [-2.7, 0, 2.7]) { const x = p[0] + Math.cos(p[2]) * e, z = p[1] + Math.sin(p[2]) * e; const o = Object.assign([x, z, 1.8], { kind: 'parked', p, all }); all.push(o); put(x, z, o); } });
   extra(key).forEach(p => put(p[0], p[1], p));
@@ -167,26 +172,72 @@ export const forget = key => { if (!tiles.get(key)?.then) tiles.delete(key); };
 
 /** Wysokość przeszkód nad ziemią: niższe można przeskoczyć albo przelecieć. */
 const WZROST = { lamp: 13, sign: 6, light: 7, parked: 2.6, fence: 3, hedge: 2.4, rail: 1.4, bench: 1.6, bin: 1.6, bells: 3, bikes: 1.8, rack: 1.8, charger: 3.4, vend: 3.7, post: 2.6, clock: 8.5, bollard: 1.6, board: 10, column: 7.5, gate: 2.2, stop: 5 };
+/** Bryła budynku taka, jaką rysuje city.js: połacie [obrys, x, z, y, spadek x, spadek z] i pionowe ściany pod ich brzegami [ax, az, ya, bx, bz, yb]. Liczona dopiero, gdy ktoś jest nad dachem. */
+function bryla(q) {
+  if (q.bryla) return q.bryla; let s = 0; for (let i = 0; i < q.r.length; i += 2) s += height(q.r[i], q.r[i + 1]); const base = q.base ??= s / (q.r.length / 2), pol = [], sc = [], edges = new Map();
+  const polac = (p, up = base) => { // płaszczyzna przez środek obrysu
+    let nx = 0, ny = 0, nz = 0, x = 0, y = 0, z = 0; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const a = p[j], b = p[i]; nx += (a[2] - b[2]) * (a[1] + b[1]); ny += (a[1] - b[1]) * (a[0] + b[0]); nz += (a[0] - b[0]) * (a[2] + b[2]); x += b[0] / p.length; y += b[2] / p.length; z += b[1] / p.length; }
+    if (Math.abs(ny) < 0.05 * Math.hypot(nx, ny, nz) || Math.abs(ny) < 0.1) return; const r = p.flatMap(v => [v[0], v[1]]); pol.push({ r, box: box(r), x, z, y: up + y, gx: -nx / ny, gz: -nz / ny });
+  };
+  const mur = (ax, az, ya, bx, bz, yb) => sc.push([ax, az, ya, bx, bz, yb]), blok = (x, z, a, w, y) => { const c = Math.cos(a) * w / 2, d = Math.sin(a) * w / 2, r = [[x - c + d, z - d - c], [x + c + d, z + d - c], [x + c - d, z + d + c], [x - c - d, z - d + c]]; polac(r.map(v => [...v, y])); r.forEach((v, i) => { const u = r[(i + 1) % 4]; mur(v[0], v[1], base + y, u[0], u[1], base + y); }); };
+  if (q.parts) {
+    const id = (a, b) => { const p = a.join(), r = b.join(); return p < r ? p + '|' + r : r + '|' + p; }, each = f => { for (const p of q.parts) for (let i = 0; i < p.length; i++) f(p[i], p[(i + 1) % p.length]); };
+    q.parts.forEach(p => polac(p)); each((a, b) => { const k = id(a, b); edges.set(k, (edges.get(k) ?? 0) + 1); }); each((a, b) => { if (edges.get(id(a, b)) === 1) mur(a[0], a[1], base + a[2], b[0], b[1], base + b[2]); });
+  } else {
+    const h = base + q.h; pol.push({ r: q.r, box: q.box, x: 0, z: 0, y: h, gx: 0, gz: 0 }); for (let i = 0, j = q.r.length - 2; i < q.r.length; j = i, i += 2) if (!(q.brama && q.r[j] === -12.4 && q.r[i] === -18.6)) mur(q.r[j], q.r[j + 1], h, q.r[i], q.r[i + 1], h);
+    if (q.roof) { // dach dwuspadowy, na kościele jeszcze wieża
+      let r = [0, 2, 4, 6].map(i => [q.roof[i], q.roof[i + 1]]); const len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]); if (len(r[0], r[1]) < len(r[1], r[2])) r = [r[1], r[2], r[3], r[0]];
+      const L = len(r[0], r[1]), D = len(r[1], r[2]), a = Math.atan2(r[1][1] - r[0][1], r[1][0] - r[0][0]), mx = (r[0][0] + r[2][0]) / 2, mz = (r[0][1] + r[2][1]) / 2, up = Math.min(D / 2 * (q.kind === 4 ? 1.5 : q.kind === 5 ? 1.1 : 0.75), q.kind === 4 ? 26 : 13), c = Math.cos(a), d = Math.sin(a), at = (u, v, y) => [mx + c * u - d * v, mz + d * u + c * v, y];
+      for (const e of [1, -1]) { polac([at(-L / 2, D / 2 * e, q.h), at(L / 2, D / 2 * e, q.h), at(L / 2, 0, q.h + up), at(-L / 2, 0, q.h + up)]); for (const f of [1, -1]) { const k = at(L / 2 * e, D / 2 * f), g = at(L / 2 * e, 0); mur(k[0], k[1], h, g[0], g[1], h + up); } }
+      if (q.kind === 4 && L > 24) { const w = Math.min(D * 0.5, 13), e = Math.abs(Math.round(q.r[0] * 7 + q.r[1] * 13)) % 2 ? 1 : -1, p = at((L / 2 - w * 0.35) * e, 0); blok(p[0], p[1], a, w, q.h + up + w * 1.1); }
+    }
+  }
+  return q.bryla = { pol, sc };
+}
+const naBryle = (q, x, z) => { let best = null; for (const p of bryla(q).pol) { if (x < p.box[0] || x > p.box[1] || z < p.box[2] || z > p.box[3] || !inRing(p.r, x, z)) continue; const y = p.y + p.gx * (x - p.x) + p.gz * (z - p.z); if (!best || y > best.y) best = { y, gx: p.gx, gz: p.gz, b: q }; } return best; };
 /** Dach budynku w punkcie (wysokość bezwzględna) albo null. */
 export function roof(x, z) {
   let top = null; const seen = new Set();
   for (const [a, b] of [[0, 0], [150, 0], [-150, 0], [0, 150], [0, -150]]) { const t = tileAt(x + a, z + b); if (!t || seen.has(t)) continue; seen.add(t);
-    for (const q of t.builds) {
-      if (x <= q.box[0] || x >= q.box[1] || z <= q.box[2] || z >= q.box[3] || !inRing(q.r, x, z)) continue; if (q.base === undefined) { let s = 0; for (let i = 0; i < q.r.length; i += 2) s += height(q.r[i], q.r[i + 1]); q.base = s / (q.r.length / 2); } let y = q.parts ? 0 : q.h;
-      for (const p of q.parts ?? []) { let c = false, nx = 0, ny = 0, nz = 0; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const a = p[j], b = p[i]; if (b[1] > z !== a[1] > z && x < (a[0] - b[0]) * (z - b[1]) / (a[1] - b[1]) + b[0]) c = !c; nx += (a[2] - b[2]) * (a[1] + b[1]); ny += (a[1] - b[1]) * (a[0] + b[0]); nz += (a[0] - b[0]) * (a[2] + b[2]); } if (c && Math.abs(ny) > 0.2) y = Math.max(y, p[0][2] - (nx * (x - p[0][0]) + nz * (z - p[0][1])) / ny); }
-      top = Math.max(top ?? -1e9, q.base + Math.min(q.h + 14, y || q.h));
-    } }
+    for (const q of t.builds) if (x > q.box[0] && x < q.box[1] && z > q.box[2] && z < q.box[3] && inRing(q.r, x, z)) top = Math.max(top ?? -1e9, naBryle(q, x, z)?.y ?? q.base + q.h);
+  }
   return top;
 }
-/** Najgłębsze zetknięcie koła z przeszkodą: kierunek wypchnięcia i głębokość. `up` to wysokość nad ziemią. */
-export function touch(x, z, r, up = 0) {
+/** Prostokąt domu razem z połaciami: te bywają szersze niż obrys z mapy. */
+const zasieg = q => { const b = [...q.box]; for (const p of q.parts ?? []) for (const v of p) { b[0] = Math.min(b[0], v[0]); b[1] = Math.max(b[1], v[0]); b[2] = Math.min(b[2], v[1]); b[3] = Math.max(b[3], v[1]); } return b; };
+/** Budynki w pobliżu punktu; lista dla dach() i scianaDachu(), żeby nie szukać ich przy każdym kole. */
+export function domyPrzy(x, z, r) {
+  const l = [], seen = new Set(); for (const e of [-160, 0, 160]) for (const f of [-160, 0, 160]) { const t = tileAt(x + e, z + f); if (!t || seen.has(t)) continue; seen.add(t); for (const q of t.builds) { const b = q.zasieg ??= zasieg(q); if (x > b[0] - r && x < b[1] + r && z > b[2] - r && z < b[3] + r) l.push(q); } } return l;
+}
+/** Połać pod punktem: wysokość i spadek { y, gx, gz, b } albo null. `szpara`: wąskie szczeliny między bryłami przykrywa niższy z sąsiednich brzegów. */
+export function dach(domy, x, z, szpara = 0) {
+  let best = null; for (const q of domy) { const p = naBryle(q, x, z); if (p && (!best || p.y > best.y)) best = p; } if (best || !szpara) return best;
+  for (const q of domy) for (const s of bryla(q).sc) { const dx = s[3] - s[0], dz = s[4] - s[1], u = Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / (dx * dx + dz * dz || 1))), ex = x - s[0] - dx * u, ez = z - s[1] - dz * u, d = Math.hypot(ex, ez); if (d > szpara || (best && s[2] + (s[5] - s[2]) * u >= best.y) || (d > 1e-6 && !dach(domy, x + ex / d * szpara, z + ez / d * szpara))) continue; const y = s[2] + (s[5] - s[2]) * u; if (!best || y < best.y) best = { y, gx: 0, gz: 0, b: q }; }
+  return best;
+}
+/** Uskok, na który auto jeszcze wjedzie; wyższy brzeg dachu jest ścianą. */
+export const USKOK = 1.2;
+/** Zetknięcie koła na wysokości y ze ścianą sterczącą ponad auto. Punkt pod dachem jest wypychany na zewnątrz. */
+export function scianaDachu(domy, x, z, r, y) {
+  let best = null, far = 1e9; const nad = dach(domy, x, z), pod = !!nad && nad.y > y + USKOK + r * Math.hypot(nad.gx, nad.gz) + 1.5;
+  for (const q of domy) for (const s of bryla(q).sc) {
+    const lim = pod ? 30 : r; if (Math.min(s[0], s[3]) > x + lim || Math.max(s[0], s[3]) < x - lim || Math.min(s[1], s[4]) > z + lim || Math.max(s[1], s[4]) < z - lim) continue;
+    const ex = s[3] - s[0], ez = s[4] - s[1], u = Math.max(0, Math.min(1, ((x - s[0]) * ex + (z - s[1]) * ez) / (ex * ex + ez * ez || 1))), px = s[0] + ex * u, pz = s[1] + ez * u, dx = x - px, dz = z - pz, d = Math.hypot(dx, dz), top = s[2] + (s[5] - s[2]) * u; if (d >= lim || d >= far || top <= y + USKOK) continue;
+    const k = d > 1e-6 ? 0.15 / d : 0, tu = dach(domy, px + dx * k * (pod ? -1 : 1), pz + dz * k * (pod ? -1 : 1)); // dach tuż po naszej stronie ściany: po równym wjeżdżamy dalej
+    if (pod ? tu && tu.y > y + USKOK : tu && top <= Math.max(y, tu.y < y + 1.5 + r * 1.6 ? tu.y : y) + USKOK) continue;
+    far = d; best = pod ? { deep: d + r, nx: d ? -dx / d : 1, nz: d ? -dz / d : 0, o: { dom: q } } : { deep: r - d, nx: d ? dx / d : 1, nz: d ? dz / d : 0, o: { dom: q } };
+  }
+  return best;
+}
+/** Najgłębsze zetknięcie koła z przeszkodą: kierunek wypchnięcia i głębokość. `up` to wysokość nad ziemią, `bez`: pomija ściany domów (nad dachami liczy je scianaDachu). */
+export function touch(x, z, r, up = 0, bez = false) {
   let best = null;
   const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
   // Budynek należy do jednego kafla, ale może wystawać na sąsiedni, więc przy granicy pytamy też sąsiadów
   const near = new Set(); for (const e of [-160, 0, 160]) for (const f of [-160, 0, 160]) { const t = tileAt(x + e, z + f); if (t) near.add(t); }
   for (const t of near) for (let i = cx - 1; i <= cx + 1; i++) for (let j = cz - 1; j <= cz + 1; j++) {
     for (const o of t.grid.get(i * 65536 + j) ?? []) {
-      if (o.gone || (up > 1.2 && up > (o.h ?? WZROST[o.kind] ?? 4.5))) continue;
+      if (o.gone || (bez && o.dom) || (up > 1.2 && up > (o.h ?? WZROST[o.kind] ?? 4.5))) continue;
       let px = o[0], pz = o[1], rr = r;
       if (o.length === 4) { const dx = o[2] - px, dz = o[3] - pz, u = Math.max(0, Math.min(1, ((x - px) * dx + (z - pz) * dz) / (dx * dx + dz * dz || 1))); px += dx * u; pz += dz * u; } else rr += o[2];
       const dx = x - px, dz = z - pz, d = Math.hypot(dx, dz), deep = rr - d;
@@ -197,17 +248,18 @@ export function touch(x, z, r, up = 0) {
 }
 export const inBuilding = (x, z) => { for (const [a, b] of [[0, 0], [60, 0], [-60, 0], [0, 60], [0, -60]]) { const t = tileAt(x + a, z + b); if (t?.builds.some(q => x > q.box[0] && x < q.box[1] && z > q.box[2] && z < q.box[3] && inRing(q.r, x, z))) return true; } return false; };
 /** Czy na odcinku drogi auta stoi ściana (`h` mają tylko ściany budynków). Zwraca ułamek drogi do ściany albo null. */
-export function wallOn(ax, az, bx, bz, up = 0) {
+export function wallOn(ax, az, bx, bz, up = 0, bez = false) {
   let best = null; const near = new Set(); for (const e of [-160, 0, 160]) for (const f of [-160, 0, 160]) { const t = tileAt(bx + e, bz + f); if (t) near.add(t); } const cx = Math.floor(bx / CELL), cz = Math.floor(bz / CELL), dx = bx - ax, dz = bz - az;
   for (const t of near) for (let i = cx - 1; i <= cx + 1; i++) for (let j = cz - 1; j <= cz + 1; j++) for (const o of t.grid.get(i * 65536 + j) ?? []) {
-    if (o.length !== 4 || o.kind || o.gone || (up > 1.2 && up > (o.h ?? 4.5))) continue; const ex = o[2] - o[0], ez = o[3] - o[1], k = dx * ez - dz * ex; if (Math.abs(k) < 1e-9) continue;
+    if (o.length !== 4 || o.kind || o.gone || (bez && o.dom) || (up > 1.2 && up > (o.h ?? 4.5))) continue; const ex = o[2] - o[0], ez = o[3] - o[1], k = dx * ez - dz * ex; if (Math.abs(k) < 1e-9) continue;
     const u = ((o[0] - ax) * ez - (o[1] - az) * ex) / k, v = ((o[0] - ax) * dz - (o[1] - az) * dx) / k; if (u >= 0 && u <= 1 && v >= 0 && v <= 1 && (best === null || u < best)) best = u;
   }
   return best;
 }
 /** Najbliższe miejsce poza budynkiem albo null. */
 export function wayOut(x, z) { for (let r = 2; r < 60; r += 2) for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, X = x + Math.cos(a) * r, Z = z + Math.sin(a) * r; if (!inBuilding(X, Z) && !touch(X, Z, 1.9) && !inWater(X, Z)) return [X, Z]; } return null; }
-export const inWater = (x, z) => { const t = tileAt(x, z); return !!t && inPolys(t.water, x, z) && !inPolys(t.deck, x, z); };
+/** Woda także metr dookoła: między płytą mostu a brzegiem bywają w danych szczeliny szerokości kilku centymetrów. */
+export const inWater = (x, z) => { const t = tileAt(x, z); return !!t && inPolys(t.water, x, z) && [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].every(([a, b]) => inPolys(t.water, x + a, z + b) && !inPolys(t.deck, x + a, z + b)); };
 let field = null;
 /** Lotnisko sięga poza kafle miasta: w tym prostokącie też wolno jeździć. */
 export const setField = b => { field = b; };

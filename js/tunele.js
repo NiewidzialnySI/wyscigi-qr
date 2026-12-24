@@ -14,7 +14,7 @@ const ZEJSCIA = [
   [[53.123053, 18.007182], [53.12319, 18.007195]], [[53.123848, 18.007165], [53.123802, 18.00734]], [[53.123334, 18.006961], [53.123259, 18.007115]], [[53.123511, 18.007179], [53.123482, 18.007373]], [[53.12386, 18.007613], [53.123786, 18.007472]],
   [[53.123644, 18.007236], [53.123615, 18.007429]], [[53.12295, 18.008153], [53.12306, 18.008235]], [[53.123129, 18.008597], [53.123115, 18.008417]], [[53.123822, 18.008638], [53.123716, 18.008592]], [[53.123599, 18.0088], [53.123656, 18.008645]],
 ];
-export const POL = 4.2, ZEJ = 3.3, SUFIT = 5.8, GLEB = 8.6; // połowa szerokości korytarza i zejścia, wysokość wnętrza, głębokość podłogi
+export const POL = 5, ZEJ = 4.6, SUFIT = 5.8, GLEB = 8.6; // połowa szerokości korytarza i zejścia, wysokość wnętrza, głębokość podłogi
 const T = { odc: [], zej: [], podloga: 0, box: null, czynne: false };
 /** Przelicza dane na jednostki gry. `place(szer, dł)` i `height(x, z)` podaje miasto.js. */
 export function ulozTunele(place, height) {

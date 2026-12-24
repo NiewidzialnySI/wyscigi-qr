@@ -1,5 +1,6 @@
 // Oznakowanie poziome liczone z sieci ulic: pasy, linie krawędziowe, linie zatrzymania i strzałki. Bez DOM i three.js.
 import { drogi } from './ulica.js';
+import { linieRonda, obwod, wWezle } from './rondo-dane.js';
 const T = 1000, wrap = d => Math.atan2(Math.sin(d), Math.cos(d));
 let index = null;
 const lanesOf = e => Math.max(1, Math.round((e.one ? e.w : e.w / 2) / 6.8));
@@ -21,14 +22,15 @@ const ARROW = { prosto: [[[-3, -0.16], [1.6, -0.16], [1.6, 0.16], [-3, 0.16]], [
 /** Wypukłe wielokąty do namalowania na jezdni w danym kaflu. */
 export function linie(tx, tz) {
   if (!drogi()) return null; if (!index) { for (const e of drogi().edges) for (const n of [e.a, e.b]) near.has(n) ? near.get(n).push(e.id) : near.set(n, [e.id]); build(); }
-  const out = [], put = q => { const x = q.reduce((s, p) => s + p[0], 0) / q.length, z = q.reduce((s, p) => s + p[1], 0) / q.length; if (Math.floor(x / T) === tx && Math.floor(z / T) === tz) out.push(q); };
+  const out = [], put = q => { const x = q.reduce((s, p) => s + p[0], 0) / q.length, z = q.reduce((s, p) => s + p[1], 0) / q.length; if (Math.floor(x / T) === tx && Math.floor(z / T) === tz && (wlasne || !wWezle(x, z))) out.push(q); }; let wlasne = false; // węzeł ma własne linie
+ 
   const strip = (e, off, w, s0, s1, dash = 0, hole = 0) => {
     const cuts = [0]; for (let i = 1; i < e.p.length; i++) cuts.push(cuts[i - 1] + Math.hypot(e.p[i][0] - e.p[i - 1][0], e.p[i][1] - e.p[i - 1][1]));
     const piece = (a, b) => { const l = [a, ...cuts.filter(c => c > a + 0.1 && c < b - 0.1), b]; for (let i = 1; i < l.length; i++) for (let u = l[i - 1]; u < l[i] - 0.01; u += 60) { const v = Math.min(l[i], u + 60), m = 0.02, A = at(e, u + m, off - w / 2), B = at(e, v - m, off - w / 2), C = at(e, v - m, off + w / 2), D = at(e, u + m, off + w / 2); put([A, B, C, D].map(p => [p[0], p[1]])); } };
     if (!dash) { if (s1 > s0 + 0.5) piece(s0, s1); return; } for (let s = s0; s < s1 - dash * 0.4; s += dash + hole) piece(s, Math.min(s1, s + dash));
   };
   for (const e of index.get(`${tx}_${tz}`) ?? []) {
-    const n = lanesOf(e), H = e.w / 2, g0 = gap(e, e.a), g1 = gap(e, e.b), a = g0, b = e.len - g1; if (b - a < 6) continue; const big = e.w > 13.5 || (e.one && e.w >= 14);
+    if (obwod(e)) continue; const n = lanesOf(e), H = e.w / 2, g0 = gap(e, e.a), g1 = gap(e, e.b), a = g0, b = e.len - g1; if (b - a < 6) continue; const big = e.w > 13.5 || (e.one && e.w >= 14);
     const stop = d => e.lights.filter(l => l[1] === d).map(l => (d > 0 ? l[0] : e.len - l[0])).sort((p, q) => (d > 0 ? q - p : p - q))[0]; // światła dla tego kierunku, miejsce liczone od początku odcinka
     const ends = [1, ...(e.one ? [] : [-1])].map(d => [d, stop(d)]).filter(v => v[1] !== undefined);
     const solid = d => { const v = ends.find(q => q[0] === d); return !v ? [a, b, null] : d > 0 ? [a, Math.max(a, v[1] - 34), v[1] - 3] : [Math.min(b, v[1] + 34), b, v[1] + 3]; };
@@ -51,5 +53,6 @@ export function linie(tx, tz) {
       }
     }
   }
+  wlasne = true; for (const q of linieRonda()) put(q);
   return out;
 }

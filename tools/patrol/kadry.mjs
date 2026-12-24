@@ -1,0 +1,10 @@
+// Kilka ujęć w jednej sesji: node tools/patrol/kadry.mjs katalog/nazwa "x,z" "x,y,z>x,y,z" "…"   (y liczone od gruntu; „p” przed y: od podłogi przejścia podziemnego)
+import { chromium } from 'playwright-core'; import { serwer } from './serwer.mjs';
+const [plik, start, ...kadry] = process.argv.slice(2), s = await serwer('.'), b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
+try {
+  const p = await b.newPage({ viewport: { width: 1000, height: 562 } }); p.setDefaultTimeout(150000); p.on('pageerror', e => console.log('BŁĄD', e.stack.slice(0, 400))); p.on('console', m => m.type() === 'error' && console.log('KONSOLA', m.text().slice(0, 300)));
+  await p.goto(`${s.url}/index.html`); await p.waitForFunction(() => window.gra && document.getElementById('loading').hidden); await p.evaluate(() => { gra.view.adapt = () => {}; document.querySelector('[name=tryb][value=swobodna]').click(); });
+  await p.waitForTimeout(400); await p.waitForFunction(() => document.getElementById('loading').hidden && !document.getElementById('go').disabled); await p.click('#go'); await p.waitForFunction(() => document.body.dataset.phase === 'race');
+  await p.addStyleTag({ content: '#hud,#keys,#bar,#map,#credit{opacity:0!important}' }); const [x, z] = start.split(',').map(Number); await p.evaluate(async ([x, z]) => { const { moveTo } = await import('./js/sim.js'); await gra.swiat().ready?.([[x, z]], 330); moveTo(gra.gracze()[0].car, { x, z, a: 0 }); }, [x, z]);
+  for (const [i, k] of kadry.entries()) { await p.evaluate(async k => { const M = await import('./js/miasto.js'), T = await import('./js/tunele.js'); gra.kamera(k.split('>').map(q => { const [x, y, z] = q.split(','); return [+x, y[0] === 'p' ? T.tunele.podloga + +y.slice(1) : M.height(+x, +z) + +y, +z]; })); }, k); await p.waitForTimeout(i ? 1800 : 9000); await p.screenshot({ path: `${plik}${i}.jpg`, type: 'jpeg', quality: 82 }); console.log(`${plik}${i}.jpg`); }
+} finally { await b.close(); s.stop(); }

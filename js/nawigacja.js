@@ -1,6 +1,6 @@
 // Nawigacja po Bydgoszczy: trasa po prawdziwych ulicach, wskazówki i autopilot, który sam ją przejeżdża. Bez DOM i three.js.
 import { bridge, height, inWater, street, touch } from './miasto.js';
-import { czerwone, drogi, lane, lanes } from './ulica.js';
+import { czerwone, dolacz, domknij, drogi, lane, lanes, nowyTor } from './ulica.js';
 import { strike } from './ruch.js';
 
 const wrap = d => Math.atan2(Math.sin(d), Math.cos(d)), C = 200, key = (i, j) => i * 65536 + j;
@@ -54,35 +54,37 @@ export function trasaOdAuta(c, cel, G = 2.6) {
   const t = wyznacz({ x: c.x + L.at(-1)[0] * G, z: c.z + L.at(-1)[1] * G }, cel); if (!t) return null; const n0 = t.pts.findIndex(p => p[2] >= 7), P = t.pts[Math.max(0, n0)];
   const wprost = (a, b) => { const m = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * 2); for (let u = 1; u < m; u++) if (!ok(Math.round(a[0] + (b[0] - a[0]) * u / m), Math.round(a[1] + (b[1] - a[1]) * u / m))) return false; return true; }, S = [L[0]]; for (let a = 0; a < L.length - 1;) { let b = Math.min(L.length - 1, a + 40); while (b > a + 1 && !wprost(L[a], L[b])) b--; S.push(L[b]); a = b; }
   const ruch = S.map(q => [c.x + q[0] * G, c.z + q[1] * G]).concat([[P[0], P[1]]]), gladkie = []; for (let i = 0; i < ruch.length; i++) { const a = ruch[i], b = ruch[i - 1], d = ruch[i + 1]; if (!b || !d) { gladkie.push(a); continue; } const l0 = Math.hypot(a[0] - b[0], a[1] - b[1]), l1 = Math.hypot(d[0] - a[0], d[1] - a[1]), r = Math.min(4, l0 / 2, l1 / 2); gladkie.push([a[0] + (b[0] - a[0]) / (l0 || 1) * r, a[1] + (b[1] - a[1]) / (l0 || 1) * r], [a[0] + (d[0] - a[0]) / (l1 || 1) * r, a[1] + (d[1] - a[1]) / (l1 || 1) * r]); }
-  const nowe = []; let s = 0; gladkie.forEach((p, i) => { const l = nowe.at(-1), d = l ? Math.hypot(p[0] - l[0], p[1] - l[1]) : 0; if (i && d < 0.3) return; s += d; nowe.push([p[0], p[1], s, 9]); }); const o = nowe.at(-1)[2] - P[2]; t.pts = [...nowe.slice(0, -1), ...t.pts.slice(Math.max(0, n0)).map((p, i) => [p[0], p[1], p[2] + o, i < 1 ? 9 : p[3]])];
-  for (const q of [...t.man, ...t.uwagi]) q.s += o; for (const q of t.stop) q[0] += o; t.dl += o; t.metry = t.dl / 2; t.i = 0; t.s = 0; t.dojazd = nowe.at(-1)[2]; return t;
+  const nowe = []; let s = 0; gladkie.forEach((p, i) => { const l = nowe.at(-1), d = l ? Math.hypot(p[0] - l[0], p[1] - l[1]) : 0; if (i && d < 0.3) return; s += d; nowe.push([p[0], p[1], s, 9, 9]); }); const o = nowe.at(-1)[2] - P[2]; t.pts = [...nowe.slice(0, -1), ...t.pts.slice(Math.max(0, n0)).map((p, i) => [p[0], p[1], p[2] + o, ...(i < 1 ? [9, 9] : [p[3], p[4]])])];
+  for (const q of [...t.man, ...t.uwagi]) q.s += o; for (const q of t.stop) q[0] += o; t.dl += o; t.metry = t.dl / 2; t.i = 0; t.s = 0; t.dojazd = nowe.at(-1)[2]; hamowanie(t.pts, 3, 5.5); hamowanie(t.pts, 4, 9); return t;
 }
-/** Składa tor jazdy prawym pasem z łukami na skrzyżowaniach oraz listę wskazówek. */
+/** Zwalnia zawczasu: prędkość w kolumnie k spada przed wolniejszym miejscem najwyżej o ham na sekundę. */
+const hamowanie = (P, k, ham) => { for (let i = P.length - 1; i > 0; i--) P[i - 1][k] = Math.min(P[i - 1][k], Math.sqrt(P[i][k] ** 2 + 2 * ham * (P[i][2] - P[i - 1][2]))); };
+/** Składa gładki tor jazdy, ten sam co dla aut z miasta, oraz listę wskazówek. Punkty: x, z, droga, prędkość spokojna i szybka. */
 function zloz(L, A, B) {
-  const pts = [], stop = [], man = [], uwagi = []; const push = (x, z, v) => { const l = pts.at(-1), d = l ? Math.hypot(x - l[0], z - l[1]) : 0; if (!l || d > 0.3) pts.push([x, z, l ? l[2] + d : 0, v]); };
+  const stop = [], man = [], uwagi = [], tor = nowyTor(), pasy = []; tor.ham = 1e6; tor.bok = 1e6; const skrety = L.map((q, i) => (L[i + 1] ? wrap(konce(...L[i + 1]).in - konce(...q).out) : 0));
+  for (let i = L.length - 1, prawy = 1e9; i >= 0; i--) { const e = L[i][0]; prawy = skrety[i] > 0.4 ? 0 : skrety[i] < -0.4 ? 1e9 : prawy; pasy[i] = prawy < 160 ? lanes(e) - 1 : 0; prawy += e.len; } // przed skrętem w prawo zawczasu zjeżdża na prawy pas, inaczej jedzie lewym od osi
   L.forEach(([e, d], i) => {
-    const next = L[i + 1], skret = next ? wrap(konce(...next).in - konce(e, d).out) : 0, n = skret > 0.4 ? lanes(e) - 1 : 0; let q = lane(e, d, n), v = Math.max(12, (e.law ?? 50) / 1.8); // przed skrętem w prawo jedzie prawym pasem, inaczej lewym od osi
-    const s0 = i === 0 ? (d > 0 ? A.s : e.len - A.s) : -1, s1 = i === L.length - 1 ? (d > 0 ? B.s : e.len - B.s) : 1e9;
-    const obetnij = (lista, a, b) => { const o = []; for (let k = 0; k < lista.length; k++) { const p = lista[k], w = lista[k - 1]; for (const g of [a, b]) if (w && w[2] < g && p[2] > g) { const u = (g - w[2]) / (p[2] - w[2]); o.push([w[0] + (p[0] - w[0]) * u, w[1] + (p[1] - w[1]) * u, g]); } if (p[2] >= a && p[2] <= b) o.push(p); } return o; };
-    q = obetnij(q, s0, s1); if (!q.length) q = [[...(i ? [B.x, B.z] : [A.x, A.z]), s0]];
-    if (pts.length > 1) { // łuk przez skrzyżowanie
-      const T = pts.at(-1), S = pts.at(-2), h = Math.atan2(T[1] - S[1], T[0] - S[0]), P = q[0], g = konce(e, d).in, span = Math.hypot(P[0] - T[0], P[1] - T[1]), m = Math.min(span * 0.55, 16), t = Math.abs(wrap(g - h)), vv = Math.min(v, t > 0.3 ? Math.max(8, Math.sqrt(15 * span / t)) : 99);
-      if (span > 1) for (let k = 1; k <= 9; k++) { const u = k / 10, a = (1 - u) ** 3, b = 3 * u * (1 - u) ** 2, f = 3 * u * u * (1 - u), j = u ** 3; push(a * T[0] + b * (T[0] + Math.cos(h) * m) + f * (P[0] - Math.cos(g) * m) + j * P[0], a * T[1] + b * (T[1] + Math.sin(h) * m) + f * (P[1] - Math.sin(g) * m) + j * P[1], vv); }
+    const next = L[i + 1], skret = skrety[i], q = lane(e, d, pasy[i]), v = Math.max(12, (e.law ?? 50) / 1.8), znaki = [], znak = (s, ...co) => znaki.push([s, S => { for (const [o, dod] of co) Array.isArray(o) ? (o[0] = S + dod) : (o.s = S + dod); }]);
+    const s0 = i === 0 ? (d > 0 ? A.s : e.len - A.s) : 0, s1 = i === L.length - 1 ? (d > 0 ? B.s : e.len - B.s) : e.len, poPasie = s => { let k = 1; while (k < q.length - 1 && q[k][2] < s) k++; const a = q[k - 1], b = q[k]; return a[3] + (b[3] - a[3]) * Math.max(0, Math.min(1, (s - a[2]) / (b[2] - a[2] || 1))); };
+    for (const [s, dir, g] of e.lights) if (dir === d && s > s0 && s < s1) { const o = [0, g], u = { s: 0, typ: 'swiatla' }; stop.push(o); uwagi.push(u); znak(s - 5, [o, 0], [u, 0]); }
+    if (next) wskazowki(); const od = i ? 0 : Math.max(0, Math.min(poPasie(s0), q.at(-1)[3] - 2)); dolacz(tor, q, v, { od, po: next ? 1e9 : Math.max(poPasie(s1), od + 0.5), znaki }); if (!next) return;
+    function wskazowki() {
+    const S = 0, wez = [], dodaj = (l, o, dod = 0) => { l.push(o); wez.push([o, dod]); }, mark = e.marks[d > 0 ? 1 : 0], cross = drogi().out[d > 0 ? e.b : e.a].length > 2, [f] = next;
+    if (e.rank !== 8 && f.rank === 8) { let wyjazdy = 0, j = i + 1; for (; j < L.length && L[j][0].rank === 8; j++) { const w = drogi().out[L[j][1] > 0 ? L[j][0].b : L[j][0].a]; if (w.some(([k]) => k.rank !== 8) || L[j + 1]?.[0].rank !== 8) wyjazdy++; } const o = L[j], kier = o ? wrap(konce(...o).in - konce(e, d).out) : 0; dodaj(man, { s: S, typ: 'rondo', zjazd: Math.max(1, wyjazdy), kat: kier, e: o?.[0] }); }
+    else if (e.rank !== 8 && cross && Math.abs(skret) > 0.45) dodaj(man, { s: S, typ: Math.abs(skret) > 2.5 ? 'zawroc' : Math.abs(skret) > 0.95 ? (skret < 0 ? 'lewo' : 'prawo') : skret < 0 ? 'lekko-lewo' : 'lekko-prawo', kat: skret, e: f });
+    if (mark && f.rank !== 8) dodaj(uwagi, { s: S, typ: mark === 2 ? 'stop' : 'ustap' }, -2); if (f.rank !== 8 && e.rank !== 8 && (f.law ?? 50) !== (e.law ?? 50)) dodaj(uwagi, { s: S, typ: 'limit', law: f.law ?? 50 }, 8);
+    if (wez.length) znak(e.len - Math.min(e.len * 0.35, e.w / 2 + 4), ...wez);
     }
-    const base = (pts.at(-1)?.[2] ?? 0) - q[0][2] + (pts.length ? Math.hypot(q[0][0] - pts.at(-1)[0], q[0][1] - pts.at(-1)[1]) : 0); for (const p of q) push(p[0], p[1], v);
-    for (const [s, dir, g] of e.lights) if (dir === d && s > s0 && s < s1) { const S = base + Math.min(q.at(-1)[2], s) - 5; stop.push([S, g]); uwagi.push({ s: S, typ: 'swiatla' }); }
-    if (!next) return; const S = pts.at(-1)[2], mark = e.marks[d > 0 ? 1 : 0], cross = drogi().out[d > 0 ? e.b : e.a].length > 2, [f] = next;
-    if (e.rank !== 8 && f.rank === 8) { let wyjazdy = 0, j = i + 1; for (; j < L.length && L[j][0].rank === 8; j++) { const w = drogi().out[L[j][1] > 0 ? L[j][0].b : L[j][0].a]; if (w.some(([k]) => k.rank !== 8) || L[j + 1]?.[0].rank !== 8) wyjazdy++; } const o = L[j], kier = o ? wrap(konce(...o).in - konce(e, d).out) : 0; man.push({ s: S, typ: 'rondo', zjazd: Math.max(1, wyjazdy), kat: kier, e: o?.[0] }); }
-    else if (e.rank !== 8 && cross && Math.abs(skret) > 0.45) man.push({ s: S, typ: Math.abs(skret) > 2.5 ? 'zawroc' : Math.abs(skret) > 0.95 ? (skret < 0 ? 'lewo' : 'prawo') : skret < 0 ? 'lekko-lewo' : 'lekko-prawo', kat: skret, e: f });
-    if (mark && f.rank !== 8) uwagi.push({ s: S - 2, typ: mark === 2 ? 'stop' : 'ustap' }); if (f.rank !== 8 && e.rank !== 8 && (f.law ?? 50) !== (e.law ?? 50)) uwagi.push({ s: S + 8, typ: 'limit', law: f.law ?? 50 });
   });
-  // Zakręty bez skrzyżowania też wymagają zwolnienia
-  for (let i = 1; i + 1 < pts.length; i++) { const [a, b, c] = [pts[i - 1], pts[i], pts[i + 1]], t = Math.abs(wrap(Math.atan2(c[1] - b[1], c[0] - b[0]) - Math.atan2(b[1] - a[1], b[0] - a[0]))), r = Math.min(b[2] - a[2], c[2] - b[2], 30) / Math.max(t, 1e-3); if (t > 0.05) b[3] = Math.min(b[3], Math.max(8, Math.sqrt(15 * r))); }
+  domknij(tor); const pts = tor.path; if (pts.length < 2) { const p = pts[0], a = konce(...L[0]).in; pts.push([p[0] + Math.cos(a), p[1] + Math.sin(a), 1, p[3], a]); } // cel tuż przy starcie: trasa musi mieć dokąd prowadzić, inaczej nigdy się nie kończy
+  uwagi.sort((p, q) => p.s - q.s);
+  for (let i = 0; i < pts.length; i++) { const p = pts[i], k = i && i + 1 < pts.length ? Math.abs(wrap(pts[i + 1][4] - p[4])) / (pts[i + 1][2] - p[2]) : 0; p.k = Math.max(k, 1e-4); p.v = p[3]; }
+  pts.forEach(p => { p.length = 5; p[3] = Math.min(p.v, Math.max(6, Math.sqrt(9 / p.k))); p[4] = Math.min(p.v * 1.6, Math.max(6, Math.sqrt(15 / p.k))); }); hamowanie(pts, 3, 5.5); hamowanie(pts, 4, 9);
   const dl = pts.at(-1)[2]; let sek = 0; for (let i = 1; i < pts.length; i++) sek += (pts[i][2] - pts[i - 1][2]) / Math.max(8, pts[i][3] * 0.8); man.push({ s: dl, typ: 'cel' });
   return { pts, stop, man, uwagi, dl, metry: dl / 2, minuty: Math.max(1, Math.round((sek + stop.length * 6) / 60)), krawedzie: L, i: 0, s: 0, koniec: false };
 }
 /** Punkt trasy na podanej drodze od początku. */
-export function punkt(t, s) { const P = t.pts; let i = Math.max(0, Math.min(t.i, P.length - 2)); while (i > 0 && P[i][2] > s) i--; while (i + 2 < P.length && P[i + 1][2] < s) i++; const a = P[i], b = P[Math.min(P.length - 1, i + 1)], u = Math.max(0, Math.min(1, (s - a[2]) / (b[2] - a[2] || 1))); return { x: a[0] + (b[0] - a[0]) * u, z: a[1] + (b[1] - a[1]) * u, a: Math.atan2(b[1] - a[1], b[0] - a[0]), v: b[3] }; }
+export function punkt(t, s) { const P = t.pts; let i = Math.max(0, Math.min(t.i, P.length - 2)); while (i > 0 && P[i][2] > s) i--; while (i + 2 < P.length && P[i + 1][2] < s) i++; const a = P[i], b = P[Math.min(P.length - 1, i + 1)], u = Math.max(0, Math.min(1, (s - a[2]) / (b[2] - a[2] || 1))); return { x: a[0] + (b[0] - a[0]) * u, z: a[1] + (b[1] - a[1]) * u, a: Math.atan2(b[1] - a[1], b[0] - a[0]), v: b[3], vs: b[4] ?? b[3] }; }
 /** Odnajduje auto na trasie; zwraca odległość od niej. */
 export function sledz(t, x, z) {
   const P = t.pts; let d0 = 1e9; for (let i = Math.max(0, t.i - 3); i + 1 < P.length && P[i][2] < t.s + 160; i++) { const [ax, az] = P[i], dx = P[i + 1][0] - ax, dz = P[i + 1][1] - az, l = Math.hypot(dx, dz) || 1e-6, u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l / l)), d = Math.hypot(ax + dx * u - x, az + dz * u - z) + Math.max(0, P[i][2] + u * l - t.s - 60) * 0.05; if (d < d0) { d0 = d; t.nowe = [i, P[i][2] + u * l]; } }
@@ -98,9 +100,8 @@ export function wskazowka(t) {
 
 /** Autopilot: jedzie trasą prawym pasem, zwalnia w zakrętach, staje na światłach i przed innymi autami. szybko: około 1,6 raza powyżej ograniczeń. */
 export function autopilot(t, c, w, now, dt, szybko = false) {
-  const A = t.ap ??= { stoi: 0, stop: null, blok: 0 }, u = Math.max(0, c.speed), cs = Math.cos(c.a), sn = Math.sin(c.a); if (t.koniec) return { steer: 0, gas: false, brake: u > 0.4, use: false };
-  const safe = (d, v = 0) => Math.sqrt(v * v + 2 * 15 * Math.max(0, d)), g = Math.min(1, w.warunki?.grip ?? 1), tempo = (szybko ? 1.6 : 1) * (0.55 + 0.45 * g); let want = punkt(t, t.s).v * tempo, czeka = false;
-  for (let i = t.i; i < t.pts.length && t.pts[i][2] < t.s + 130; i++) { const p = t.pts[i], v = p[3] * (p[3] < 20 ? Math.sqrt(szybko ? 1.4 : 1) * (0.6 + 0.4 * g) : tempo); want = Math.min(want, safe((p[2] - t.s) * (0.5 + 0.5 * g), v)); }
+  const A = t.ap ??= { stoi: 0, stop: null, blok: 0 }, u = Math.max(0, c.speed), cs = Math.cos(c.a), sn = Math.sin(c.a); if (t.koniec) return { steer: 0, gas: false, brake: u > 0.6, use: false };
+  const g = Math.min(1, w.warunki?.grip ?? 1), safe = (d, v = 0) => Math.sqrt(v * v + 2 * (szybko ? 11 : 7) * (0.5 + 0.5 * g) * Math.max(0, d)), przod = punkt(t, t.s + u * 0.25); let want = (szybko ? przod.vs : przod.v) * (0.55 + 0.45 * g), czeka = false;
   want = Math.min(want, safe(t.dl - t.s - 3)); const nos = 5;
   for (const [s, f] of t.stop) { const d = s - t.s - nos; if (d > -4 && d < 90 && czerwone(now, f) && (d > -1 || u < 2)) { want = Math.min(want, safe(d - 1)); czeka = d < 12; } }
   for (const q of t.uwagi) if (q.typ === 'stop' && !q.bylo) { const d = q.s - t.s - nos; if (d < -3) q.bylo = true; else if (d < 80) { want = Math.min(want, Math.max(d < 3 ? 0 : 3, safe(d))); if (d < 5 && u < 1.2) { A.stoi += dt; if (A.stoi > 0.8) { q.bylo = true; A.stoi = 0; } czeka = true; } } }
@@ -111,8 +112,9 @@ export function autopilot(t, c, w, now, dt, szybko = false) {
   A.blok = u < 1 && blokuje && !czeka ? A.blok + dt : A.blok >= 6 ? (A.mija = (A.mija ?? 0) + dt) > 3 ? (A.mija = 0) : A.blok : 0; if (A.blok >= 6) want = Math.min(want, 7); A.martwy = u < 0.7 && want > 3 ? (A.martwy ?? 0) + dt : 0;
   c.zator = czeka || t.koniec ? 0 : u < 3 && (blokuje || A.blok || A.martwy) ? (c.zator ?? 0) + dt : u > 6 ? 0 : c.zator ?? 0; // długo stoi za karambolem: ruch uliczny wezwie lawetę
   const look = 7 + u * 0.42, p = punkt(t, t.s + look), dx = p.x - c.x, dz = p.z - c.z, d = wrap(Math.atan2(dz, dx) - c.a), dist = Math.max(4, Math.hypot(dx, dz)), kr = 2 * Math.sin(d) / dist, maks = Math.min(1 / 10.5, 40 / Math.max(1, u * u));
-  if (A.martwy > 3 && inni.some(o => { const X = o.x - c.x, Z = o.z - c.z, a = X * cs + Z * sn; return a < 0 && a > -17 && Math.abs(Z * cs - X * sn) < 4.2; })) { A.martwy = 0; return { steer: 0, gas: false, brake: false, use: false }; } // ktoś stoi za nami: nie cofa, czeka dalej
-  A.want = want; if (A.martwy > 3 && A.martwy < 4.6) return { steer: -Math.sign(d) * 0.8, gas: false, brake: true, use: false }; // zaparkował na przeszkodzie: cofa
-  const ostro = Math.abs(d) > 1.2; if (ostro) want = Math.min(want, 7); return { steer: Math.max(-1, Math.min(1, kr / maks)), gas: u < want - 0.3, brake: u > want + 2.2 || want < 0.4, use: false };
+  if (A.martwy > 3 && inni.some(o => { const X = o.x - c.x, Z = o.z - c.z, a = X * cs + Z * sn; return a < 0 && a > -17 && Math.abs(Z * cs - X * sn) < 4.2; })) { A.martwy = 0; A.kier = 0; return { steer: 0, gas: false, brake: false, use: false }; } // ktoś stoi za nami: nie cofa, czeka dalej
+  A.want = want; if (A.martwy > 3 && A.martwy < 4.6) return { steer: A.kier = -Math.sign(d) * 0.8, gas: false, brake: true, use: false }; // zaparkował na przeszkodzie: cofa
+  const ostro = Math.abs(d) > 1.2; if (ostro) want = Math.min(want, 7); want = Math.min(want, Math.max(6, Math.sqrt((szybko ? 18 : 11) / Math.max(Math.abs(kr), 1e-3)))); const kier = Math.max(-1, Math.min(1, kr / maks)); A.kier = (A.kier ?? 0) + Math.max(-3 * dt, Math.min(3 * dt, kier - (A.kier ?? 0))); // ręce na kierownicy też potrzebują chwili
+  A.gaz = want > 0.4 && u < want + (A.gaz ? 0.5 : -0.7); A.ham = !A.gaz && (want < 0.4 || u > want + (A.ham ? 0.4 : 2)); return { steer: A.kier, gas: A.gaz, brake: A.ham && u > 0.6, use: false }; // z zapasem, żeby nie pulsował pedałami; na postoju puszcza hamulec, bo wcisnąłby wsteczny
 }
 export const wysokosc = (x, z, y) => { const g = height(x, z); return Math.max(g, bridge(x, z, Math.max(g, y ?? g) + 2)?.y ?? -1e9); };

@@ -124,9 +124,13 @@ Szerokość i nawierzchnię jezdni przelicza `tools/jezdnie.py` z pomiarów BDOT
 
 `P` zmienia pogodę (sucho, deszcz, śnieg, gołoledź) razem z przyczepnością, `N` porę dnia. Trasy wyścigów biegną po prawdziwych jezdniach; układa je `node tools/trasy.mjs --zapisz`.
 
-## Podziemie pod Rondem Jagiellonów
+## Rondo Jagiellonów
 
-Układ korytarzy i dziesięć zejść pochodzi z OpenStreetMap (`js/tunele.js`), tak samo jak sklepy z poziomu −1. Schodami da się zjechać autem. Wygląd ścian i podłogi jest umowny. Test: `node --test test/tunele.test.js`.
+Obrys jezdni, wyspy, pasy, strzałki, linie i maszty (`js/rondo-dane.js`) są odczytane z aktualnego zdjęcia lotniczego [GUGiK](https://www.geoportal.gov.pl), a tory i perony z OpenStreetMap. Wiaty, kioski i maszty rysuje `js/rondo.js` według zdjęć prasowych i z Wikimedia Commons (zdjęcia nie są częścią gry). Rondo nie ma przejść dla pieszych w poziomie jezdni; odwzorowany jest stan sprzed planowanej przebudowy. Test: `node --test test/rondo.test.js`.
+
+### Przejście podziemne
+
+Układ korytarzy i dziesięć zejść pochodzi z OpenStreetMap (`js/tunele.js`), tak samo jak sklepy z poziomu −1. Łukowe przeszklone dachy, ściany z łamanego kamienia, lastryko i schody są narysowane w kodzie według zdjęć (`js/podziemia.js`). Schodami da się zjechać autem. Umowne są lampy, belki i dokładny wygląd sklepów. Test: `node --test test/tunele.test.js`.
 
 ## Galerie, bary i detale budynków
 

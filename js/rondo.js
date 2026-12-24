@@ -1,0 +1,25 @@
+// Wyposażenie Ronda Jagiellonów według zdjęć: długie wiaty i kioski na zachodnich peronach, maszty oświetleniowe i słupy z wysięgnikami.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { DLUGIE, KIOSKI, MASZTY, WYSIEGNIKI } from './rondo-dane.js';
+
+export function makeRondo(height) {
+  const root = new THREE.Group(), M = {}, put = (k, g, x, y, z, a = 0) => { if (g.index) g = g.toNonIndexed(); g.rotateY(a); g.translate(x, y, z); (M[k] ??= []).push(g); }, box = (w, h, d, x = 0, y = 0, z = 0) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
+  // Wiata: granatowe słupki, szyby z żółtym pasem i łukowy, kremowy dach
+  for (const [ax, az, bx, bz] of DLUGIE) {
+    const L = Math.hypot(bx - ax, bz - az), x = (ax + bx) / 2, z = (az + bz) / 2, y = height(x, z), a = -Math.atan2(bz - az, bx - ax), n = Math.max(2, Math.round(L / 3.4)), D = 1.55, P = (k, g) => put(k, g, x, y, z, a);
+    for (let i = 0; i <= n; i++) { const u = L * (i / n - 0.5); for (const e of [-D, D]) P('slup', box(0.15, 4.3, 0.15, u, 2.15, e)); P('slup', box(0.12, 0.14, D * 2, u, 4.3, 0)); }
+    P('slup', box(L, 0.14, 0.14, 0, 4.3, -D)); P('slup', box(L, 0.14, 0.14, 0, 4.3, D)); P('slup', box(L, 0.12, 0.1, 0, 0.35, -D)); P('szyba', box(L, 3.5, 0.05, 0, 2.3, -D)); for (const e of [-1, 1]) P('szyba', box(0.05, 3.5, D * 2 - 0.3, L / 2 * e, 2.3, 0)); P('pas', box(L, 0.13, 0.08, 0, 2.1, -D)); P('pas', box(L, 0.13, 0.08, 0, 2.9, -D));
+    const d = new THREE.CylinderGeometry(D * 1.32, D * 1.32, L + 0.7, 10, 1, true, -Math.PI * 0.3, Math.PI * 0.6).rotateZ(Math.PI / 2).rotateX(Math.PI / 2); { const b = new THREE.Box3().setFromBufferAttribute(d.getAttribute('position')); if (b.max.y - b.min.y > 2 || b.max.z - b.min.z < 2) { d.rotateX(-Math.PI / 2); } d.computeBoundingBox(); if (d.boundingBox.min.y < 0) d.rotateX(Math.PI); d.computeBoundingBox(); d.translate(0, 4.3 - d.boundingBox.min.y, 0); } P('dach', d);
+    P('lawka', box(L * 0.7, 0.12, 0.8, 0, 1.05, -D + 0.6)); for (const e of [-0.3, 0, 0.3]) P('slup', box(0.1, 1, 0.6, L * e, 0.5, -D + 0.6)); P('tablica', box(Math.min(6, L * 0.6), 0.6, 0.08, 0, 4.0, D + 0.1));
+  }
+  for (const [x, z, a] of KIOSKI) { const y = height(x, z); put('kiosk', box(5.4, 5, 4, 0, 2.5, 0), x, y, z, -a); put('okno', box(3.6, 2, 0.1, 0, 3, 2.02), x, y, z, -a); put('okno', box(3.6, 2, 0.1, 0, 3, -2.02), x, y, z, -a); put('kremowy', box(6, 0.3, 4.8, 0, 5.1, 0), x, y, z, -a); put('reklama', box(6.4, 2.2, 0.25, 0, 6.5, 0), x, y, z, -a); for (const e of [-3, 3]) put('slup', box(0.3, 2.6, 0.3, e, 6.3, 0), x, y, z, -a); }
+  // Maszty 25 m z ośmioma naświetlaczami dookoła głowicy
+  for (const [x, z] of MASZTY) { const y = height(x, z); put('maszt', new THREE.CylinderGeometry(0.28, 0.75, 50, 10).translate(0, 25, 0), x, y, z); put('maszt', new THREE.CylinderGeometry(1, 1, 0.5, 10).translate(0, 49.8, 0), x, y, z); put('kremowy', new THREE.CylinderGeometry(1.5, 1.6, 0.8, 12).translate(0, 0.3, 0), x, y, z); for (let i = 0; i < 8; i++) { put('maszt', box(2.2, 0.14, 0.14, 1.6, 49.8, 0), x, y, z, i * Math.PI / 4); put('lampa', box(1.7, 0.3, 0.9, 3.2, 49.7, 0), x, y, z, i * Math.PI / 4); } }
+  for (const [x, z, a] of WYSIEGNIKI) { const y = height(x, z); put('maszt', new THREE.CylinderGeometry(0.16, 0.26, 12, 8).translate(0, 6, 0), x, y, z); put('maszt', box(11, 0.2, 0.2, 5.5, 12.2, 0), x, y, z, -a); put('maszt', box(0.18, 1.5, 0.18, 1.2, 11.5, 0).rotateZ(0), x, y, z, -a); put('lampa', box(2, 0.2, 0.7, 11.4, 12.2, 0), x, y, z, -a); }
+  const std = o => new THREE.MeshStandardMaterial(o), mats = { slup: std({ color: '#24457f', metalness: 0.4, roughness: 0.45 }), szyba: std({ color: '#cfdadd', transparent: true, opacity: 0.3, roughness: 0.15, depthWrite: false }), pas: std({ color: '#f2c21a' }), dach: std({ color: '#b9ab8d', roughness: 0.6, side: THREE.DoubleSide, transparent: true, opacity: 0.92 }), lawka: std({ color: '#7d5a3a', roughness: 0.8 }), kiosk: std({ color: '#e4e6e6', roughness: 0.6 }), okno: std({ color: '#27313a', roughness: 0.15, metalness: 0.3 }), kremowy: std({ color: '#bcb7ab', roughness: 0.9 }), maszt: std({ color: '#33393f', metalness: 0.5, roughness: 0.5 }), lampa: std({ color: '#dcdfe0', roughness: 0.4 }) };
+  const napis = (t, w, h, tlo, kolor) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = tlo; g.fillRect(0, 0, w, h); g.fillStyle = kolor; g.font = `700 ${h * 0.6}px Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, w / 2, h * 0.54, w - 20); const m = new THREE.CanvasTexture(c); m.colorSpace = THREE.SRGBColorSpace; m.anisotropy = 4; return std({ map: m, roughness: 0.6 }); };
+  mats.tablica = napis('RONDO JAGIELLONÓW', 512, 52, '#eef0f0', '#17191c'); mats.reklama = napis('BYDGOSZCZ', 512, 176, '#1d67ad', '#ffffff');
+  for (const [k, l] of Object.entries(M)) { const g = mergeGeometries(l); for (const q of l) q.dispose(); const m = new THREE.Mesh(g, mats[k]); m.castShadow = !['szyba', 'pas', 'lampa'].includes(k); m.receiveShadow = k !== 'szyba'; root.add(m); }
+  return root;
+}

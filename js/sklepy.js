@@ -1,5 +1,5 @@
 // Szyldy sklepów, paczkomaty i stacje paliw w prawdziwych miejscach (OpenStreetMap).
-import { zRynku } from './rynek-dane.js';
+import { przyRondzie, zRynku } from './rynek-dane.js';
 import { uvWitryny, wzorWitryny } from './witryny.js';
 import * as THREE from 'three';
 import { height, roof } from './miasto.js';
@@ -21,6 +21,7 @@ export const witryna = (nazwa, i) => canvasTex(512, 400, (g, w, h) => {
 export async function loadSklepy(read = () => fetch(new URL('../miasto/sklepy.json', import.meta.url), { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(`Sklepy: ${r.status}`); return r.json(); })) {
   if (store) return; const d = await read(), t = new Map(), at = p => { const k = `${Math.floor(p[0] / 1000)}_${Math.floor(p[1] / 1000)}`; if (!t.has(k)) t.set(k, { signs: [], lockers: [], fuel: [], totems: [], kiosks: [] }); return t.get(k); };
   for (const k of ['signs', 'lockers', 'fuel', 'totems', 'kiosks']) for (const p of (d[k] ?? []).filter(p => !zRynku(p[0], p[1]) || (k === 'signs' && NA_BOKU.test(p[4]))).filter(p => k === 'signs' ? !BEZ_NAZWY.has(p[4]) : k !== 'totems' || Math.hypot(p[0] - 150, p[1] + 700) > 1900)) k === 'kiosks' && podRondem(p) ? podziemne.push(p[4]?.trim() ? p : [...p.slice(0, 4), 'SKLEP']) : at(p)[k].push(p); store = t;
+  for (const [x, z, n] of [[1024.8, -295.2, 'Klucze'], [986.8, -303.2, 'High 5'], [1056.8, -289.2, 'Bitcoin Embassy']]) podziemne.push([x, z, 0, 0, n]); // lokale z poziomu −1 na mapie
 }
 // Ikony na szyldach i na semaforach wystających ze ściany
 const IKONA = { K: '🥙', P: '🍕', B: '🍔', S: '🍣', C: '☕', L: '🍦', R: '🍽️', U: '🍺', A: '✚', F: '✂️', W: '🥐', Q: '💐' }, LITERY = Object.keys(IKONA);
@@ -116,7 +117,7 @@ export function* shopTile(key, root, cx, cz, k, std, t, front, { many, mat4, cle
   const ki = d.kiosks.filter(p => clear(p[0], p[1])), km = ki.map(p => mat4(p[0], height(p[0], p[1]), p[1], -p[2])); many(k.booth, k.white, km, { ...o, colors: ki.map(p => ['#7d2f2a', '#2f5a48', '#d8d2c4', '#2c4a6b', '#c98a2b'][Math.abs(Math.round(p[0])) % 5]) }); many(k.pane, k.glass, km, o); many(k.lid, k.dark, km, o);
   for (const [x, z, a, l, name] of ki) plates.push({ x: x + Math.cos(a) * 3.3, z: z + Math.sin(a) * 3.3, a, w: 6.4, h: 1.2, s: name, l, y: 5.2, base: height(x, z) });
   many(k.roof, k.white, ro, o); many(k.pump, k.white, pu, o); many(k.screen, k.dark, pu, o); many(k.isle, k.grey, is, o); many(k.post, k.grey, po, o); many(k.roof, k.dark, st, o); yield;
-  if (!plates.length) return; const NAD = 1.15; for (const p of plates) if (p.base === undefined) { dosun(t, p); if (zRynku(p.x, p.z) && NA_BOKU.test(p.s)) { p.x += Math.cos(p.a) * NAD; p.z += Math.sin(p.a) * NAD; p.dosuniety = p.bok = true; } } // elewacje przy Rynku są grubsze, więc witryna stoi przed nimi
+  if (!plates.length) return; const NAD = 1.15; for (const p of plates) if (p.base === undefined) { dosun(t, p); if ((zRynku(p.x, p.z) && NA_BOKU.test(p.s)) || przyRondzie(p.x, p.z)) { p.x += Math.cos(p.a) * NAD; p.z += Math.sin(p.a) * NAD; p.dosuniety = p.bok = true; } } // elewacje przy Rynku są grubsze, więc witryna stoi przed nimi
   // Wszystkie szyldy kafla na jednym obrazku
   const cells = new Map(); for (const p of plates) { p.k = p.s + (p.cn ?? ''); if (!cells.has(p.k)) cells.set(p.k, [cells.size, p]); }
   const cols = 4, rows = Math.max(1, Math.ceil(cells.size / cols)), cw = 384, ch = 72, H = rows * ch; let plotno; const tex = canvasTex(cw * cols, H, q => { plotno = q; }); for (const [i, p] of cells.values()) { kaseton(plotno, (i % cols) * cw, Math.floor(i / cols) * ch, cw, ch, p.s, p.l, p.cn); if (i % 3 === 2) yield; }

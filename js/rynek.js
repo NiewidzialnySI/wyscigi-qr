@@ -4,6 +4,7 @@ import { FONT, box, canvasTex, merge, noiseCanvas, rng } from './models.js';
 import { TILE, height } from './miasto.js';
 import { DOMY_BLANKI, blankiTile } from './blanki.js';
 import { PLAC_KROLA, PRZEJSCIE } from './blanki-dane.js';
+import { DOMY_RONDA } from './rondo-domy.js';
 import { KAMIEN, PLYTA, POMNIK, SRODEK, STUDZIENKA } from './rynek-dane.js';
 
 const D = 0.45 /* pomnik i studzienka stoją bez odsunięcia */, C = new THREE.Color(), kolory = new Map(), kol = c => { if (!kolory.has(c)) { C.set(c); kolory.set(c, [C.r, C.g, C.b]); } return kolory.get(c); };
@@ -11,6 +12,7 @@ const D = 0.45 /* pomnik i studzienka stoją bez odsunięcia */, C = new THREE.C
 const SZ = 'Georgia, "Times New Roman", serif', SZYLDY = {
   apteka: ['APTEKA POD ZŁOTYM ORŁEM', '#1f5a3c', '#f4e7b0', SZ], antyk: ['ANTYKWARIAT NAUKOWY', '#5e1c1c', '#f0dfb2', SZ], tui: ['TUI  Glob Travel', '#5fb8e6', '#d5121e'], prl: ['PRL Rocks', '#23262e', '#f3efe4'], pizza: ['Pizza Pasta', '#1f6b3a', '#fff4dc'], reggio: ['Cafe Reggio Emilia', '#4a2f20', '#f3e3c8', SZ], biedronka: ['Biedronka', '#ffd500', '#d5121e'], ing: ['ING', null, '#ff6200', SZ], fale: ['FALE LOKI KOKI', '#2a2c30', '#f3efe4'], coocoo: ['coocoo.pl', '#e9e2d0', '#2a2622'],
   alior: ['ALIOR BANK', '#6d1332', '#fff'], pasibus: ['PASIBUS', '#17181a', '#ffc531'], chupitos: ['Los Chupitos', '#443a63', '#fff'], trava: ['Trava', '#35523a', '#f3efe4'], losos: ['POD ZŁOTYM ŁOSOSIEM', null, '#8a5a1a', SZ], biblioteka: ['BIBLIOTEKA', null, '#5a4630', SZ], sphinx: ['SPHINX', '#7a2230', '#f4d58a', SZ], bobby: ['BOBBY BURGER', '#3a2418', '#ffc531'], burgito: ['Burgito', '#c8371d', '#fff'], amsterdam: ['PUB AMSTERDAM', '#1d3a2c', '#e8d9a0', SZ], zabka: ['żabka', '#0a7d3c', '#fff'], bourbon: ['Bourbon Street', '#2a1c16', '#e8c98a', SZ], karramba: ['Karramba', '#7a2230', '#fff', SZ], katarynka: ['Katarynka', '#4a2f20', '#f3e3c8', SZ],
+  bank: ['Bank Pocztowy', '#ecebe6', '#c4122f'], nadbrda: ['NAD BRDĄ', '#1b2340', '#f4efe0'], dzien: ['Dzień dobry, Bydgoszcz!', '#f1ede4', '#5b3a48'], rejsy: ['Rejsy po Brdzie', '#e8a94a', '#33261c'],
 }, NR = Object.keys(SZYLDY), RZ = 32;
 
 /** Materiały i kształty wspólne dla czterech kafli rynku. */
@@ -158,12 +160,12 @@ const DOMY = {
   z1(m, L, H) { const w = '#fbf4dc', U = os(4, 0.7, L - 0.7); m.mur(0, 8.6, '#d3b970'); m.mur(8.6, H, '#ecd68e'); m.witryna([U[0], U[2], U[3]], 1, 3, 5.4); m.okno(U[1], 0.05, 2.6, 6.4, { drzwi: '#4a2f20', opK: w }); m.szyld('katarynka', U[3] - 1.4, 7.1, 6, 1); m.gzyms(8.5, 0.6, w); m.rzad(U, 10.4, 2.2, 5, { opK: w, nad: 1 }); m.rzad(U, 18.4, 2.2, 4.4, { opK: w }); m.gzyms(H - 1.4, 1.2, w, { h: 1.4, kons: 1.2 }); },
   z1bok(m, L, H) { const w = '#fbf4dc', U = os(10, 0.7, L - 0.7); m.mur(0, 8.6, '#d3b970'); m.mur(8.6, H, '#ecd68e'); m.rzad(U, 1.6, 2.4, 5, i => i % 4 === 1 ? { typ: 4, parapet: 0 } : { opK: w }); m.gzyms(8.5, 0.6, w); m.rzad(U, 10.4, 2.2, 5, { opK: w, nad: 1 }); m.rzad(U, 18.4, 2.2, 4.4, { opK: w }); m.gzyms(H - 1.4, 1.2, w, { h: 1.4, kons: 1.2 }); },
 };
-DOMY.n9bok = DOMY.n9; Object.assign(DOMY, DOMY_BLANKI);
+DOMY.n9bok = DOMY.n9; Object.assign(DOMY, DOMY_BLANKI, DOMY_RONDA);
 export const NAZWY_DOMOW = Object.keys(DOMY);
 
 /** Dokłada do kafla elewacje znalezione przy budowie domów (fronty: Map front → [poziom gruntu, znak domu]), latarnie, studzienkę i pomnik. */
 export function* rynekTile(t, root, cx, cz, wsp, fronty, { many, mat4, clear, props }) {
-  if (!/^(-1|0)_(-1|0)$/.test(t.key)) return;
+  if (!/^((-1|0)_(-1|0)|1_-1)$/.test(t.key)) return;
   const kit = wsp.rynek, krata = wsp.det.krata, m = new Murarz(cx, cz); let n = 0;
   const domy = {}; for (const [f, [base, dom]] of fronty) { const od = Object.fromEntries(Object.entries(m.k).map(([k, q]) => [k, q.v.length / 9])); DOMY[f.s](m.stan(f, base), f.L, f.h); m.koniec(); for (const [k, q] of Object.entries(m.k)) (domy[k] ??= []).push([dom, od[k] ?? 0, q.v.length / 9]); // które trójkąty runą razem z domem
     if (++n % 2 === 0) yield; }
