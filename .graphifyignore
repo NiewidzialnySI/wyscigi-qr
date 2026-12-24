@@ -1,0 +1,8 @@
+# graf obejmuje tylko kod gry: bez bibliotek, danych mapy, modeli i prywatnych folderów
+node_modules/
+vendor/
+miasto/
+modele/
+claude-free/
+raport/
+.claude/
