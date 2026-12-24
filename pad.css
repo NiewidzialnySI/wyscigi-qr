@@ -19,17 +19,17 @@ input:focus-visible, fieldset input:focus-visible + span, button:focus-visible {
 button { font: inherit; font-weight: 700; font-size: 22px; padding: 14px 22px; border: 0; border-radius: 8px; background: var(--go); color: var(--ink); }
 #msg { min-height: 1.4em; line-height: 1.4; }
 
-#pad { height: 100%; display: grid; gap: 10px; padding: 10px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none;
-  grid-template: "head head" auto "gauge gauge" 14px "brake use" minmax(0, 2fr) "brake gas" minmax(0, 3fr) / 1fr 1fr; }
-header { grid-area: head; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 52px; font-size: 20px; }
-#who { color: var(--me); max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#info { margin-left: auto; text-align: right; font-variant-numeric: tabular-nums; }
-#koniec { padding: 10px 14px; font-size: 17px; background: #3b3d49; color: var(--paper); white-space: nowrap; }
-#wybor { grid-row: 2 / -1; grid-column: 1 / -1; z-index: 2; background: var(--ink); display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-#wybor button { display: grid; align-content: center; gap: 6px; padding: 12px; border-radius: 14px; font-size: 26px; } #wybor small { font-size: 16px; font-weight: 400; }
-#wyscig { background: #3b3d49; color: var(--paper); } #wybor button:disabled { opacity: .5; }
-@media (orientation: portrait) { #wybor { grid-template-columns: 1fr; } header { flex-wrap: wrap; } }
-#auto { padding: 10px 14px; font-size: 17px; background: #3b3d49; color: var(--paper); }
+#pad { height: 100%; display: grid; gap: 8px; padding: 8px 10px 10px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none;
+  grid-template: "head head" auto "szyb szyb" auto "gauge gauge" 14px "brake use" minmax(0, 2fr) "brake gas" minmax(0, 3fr) / 1fr 1fr; }
+header { grid-area: head; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 48px; font-size: 20px; }
+#who { color: var(--me); max-width: 30%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#info { flex: 1; min-width: 0; font-variant-numeric: tabular-nums; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.2; }
+#skrzynia { display: flex; align-items: center; gap: 8px; } #skrzynia button { padding: 0 16px; height: 48px; min-width: 58px; font-size: 22px; background: #3b3d49; color: var(--paper); } #bieg { min-width: 1.3em; text-align: center; font-size: 28px; color: var(--go); }
+#szybkie { grid-area: szyb; display: flex; gap: 6px; } #szybkie .sz { flex: 1; background: #3b3d49; min-width: 0; padding: 0 6px; } #szybkie .sz[data-f=menu] { flex: 1.7; background: var(--go); }
+#wybor { grid-row: 2 / -1; grid-column: 1 / -1; z-index: 2; background: var(--ink); display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+#wybor button { display: grid; align-content: center; gap: 6px; padding: 12px; border-radius: 14px; font-size: 25px; } #wybor small { font-size: 16px; font-weight: 400; }
+:is(#wyscig, #ustbtn) { background: #3b3d49; color: var(--paper); } #ustbtn { border: 2px solid #5b5d6d; background: none; } #wybor button:disabled { opacity: .5; }
+@media (orientation: portrait) { #wybor { grid-template-columns: 1fr; } }
 #gauge { grid-area: gauge; background: #3b3d49; border-radius: 7px; position: relative; }
 #gauge i { position: absolute; top: 0; bottom: 0; width: 44px; left: calc(50% - 22px); background: var(--me); border-radius: 7px; }
 #steer { display: none; grid-area: steer; background: #3b3d49; border-radius: 14px; position: relative; overflow: hidden; touch-action: none; }
@@ -43,23 +43,21 @@ header { grid-area: head; min-width: 0; display: flex; align-items: center; gap:
 .pedal.on { filter: brightness(1.45); }
 body[data-mode=touch] #gauge { display: none; }
 body[data-mode=touch] #steer { display: block; }
-body[data-mode=touch] #pad { grid-template: "head head head head" auto "steer steer brake use" minmax(0, 2fr) "steer steer gas gas" minmax(0, 3fr) / 1fr 1fr 1fr 1fr; }
+body[data-mode=touch] #pad { grid-template: "head head head head" auto "szyb szyb szyb szyb" auto "steer steer brake use" minmax(0, 2fr) "steer steer gas gas" minmax(0, 3fr) / 1fr 1fr 1fr 1fr; }
 
-#gdzie { padding: 10px 14px; font-size: 17px; background: #3b3d49; color: var(--paper); }
-#ulicabox { position: fixed; inset: 0; z-index: 5; background: var(--ink); padding: 16px; display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-content: start; font-size: 18px; }
-#ulicabox label { grid-column: 1 / -1; }
-#ulicabox input { font: inherit; font-size: 22px; padding: 12px; min-width: 0; border-radius: 8px; border: 2px solid var(--paper); background: transparent; color: inherit; }
-#ulicabox button { font-size: 18px; padding: 10px 16px; } #zamknij { background: #3b3d49; color: var(--paper); }
-@media (max-width: 480px) { #ulicabox { grid-template-columns: 1fr 1fr; } #ulicabox input { grid-column: 1 / -1; } }
 #join a { color: var(--go); }
+/* Okna na cały ekran: adres, trasa, ustawienia */
+.arkusz { position: fixed; inset: 0; z-index: 7; overflow-y: auto; touch-action: pan-y; background: var(--ink); padding: calc(14px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left)); display: grid; gap: 9px; align-content: start; font-size: 18px; }
+.arkusz h2 { font-size: 25px; } .arkusz h3 { font-size: 19px; } .arkusz input[type=text] { font: inherit; font-size: 21px; padding: 12px; width: 100%; min-width: 0; border-radius: 8px; border: 2px solid var(--paper); background: transparent; color: inherit; }
+.arkusz button { font-size: 18px; padding: 13px 16px; } .arkusz button[type=button] { background: #3b3d49; color: var(--paper); } #ustkoniec { background: var(--go) !important; color: var(--ink) !important; } .guziki { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#ust { gap: 18px; } #ust form { display: grid; grid-template-columns: 1fr auto; gap: 8px; } #ust label { grid-column: 1 / -1; } #ustlista { display: grid; gap: 14px; } #znajomi { display: grid; gap: 9px; } #znajomi > div { display: flex; gap: 8px; } #pokojopis:empty { display: none; } #pokojopis b { font-size: 26px; letter-spacing: .1em; user-select: text; -webkit-user-select: text; }
+.wybory { display: flex; flex-wrap: wrap; gap: 7px; } .wybory button { padding: 12px 14px !important; border: 2px solid #5b5d6d; background: none !important; font-weight: 400; font-size: 17px !important; } .wybory button[aria-pressed=true] { border-color: var(--go); color: var(--go) !important; font-weight: 700; }
+#planbox { position: fixed; inset: 0; z-index: 7; background: var(--ink); } #plan { width: 100%; height: 100%; display: block; touch-action: none; } #planlegend { display: none; }
+#plantools { position: absolute; right: calc(10px + env(safe-area-inset-right)); top: calc(10px + env(safe-area-inset-top)); display: flex; gap: 6px; } #plantools button { padding: 12px 18px; font-size: 19px; background: #23242ee8; color: var(--paper); }
+#plancel { position: absolute; left: 10px; right: 10px; bottom: calc(12px + env(safe-area-inset-bottom)); max-width: 560px; margin: auto; padding: 14px; border-radius: 12px; background: #23242ef5; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } #planopis { grid-column: 1 / -1; font-size: 20px; } #plancel button { font-size: 17px; padding: 13px; } #plansam, #plannie { background: #3b3d49; color: var(--paper); } #plannie { grid-column: 1 / -1; }
 
-#wiecej { padding: 10px 14px; font-size: 17px; background: #3b3d49; color: var(--paper); }
-#wiecejbox { position: fixed; top: 70px; right: 10px; z-index: 4; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px; border-radius: 14px; background: #101117; box-shadow: 0 6px 24px #000a; } #wiecejbox[hidden] { display: none; }
-#wiecejbox button { background: #3b3d49; color: var(--paper); font-size: 20px; min-height: 60px; }
-
-.bieg { padding: 10px 15px; font-size: 19px; background: #3b3d49; color: var(--paper); } #bieg { min-width: 1.6em; text-align: center; font-size: 26px; color: var(--go); }
-#trasa { padding: 10px 14px; font-size: 17px; background: #3b3d49; color: var(--paper); }
-#trasabox { position: fixed; inset: 0; z-index: 5; overflow-y: auto; background: var(--ink); padding: 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 9px; align-content: start; font-size: 18px; } #trasabox :is(h2, label, input) { grid-column: 1 / -1; } #trasabox input { font: inherit; font-size: 21px; padding: 11px; min-width: 0; border-radius: 8px; border: 2px solid var(--paper); background: transparent; color: inherit; } #trasabox button { font-size: 18px; padding: 12px; } #trasabox button[type=button] { background: #3b3d49; color: var(--paper); }
-#garaz { position: fixed; inset: 0; z-index: 6; overflow-y: auto; padding: 14px 16px 26px; background: var(--ink); display: grid; align-content: start; gap: 16px; touch-action: pan-y; } .ggora { display: flex; justify-content: space-between; align-items: center; } .ggora h2 { font-size: 26px; } .gzamknij { font-size: 18px; padding: 11px 20px; }
+#garaz { position: fixed; inset: 0; z-index: 8; overflow-y: auto; padding: 14px 16px 26px; background: var(--ink); display: grid; align-content: start; gap: 16px; touch-action: pan-y; } .ggora { display: flex; justify-content: space-between; align-items: center; } .ggora h2 { font-size: 26px; } .gzamknij { font-size: 18px; padding: 11px 20px; }
 #garaz .gsekcja { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; align-items: center; } .gopcja { padding: 11px 13px; border: 2px solid #5b5d6d; background: none; color: var(--paper); font-size: 16px; font-weight: 400; } .gopcja[aria-pressed=true] { border-color: var(--go); color: var(--go); } .gprobka { width: 46px; height: 46px; padding: 0; border-radius: 50%; border: 3px solid #5b5d6d; background: var(--k); } .gprobka[aria-pressed=true] { border-color: var(--paper); box-shadow: 0 0 0 3px var(--go); }
 .gwlasny { display: flex !important; align-items: center; gap: 8px; } #garaz .gwlasny input { position: static; opacity: 1; width: 52px; height: 46px; padding: 2px; border: 2px solid #5b5d6d; border-radius: 8px; background: none; }
+@media (max-width: 480px) { .pedal { font-size: 21px; } }
+#ust form p { grid-column: 1 / -1; color: var(--go); } #ust form p:empty { display: none; }

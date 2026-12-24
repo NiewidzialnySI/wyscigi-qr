@@ -7,6 +7,7 @@
 <meta name="description" content="Wyścigi zdalnie sterowanych aut na dużym ekranie. Zeskanuj kod, a telefon staje się pilotem.">
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="host.css">
+<link rel="stylesheet" href="panel.css">
 <script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }</script>
 </head>
 <body data-phase="lobby">
@@ -27,7 +28,7 @@
     </fieldset>
     <fieldset id="tracks" class="race"><legend>Trasa</legend></fieldset>
     <fieldset id="places" hidden><legend>Skąd ruszamy?</legend>
-      <form id="ulicaform"><label for="ulica">Albo z wybranej ulicy</label><input id="ulica" type="text" list="ulice" autocomplete="off" placeholder="np. Gdańska"><button>Ustaw</button><p id="ulicawynik" role="status"></p></form></fieldset>
+      <form id="ulicaform"><label for="ulica">Albo spod adresu</label><input id="ulica" type="text" autocomplete="off" placeholder="np. Gdańska 10"><button>Ustaw</button><p id="ulicawynik" role="status"></p></form></fieldset>
     <fieldset id="pogoda" class="chips"><legend>Pogoda</legend></fieldset>
     <fieldset id="pora" class="chips"><legend>Pora dnia</legend></fieldset>
     <section id="pokoj"><h2>Graj ze znajomymi</h2>
@@ -81,7 +82,8 @@
         <dt><kbd>F</kbd> <kbd>G</kbd></dt><dd>robot: cios i laser, burzą nawet bloki</dd>
         <dt><kbd>P</kbd></dt><dd>pogoda: sucho, deszcz, śnieg, gołoledź</dd>
         <dt><kbd>N</kbd></dt><dd>pora dnia</dd>
-        <dt><kbd>T</kbd></dt><dd>przenieś na ulicę</dd>
+        <dt><kbd>T</kbd></dt><dd>przenieś pod adres, np. Długa 41</dd>
+        <dt><kbd>U</kbd></dt><dd>menu ze wszystkimi funkcjami</dd>
         <dt><kbd>H</kbd></dt><dd>pokaż lub schowaj podpowiedzi</dd>
       </dl>
       <p>Auta <kbd>C</kbd> i przenoszenie <kbd>T</kbd> działają w jeździe swobodnej. Postój na stacji paliw naprawia auto. Samolot i dron: gaz do przodu, moc w górę, hamulec w dół. Pad dołącza po wciśnięciu przycisku.</p>
@@ -92,13 +94,13 @@
 </aside>
 <a id="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">Mapa: © autorzy OpenStreetMap, Overture Maps, dane i drzewa 3D GUGiK (geoportal.gov.pl, CC BY 4.0), Bank Danych o Lasach, rozkłady ZDMiKP i PKP PLK</a>
 <div id="planbox" role="dialog" aria-label="Mapa Bydgoszczy" hidden><canvas id="plan"></canvas><div id="planlegend"></div><div id="plancel" hidden><b id="planopis"></b><span id="planile"></span><button id="planjedz" type="button">Ruszam</button><button id="plansam" type="button">Poprowadzę sam</button></div><div id="plantools"><button id="planplus" type="button" aria-label="Przybliż">+</button><button id="planminus" type="button" aria-label="Oddal">−</button><button id="planend" type="button">Zamknij (M)</button></div></div>
-<datalist id="ulice"></datalist><datalist id="miejsca"></datalist>
 <div id="garaz" role="dialog" aria-label="Garaż" hidden></div>
-<form id="trasabox" class="okno" hidden><h2>Dokąd jedziemy?</h2><label for="skad">Skąd</label><input id="skad" type="text" list="miejsca" autocomplete="off" placeholder="Tu, gdzie stoi auto"><label for="dokad">Dokąd</label><input id="dokad" type="text" list="miejsca" autocomplete="off" placeholder="np. Myślęcinek albo Gdańska" required>
+<form id="trasabox" class="okno" hidden><h2>Dokąd jedziemy?</h2><label for="skad">Skąd</label><input id="skad" type="text" autocomplete="off" placeholder="Tu, gdzie stoi auto"><label for="dokad">Dokąd</label><input id="dokad" type="text" autocomplete="off" placeholder="np. Myślęcinek albo Długa 41" required>
   <label class="ptaszek"><input id="ktoauto" type="checkbox" checked> Auto jedzie samo</label><p id="trasaerr" role="status"></p><button id="trasajedz">Pokaż trasę</button><button id="trasakoniec" type="button" hidden>Zakończ trasę</button><button id="trasanie" type="button">Anuluj</button><p class="opis">Cel możesz też wskazać na mapie (M).</p></form>
-<form id="ulicabox" hidden><label for="cel">Na jaką ulicę?</label><input id="cel" type="text" list="ulice" autocomplete="off" placeholder="np. Fordońska"><button>Przenieś</button><button id="ulicanie" type="button">Anuluj</button><p id="ulicaerr" role="status"></p></form>
-<nav id="bar" aria-label="W trakcie jazdy"><button id="zmien" type="button" hidden>Auto <kbd>C</kbd></button><button id="jedz" type="button" hidden>Ulica <kbd>T</kbd></button><button id="trasa" type="button" hidden>Trasa <kbd>J</kbd></button><button id="ekipa" type="button" hidden>Do ekipy</button><button id="mapa" type="button">Mapa <kbd>M</kbd></button><button id="wiecej" type="button" aria-expanded="false">Więcej</button><button id="pomoc" type="button">Klawisze <kbd>H</kbd></button><button id="quit" type="button" hidden>Zakończ</button></nav>
-<div id="wiecejbox" hidden><button id="garazbtn" type="button">Garaż <kbd>B</kbd></button><button type="button" data-sprzet="autopilot">Auto jedzie <kbd>K</kbd></button><button type="button" data-sprzet="led">LED-y <kbd>I</kbd></button><button type="button" data-sprzet="drzwi">Drzwi <kbd>O</kbd></button><button type="button" data-sprzet="widok">Kabina <kbd>V</kbd></button><button type="button" data-sprzet="robot">Robot <kbd>R</kbd></button><button id="aura" type="button">Pogoda <kbd>P</kbd></button><button id="doba" type="button">Pora dnia <kbd>N</kbd></button></div>
+<form id="ulicabox" hidden><label for="cel">Pod jaki adres?</label><input id="cel" type="text" autocomplete="off" placeholder="np. Długa 41"><button>Przenieś</button><button id="ulicanie" type="button">Anuluj</button><p id="ulicaerr" role="status"></p></form>
+<nav id="bar" aria-label="W trakcie jazdy"><button id="wiecej" type="button" aria-expanded="false">Menu <kbd>U</kbd></button><button id="zmien" type="button" hidden>Auto <kbd>C</kbd></button><button id="jedz" type="button" hidden>Adres <kbd>T</kbd></button><button id="trasa" type="button" hidden>Trasa <kbd>J</kbd></button><button id="mapa" type="button">Mapa <kbd>M</kbd></button><button id="pomoc" type="button">Klawisze <kbd>H</kbd></button><button id="quit" type="button" hidden>Zakończ</button></nav>
+<nav id="szybkie" aria-label="Szybkie przyciski"></nav>
+<div id="panel" hidden></div>
 <div id="hint" hidden></div>
 <div id="dotyk"><div id="dkier" aria-label="Kierownica"><i></i></div><div id="dakcja1">Bieg −</div><div id="dakcja2">Bieg +</div><div id="dhamulec">Hamulec</div><div id="dmoc">Moc</div><div id="dgaz">Gaz</div></div>
 <div id="loading" role="status">Wczytuję Bydgoszcz…</div>

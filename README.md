@@ -105,6 +105,14 @@ Na urządzeniu dotykowym strona główna sama włącza sterowanie na ekranie (`j
 
 Szerokość i nawierzchnię jezdni przelicza `tools/jezdnie.py` z pomiarów BDOT10k (GUGiK) i OpenStreetMap: asfalt, bruk, kostka i drogi gruntowe. Brakujące schody dokłada `tools/schody.py`. Do Parkingu Pod Blankami wjeżdża się od Jana Kazimierza: szlaban podnosi się sam, a rampy prowadzą na dwa piętra (`js/parking-pb.js`).
 
+## Adresy i sterowanie
+
+`python tools/adresy.py` układa `miasto/adresy.json`: ulice z numerami domów (© autorzy OpenStreetMap). Pola adresu podpowiadają najpierw ulicę, potem numer; gdy numeru nie ma, gra bierze najbliższy. Lista funkcji w czasie jazdy jest w `js/funkcje.js`, więc komputer, gra na telefonie i pilot mają ten sam panel (`U` albo „Menu”).
+
+## Patrol: automat sprawdzający miasto
+
+`npm run patrol` składa każdy kafel tak jak gra, szuka brył wiszących w powietrzu i zapisuje raport ze zdjęciami w `raport/index.html`. Przerwany rusza od miejsca, w którym skończył. `npm run patrol:auta` sprawdza pasy ruchu i zaparkowane auta względem budynków i wody. Oba wymagają `playwright-core` i Chrome.
+
 ## Auta: LED-y, drzwi, kabina i robot
 
 `B` otwiera garaż: auto, lakier, efekt i kolor LED-ów, kolor nitro. `L` przełącza światła (mijania, drogowe, zgaszone, postojowe), `Q` `E` `X` włączają kierunkowskazy i awaryjne, `Y` to klakson, `I` zmienia sam efekt LED, `O` otwiera drzwi, `V` przełącza widok z kabiny. Na telefonie są te same przyciski pod „Więcej”. Wnętrza i drzwi powstają w kodzie (`js/wnetrze.js`): karoseria jest cięta wzdłuż szczelin drzwi, a okna rysowane osobno jako przezroczyste. Auto „Robot” (`js/robot.js`) po wciśnięciu `R` składa się z blach auta w robota: biega, skacze, lata, bije i strzela laserem.

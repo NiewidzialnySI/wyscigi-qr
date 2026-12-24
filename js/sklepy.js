@@ -1,7 +1,7 @@
 // Szyldy sklepów, paczkomaty i stacje paliw w prawdziwych miejscach (OpenStreetMap).
 import { zRynku } from './rynek-dane.js';
 import * as THREE from 'three';
-import { height } from './miasto.js';
+import { height, roof } from './miasto.js';
 import { FONT, box, canvasTex, merge } from './models.js';
 
 /** Punkty bez nazwy na mapie (sama branża). Bez szyldu, bo „FRYZJER” na ścianie wygląda jak zmyślony. */
@@ -85,10 +85,12 @@ const scianyDachu = b => { if (b.krawedzie) return b.krawedzie; const E = new Ma
 /** Szyld stoi według obrysu z mapy, a ściana z modelu bywa o metr czy dwa dalej: dosuwa go do niej. */
 const dosun = (t, p) => { const nx = Math.cos(p.a), nz = Math.sin(p.a); let n = null; for (const b of t.builds) { if (!b.parts || p.x < b.box[0] - 3 || p.x > b.box[1] + 3 || p.z < b.box[2] - 3 || p.z > b.box[3] + 3) continue; for (const [ax, az, bx, bz] of scianyDachu(b)) { const dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz); if (l < 1.5 || Math.abs(dx * nx + dz * nz) > l * 0.2) continue; const o = (ax + bx) / 2 - p.x, q = (az + bz) / 2 - p.z, u = -o * nz + q * nx, od = o * nx + q * nz; if (Math.abs(u) < l / 2 + 0.5 && od > -5 && od < 3 && (n === null || Math.abs(od) < Math.abs(n[0]))) n = [od, u, l]; } }
   if (n && Math.abs(n[0]) > 0.7) { const zapas = Math.max(0, n[2] / 2 - p.w / 2), s = n[1] + Math.max(-zapas, Math.min(zapas, -n[1])); p.x += nx * (n[0] + 0.15) - nz * s; p.z += nz * (n[0] + 0.15) + nx * s; p.dosuniety = true; } };
-const przySciana = (t, p) => t.builds.some(b => { if (p.x < b.box[0] - 3 || p.x > b.box[1] + 3 || p.z < b.box[2] - 3 || p.z > b.box[3] + 3) return false; const r = b.r; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) { const dx = r[i] - r[j], dz = r[i + 1] - r[j + 1], u = Math.max(0, Math.min(1, ((p.x - r[j]) * dx + (p.z - r[j + 1]) * dz) / (dx * dx + dz * dz || 1))); if (Math.hypot(r[j] + dx * u - p.x, r[j + 1] + dz * u - p.z) < 1.1) return true; } return false; });
+/** Czy za plecami szyldu jest narysowana ściana: równoległa, blisko i pod środkiem szyldu. */
+const przySciana = (t, p) => { const nx = Math.cos(p.a), nz = Math.sin(p.a); return t.builds.some(b => { if (p.x < b.box[0] - 3 || p.x > b.box[1] + 3 || p.z < b.box[2] - 3 || p.z > b.box[3] + 3) return false; const S = b.parts ? scianyDachu(b) : [...b.r].flatMap((_, i, r) => i % 2 ? [] : [[r[i], r[i + 1], r[(i + 2) % r.length], r[(i + 3) % r.length]]]);
+  return S.some(([ax, az, bx, bz]) => { const dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz); if (l < 1 || Math.abs(dx * nx + dz * nz) > l * 0.35) return false; const u = ((p.x - ax) * dx + (p.z - az) * dz) / l; return u > -0.5 && u < l + 0.5 && Math.abs((p.x - ax) * dz - (p.z - az) * dx) / l < 1.2; }); }); };
 export function* shopTile(key, root, cx, cz, k, std, t, front, { many, mat4, clear }) {
   const d = store?.get(key); if (!d) return; const g = new THREE.Group(); g.position.set(-cx, 0, -cz); root.add(g); const o = { parent: g };
-  const under = p => { const x = p[0] - Math.cos(p[2]), z = p[1] - Math.sin(p[2]), b = t.builds.find(q => x > q.box[0] && x < q.box[1] && z > q.box[2] && z < q.box[3]); return b ? Math.max(6.4, Math.min(60, b.h * (b.parts ? 0.72 : 1) - 2.2)) : 6.4; }; // duży napis tuż pod dachem
+  const under = p => { const x = p[0] - Math.cos(p[2]), z = p[1] - Math.sin(p[2]), b = t.builds.find(q => x > q.box[0] && x < q.box[1] && z > q.box[2] && z < q.box[3]); if (!b) return 6.4; const tu = [1, 2.5].map(e => roof(p[0] - Math.cos(p[2]) * e, p[1] - Math.sin(p[2]) * e)).filter(v => v !== null && Number.isFinite(v)), g = height(p[0], p[1]); /* niższe skrzydło: liczy się dach tuż za napisem */ return Math.max(6.4, Math.min(60, b.h * (b.parts ? 0.72 : 1) - 2.2, ...tu.map(v => v - g - 1.6))); }; // duży napis tuż pod dachem
   const by = new Map(); for (const p of d.lockers) if (clear(p[0], p[1])) (by.get(p[3]) ?? by.set(p[3], []).get(p[3])).push(mat4(p[0], height(p[0], p[1]), p[1], -p[2], [1, 1, p[4]]));
   for (const [b, l] of by) { many(k.locker, k.cabinet(b), l, o); many(k.top, k.dark, l, o); } yield;
   const plates = d.signs.filter(p => clear(p[0], p[1]) && !/^(Focus Mall|Galeria Pomorska|CH Rondo|Galeria Fordon|Optimum Park)$/.test(p[4]) && !(/^(mcdonald|kfc)/i.test(p[4]) && t.builds.some(b => /mcd|kfc/.test(b.skora) && p[0] > b.box[0] - 3 && p[0] < b.box[1] + 3 && p[1] > b.box[2] - 3 && p[1] < b.box[3] + 3))).map(p => ({ x: p[0], z: p[1], a: p[2], w: p[3], h: Math.min(1.7, p[3] * 0.2) + (p[5] ? 0.7 : 0), s: p[4], y: p[5] === 2 ? under(p) : p[5] ? 6.4 : 5.6, front: p[6], l: p[7] })), pu = [], po = [], ro = [], is = [], st = [];
@@ -102,7 +104,7 @@ export function* shopTile(key, root, cx, cz, k, std, t, front, { many, mat4, cle
   many(k.panel, k.grey, tp, o); many(k.cap, k.dark, tb, o);
   { const lm = [], km = []; for (const [x, z, a, name] of d.totems) if (clear(x, z)) { const y = height(x, z) + 11 + Math.abs(Math.round(x + z)) % 3 * 2 + 0.4; if (/mcdonald/i.test(name)) lm.push(mat4(x, y, z, -a)); else if (/^kfc/i.test(name)) km.push(mat4(x, y, z, -a)); } many(k.luki, k.zolty, lm, o); many(k.kubel, k.kubelek, km, o); }
   const ki = d.kiosks.filter(p => clear(p[0], p[1])), km = ki.map(p => mat4(p[0], height(p[0], p[1]), p[1], -p[2])); many(k.booth, k.white, km, { ...o, colors: ki.map(p => ['#7d2f2a', '#2f5a48', '#d8d2c4', '#2c4a6b', '#c98a2b'][Math.abs(Math.round(p[0])) % 5]) }); many(k.pane, k.glass, km, o); many(k.lid, k.dark, km, o);
-  for (const [x, z, a, l, name] of ki) plates.push({ x: x + Math.cos(a) * 3.7, z: z + Math.sin(a) * 3.7, a, w: 6.4, h: 1.2, s: name, l, y: 5.2, base: height(x, z) });
+  for (const [x, z, a, l, name] of ki) plates.push({ x: x + Math.cos(a) * 3.3, z: z + Math.sin(a) * 3.3, a, w: 6.4, h: 1.2, s: name, l, y: 5.2, base: height(x, z) });
   many(k.roof, k.white, ro, o); many(k.pump, k.white, pu, o); many(k.screen, k.dark, pu, o); many(k.isle, k.grey, is, o); many(k.post, k.grey, po, o); many(k.roof, k.dark, st, o); yield;
   if (!plates.length) return; for (const p of plates) if (p.base === undefined) dosun(t, p);
   // Wszystkie szyldy kafla na jednym obrazku

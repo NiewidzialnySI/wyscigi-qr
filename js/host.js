@@ -27,7 +27,9 @@ import { createWspolny } from './wspolny.js';
 import { createEkipa, czytajKod, nowyKod, spakuj } from './ekipa.js';
 import { POWERS, STEP, createCar, createWorld, cudzaMoc, lapOf, launch, moveTo, rank, step, zderz } from './sim.js';
 import { loadUnilever } from './unilever.js';
-import { findMiejsce, findUlica, loadUlice } from './teleport.js';
+import { findCel, findMiejsce, loadAdresy, loadUlice } from './teleport.js';
+import { makePanel, makeSzybkie } from './funkcje.js';
+import { podepnij } from './podpowiedz.js';
 import { buildWorld } from './world3d.js';
 import { makeCar, makeParticles, makeShots, makeSkids } from './fx.js';
 import { createView, layout } from './view.js';
@@ -102,13 +104,17 @@ function accept(conn) {
       if (msg.t === 'in' && msg.n > player.inputSeq) { // kanał nie gwarantuje kolejności
         player.inputSeq = msg.n;
         player.input = { steer: Number(msg.s) || 0, gas: !!msg.g, brake: !!msg.b, use: !!msg.u };
-      } else if (msg.t === 'start') startMode(msg.m);
-      else if (msg.t === 'koniec') { if (ready && sim.track.free && playing()) loadTrack(trackIx); }
+      } else if (msg.t === 'start') startMode(msg.m, player);
+      else if (msg.t === 'koniec') { if (ready && playing()) sim.track.free ? loadTrack(trackIx) : toLobby(); }
       else if (msg.t === 'sprzet') sprzet(player, msg.k);
       else if (msg.t === 'auto') { swapCar(player, msg.k); sendState(player); }
       else if (msg.t === 'ulica') teleport(player, String(msg.n ?? '').slice(0, 60));
       else if (msg.t === 'garaz') { ustawGaraz(player, msg.g); sendState(player); }
-      else if (msg.t === 'trasa') jedzTrase(player, String(msg.z ?? '').slice(0, 60), String(msg.d ?? '').slice(0, 60), msg.a !== false);
+      else if (msg.t === 'trasa') jedzTrase(player, String(msg.z ?? '').slice(0, 60), String(msg.d ?? '').slice(0, 60), msg.a !== false, Number.isFinite(msg.x) && Number.isFinite(msg.y) ? { name: String(msg.d ?? '').slice(0, 60) || 'Punkt na mapie', x: msg.x, z: msg.y } : null);
+      else if (msg.t === 'start0') { if (!playing()) { const f = document.querySelector('[name=tryb][value=swobodna]'); (async () => { await loadAdresy().catch(() => {}); await loadUlice().catch(() => {}); if (playing() || !ready) return; const u = findCel(String(msg.n ?? '').slice(0, 60)); if (!u) return say(player, 'Nie znam takiego adresu', 4); startAt = u; f.checked = true; const ix = TRACKS.findIndex(t => t.free); document.querySelectorAll('[name=track]')[ix].checked = true; await loadTrack(ix); say(player, `Start: ${u.name}`, 4); })(); } }
+      else if (msg.t === 'opcje') conn.send({ t: 'opcje', l: opcje() });
+      else if (msg.t === 'ustaw') ustawOpcje(msg.k, msg.v);
+      else if (msg.t === 'pokoj') { const kod = czytajKod(String(msg.kod ?? '')); if (msg.co === 'nowy') wejdz(nowyKod()); else if (msg.co === 'wyjdz') wyjdzZPokoju(); else if (kod) wejdz(kod); }
       else if (msg.t === 'bye') conn.close();
     }
   });
@@ -187,9 +193,18 @@ function sendState(p, list = order()) {
   p.conn.send({
     t: 'st', n: ++seq, phase, color: p.color, name: p.name, laps: sim.laps, count: Math.ceil(countdown),
     waiting: phase !== 'lobby' && !c, pos: list.indexOf(p.racer) + 1, of: list.length, lap: c ? lapOf(sim, c) : 0,
-    time: c?.finish ?? null, power: flying(p) || (moc(c) && !c.power) ? 'turbo' : c?.power ?? null, powerName: moc(c), wings: !!c?.wings, fly: flying(p), msg: p.say?.until > clock ? p.say.text : '', hit: !!c && c.spin > 0, jam: !!c && c.jam > 0, free: !!sim.track.free, load: !ready, auto: auto(p.auto).id, rob: !!c?.robot, bieg: c?.bieg ?? null, garaz: p.garaz, nav: p.nav?.wsk ? { t: p.nav.wsk.tekst, za: Math.round(p.nav.wsk.za), u: p.nav.wsk.ulica, a: p.nav.auto } : null, street: c?.street ?? '',
+    time: c?.finish ?? null, power: flying(p) || (moc(c) && !c.power) ? 'turbo' : c?.power ?? null, powerName: moc(c), wings: !!c?.wings, fly: flying(p), msg: p.say?.until > clock ? p.say.text : '', hit: !!c && c.spin > 0, jam: !!c && c.jam > 0, free: !!sim.track.free, load: !ready, auto: auto(p.auto).id, rob: !!c?.robot, bieg: c?.bieg ?? null, garaz: p.garaz, nav: p.nav?.wsk ? { t: p.nav.wsk.tekst, za: Math.round(p.nav.wsk.za), u: p.nav.wsk.ulica, a: p.nav.auto } : null, street: c?.street ?? '', ...stanPanelu(p), ...(playing() ? { poz: racers.filter(r => r.player || r === p.racer).map(r => [Math.round(r.car.x), Math.round(r.car.z), +r.car.a.toFixed(2), r.color, r === p.racer ? 1 : 0]) } : { ust: wybraneOpcje() }), pokoj: pokojKod ?? '', pokojblad: $('pokojblad').textContent,
   });
 }
+
+/** Stan wszystkich funkcji auta: czyta go panel na ekranie i w telefonie. */
+function stanPanelu(p) {
+  const c = p?.racer?.car, a = auto(p?.auto); return { free: !!sim?.track.free, fly: (p && flying(p)) || false, rob: !!c?.robot, maRob: !!a.robot, bieg: c?.bieg ?? null, sw: c?.swiatla ?? p?.swiatla ?? MIJANIA, mig: c?.turn ?? 0, drzwi: !!c?.drzwi, maDrzwi: !!p?.racer?.model.drzwi?.(), kab: !!p?.kabina, efekt: p?.garaz?.efekt ?? 0, autoNazwa: a.name, pogoda: aura.pogoda, pora: aura.pora ?? TRACKS[trackIx].sky, ekipa: !!pokoj && ekipa.goscie.size > 0 };
+}
+const OPCJE = ['track', 'laps', 'bots', 'pogoda', 'pora', 'place'], pola = k => [...document.querySelectorAll(`[name=${k}]`)].filter(i => !i.closest('label')?.hidden);
+/** Ustawienia z menu do wyboru na telefonie: { nazwa: [[wartość, opis], …] }. */
+const opcje = () => Object.fromEntries(OPCJE.map(k => [k, pola(k).map(i => [i.value, (i.nextElementSibling.querySelector('b') ?? i.nextElementSibling).textContent])])), wybraneOpcje = () => Object.fromEntries(OPCJE.map(k => [k, pola(k).find(i => i.checked)?.value ?? '']));
+function ustawOpcje(k, v) { if (!OPCJE.includes(k) || playing() && k !== 'pogoda' && k !== 'pora' || !ready && (k === 'track' || k === 'place')) return; const i = pola(k).find(q => q.value === String(v)); if (!i || i.checked && !(k === 'place' && startAt)) return; i.checked = true; if (k === 'track') document.querySelector('[name=tryb][value=wyscig]').checked = true; i.dispatchEvent(new Event('change')); }
 
 /* ---------- scena ---------- */
 
@@ -203,20 +218,25 @@ function parkAt(i) {
 }
 /** Punkt na ulicy o podanej nazwie, najbliżej jej środka. */
 function named(u) {
+  if (u.dom) { // pod dom: najbliższy punkt jego ulicy, po prawej stronie jezdni
+    let best = null, far = 260; const T = new Set(); for (const e of [-150, 0, 150]) for (const f of [-150, 0, 150]) { const t = tileAt(u.x + e, u.z + f); if (t) T.add(t); }
+    for (const t of T) for (const s of t.names) for (let i = 0; i + 3 < s.l.length; i += 2) { const ax = s.l[i], az = s.l[i + 1], dx = s.l[i + 2] - ax, dz = s.l[i + 3] - az, k = Math.max(0, Math.min(1, ((u.x - ax) * dx + (u.z - az) * dz) / (dx * dx + dz * dz || 1))), x = ax + dx * k, z = az + dz * k, d = Math.hypot(x - u.x, z - u.z) + (s.name === u.ulica ? 0 : 120); if (d < far) { far = d; const a = Math.atan2(dz, dx), o = Math.min(3, (s.w ?? 8) / 4), po = (u.x - x) * -Math.sin(a) + (u.z - z) * Math.cos(a) >= 0 ? a : a + Math.PI; best = { name: u.name, x: x - Math.sin(po) * o, z: z + Math.cos(po) * o, a: po }; } }
+    return best;
+  }
   let best = null, far = 1e9; for (const s of tileAt(u.x, u.z)?.names ?? []) if (s.name === u.name) for (let i = 0; i + 3 < s.l.length; i += 2) { const x = (s.l[i] + s.l[i + 2]) / 2, z = (s.l[i + 1] + s.l[i + 3]) / 2, d = Math.hypot(x - u.x, z - u.z); if (d < far) { far = d; best = { name: s.name, x, z, a: Math.atan2(s.l[i + 3] - s.l[i + 1], s.l[i + 2] - s.l[i]) }; } }
   return best;
 }
 let going = null; // cel przenosin: miasto wokół niego już się wczytuje
 async function teleport(p, text) {
   try { await loadUlice(); } catch { say(p, 'Nie udało się wczytać ulic'); return 'Nie udało się wczytać listy ulic.'; }
-  const u = findUlica(text); if (!u) { say(p, 'Nie ma takiej ulicy'); return 'Nie znam takiej ulicy w Bydgoszczy.'; }
+  await loadAdresy().catch(e => console.warn(e)); const u = findCel(text); if (!u) { say(p, 'Nie ma takiej ulicy'); return 'Nie znam takiej ulicy w Bydgoszczy.'; }
   if (!sim.track.free) return 'Przenoszenie działa w jeździe swobodnej.';
   if (!playing()) { startAt = u; await loadTrack(trackIx); return ''; }
   if (!p?.racer) return 'Najpierw dołącz do jazdy.';
   const mine = going = { x: u.x, z: u.z }, r = p.racer; say(p, `Przenoszę: ${u.name}…`, 20);
   try { await stage.world.ready([[u.x, u.z]], 330); } catch (e) { console.warn(e); }
   if (going === mine) going = null; if (p.racer !== r || !playing()) return '';
-  const s = named(u) ?? street(u.x, u.z) ?? u; moveTo(r.car, s); r.prev = { x: r.car.x, y: r.car.y, z: r.car.z, a: r.car.a }; p.cam = null; say(p, u.name, 3); return '';
+  const s = named(u) ?? street(u.x, u.z) ?? u; moveTo(r.car, s); r.prev = { x: r.car.x, y: r.car.y, z: r.car.z, a: r.car.a }; p.cam = null; say(p, u.blisko ? `Nie ma takiego numeru, najbliżej: ${u.name}` : u.name, 3); return '';
 }
 let loading = 0;
 async function loadTrack(ix) {
@@ -284,12 +304,13 @@ function sprzet(p, co) {
   else if (co === 'swiatla' || co === 'dlugie' || /^swiatla[0-3]$/.test(co)) { if (c.spec?.fly) return say(p, 'Ta maszyna nie ma świateł drogowych', 1.6); c.swiatla = p.swiatla = co === 'swiatla' ? nastepne(p.swiatla) : co === 'dlugie' ? (p.swiatla === DROGOWE ? MIJANIA : DROGOWE) : +co.at(-1); audio.sfx.klik(); say(p, SWIATLA[p.swiatla], 1.3); }
   else if (co === 'klakson') audio.sfx.klakson(auto(p.auto).id);
   else if (co === 'pogoda') nextPogoda(); else if (co === 'pora') nextPora();
+  else if (co === 'nastepne') { swapCar(p); sendState(p); } else if (co === 'automat') sprzet(p, 0); else if (co === 'ekipa') doEkipy(p);
   else if (co === 'led') { if (c.spec?.fly) return say(p, 'Ta maszyna nie ma LED-ów', 1.6); ustawGaraz(p, { efekt: (p.garaz.efekt + 1) % EFEKTY.length }); audio.sfx.klik(); say(p, `LED-y: ${EFEKTY[p.garaz.efekt].toLowerCase()}`, 1.4); }
   else if (co === 'biegplus' || co === 'biegminus' || Number.isInteger(co)) {
     if (!sim.track.free || c.spec?.fly || c.robot) return; const b = c.bieg ?? NA_START, n = Number.isInteger(co) ? co : co === 'biegplus' ? (b === 0 ? 0 : (b + 1) % BIEGI.length) : b === 0 ? BIEGI.length - 1 : Math.max(1, b - 1); if (!(n >= 0 && n < BIEGI.length) || n === b) return;
     c.bieg = p.bieg = n; audio.sfx.bieg(n > b || n === 0); say(p, n === 0 ? 'Automat, bez ograniczenia' : n === BIEGI.length - 1 ? `Bieg ${n}: pełna moc` : `Bieg ${n}: do ${BIEGI[n]} km/h`, 1.3); }
   else if (co === 'cios' || co === 'laser') { if (!c.robot) return say(p, m.robot ? 'Najpierw zmień się w robota (R)' : 'To umie tylko robot. Wybierz auto „Robot”', 2); akcja(sim, c, co); }
-  else if (co === 'autopilot') { if (!p.nav) return otworzTrase(); p.nav.auto = !p.nav.auto; p.nav.reka = 0; say(p, p.nav.auto ? 'Auto jedzie samo' : 'Ty prowadzisz, strzałki zostają', 2); }
+  else if (co === 'autopilot') { if (!p.nav) return p.conn ? say(p, 'Najpierw wybierz trasę', 1.8) : otworzTrase(); p.nav.auto = !p.nav.auto; p.nav.reka = 0; say(p, p.nav.auto ? 'Auto jedzie samo' : 'Ty prowadzisz, strzałki zostają', 2); }
   else if (co === 'trasastop') koniecTrasy(p);
   else if (co === 'drzwi') { if (!m.drzwi()) return say(p, 'To auto nie ma otwieranych drzwi', 1.8); if (!c.drzwi && Math.abs(c.speed) > 11) return say(p, 'Zwolnij, żeby otworzyć drzwi', 1.6); c.drzwi = !c.drzwi; audio.sfx.drzwi(c.drzwi); }
   else if (co === 'widok') { p.kabina = !p.kabina; say(p, p.kabina ? 'Widok z kabiny' : 'Widok zza auta', 1.2); }
@@ -322,13 +343,14 @@ function start(wspolnie = null) {
   countdown = sim.track.free ? 0.2 : wspolnie ? wspolnie.za : 3.4; firstFinish = null; phase = 'count'; views = humans; buildHud(); drawPanel();
 }
 /** Start z telefonu: najpierw przełącza na wybrany tryb, potem rusza. */
-async function startMode(mode) {
+async function startMode(mode, kto = null) {
   if (!ready || playing()) return;
   const free = TRACKS.findIndex(t => t.free), ix = mode === 'swobodna' ? free : mode === 'wyscig' && trackIx === free ? +(sessionStorage.trasa ?? 0) : trackIx;
   if (ix !== trackIx) {
     document.querySelectorAll('[name=track]')[ix].checked = true; document.querySelector(`[name=tryb][value=${ix === free ? 'swobodna' : 'wyscig'}]`).checked = true;
     await loadTrack(ix); if (trackIx !== ix) return;
   }
+  if (kto) kto.seen = Math.max(kto.seen, performance.now()); // wczytywanie trasy potrafi wstrzymać odbiór, a telefon wciąż tu jest
   start();
 }
 function toLobby() { if (!trzymaj) wspolny?.zakoncz(); phase = 'lobby'; views = []; demo(); buildHud(); drawPanel(); audio.quiet(); }
@@ -382,14 +404,14 @@ function podpowiedz(p, n) {
 }
 /** Wyznacza trasę. Puste „skąd” to miejsce, w którym stoi auto. Zwraca tekst błędu albo pusty napis. */
 async function planuj(p, skad, dokad, sam, xz = null) {
-  if (!sim.track.free) return 'Nawigacja działa w jeździe swobodnej.'; if (!p?.racer) return 'Najpierw ruszaj, potem wybierz trasę.'; try { await loadUlice(); } catch { /* zostają znane miejsca */ }
+  if (!sim.track.free) return 'Nawigacja działa w jeździe swobodnej.'; if (!p?.racer) return 'Najpierw ruszaj, potem wybierz trasę.'; try { await loadUlice(); await loadAdresy(); } catch { /* zostają znane miejsca */ }
   const B = xz ?? findMiejsce(dokad, MIEJSCA_NAV); if (!B) return `Nie znam miejsca „${dokad}”.`; const r = p.racer, c = r.car; let A = null;
   if (skad.trim()) { A = findMiejsce(skad, MIEJSCA_NAV); if (!A) return `Nie znam miejsca „${skad}”.`; }
   const T = A ? wyznacz(A, B) : c.spec?.fly ? wyznacz(c, B, c.a) : trasaOdAuta(c, B); if (!T) return 'Nie ma przejazdu między tymi miejscami.'; if (T.dl < 20) return 'Już tam jesteś.';
   if (A) { const s = punkt(T, 0), mine = going = { x: s.x, z: s.z }; say(p, `Przenoszę: ${A.name}…`, 20); try { await stage.world.ready([[s.x, s.z]], 330); } catch (e) { console.warn(e); } if (going === mine) going = null; if (p.racer !== r || !playing()) return ''; moveTo(c, s); r.prev = { x: c.x, y: c.y, z: c.z, a: c.a }; p.cam = null; say(p, A.name, 2); }
   p.nav = { trasa: T, cel: { x: B.x, z: B.z }, nazwa: B.name, od: A?.name ?? (c.street || 'Tu, gdzie jesteś'), auto: sam, szybko: false, reka: 0 }; return '';
 }
-async function jedzTrase(p, skad, dokad, sam) { const why = await planuj(p, skad, dokad, sam); if (why) say(p, why, 3); else mow(p, `Jedziemy: ${p.nav?.nazwa ?? ''}`); }
+async function jedzTrase(p, skad, dokad, sam, xz = null) { const why = await planuj(p, skad, dokad, sam, xz); if (why) say(p, why, 3); else mow(p, `Jedziemy: ${p.nav?.nazwa ?? ''}`); }
 function koniecTrasy(p) { if (!p?.nav) return; p.nav = null; if (p.racer) p.racer.car.bieg = p.bieg; say(p, 'Koniec trasy', 1.4); }
 
 /** Punkty za styl i rekordy zapisane w przeglądarce. */
@@ -482,12 +504,12 @@ const teraz = () => performance.now() / 1000;
 function zdejmijGosci() { for (const m of modele.values()) { m.model.root.removeFromParent(); m.model.dispose(); } modele.clear(); }
 function rysujPokoj() {
   $('pokojbez').hidden = !!pokojKod; $('pokojw').hidden = !pokojKod; $('pokojkod').textContent = pokojKod.toUpperCase(); $('pokojstan').textContent = pokojStan;
-  $('pokojludzie').replaceChildren(...(pokojKod ? [el('li', '', `${imieMoje() || 'Ty'} (ty)`), ...[...ekipa.ludzie.values()].map(p => el('li', '', p.imie))] : [])); $('ekipa').hidden = !views.length || !sim.track.free || !ekipa.goscie.size;
+  $('pokojludzie').replaceChildren(...(pokojKod ? [el('li', '', `${imieMoje() || 'Ty'} (ty)`), ...[...ekipa.ludzie.values()].map(p => el('li', '', p.imie))] : []));
 }
 const doWszystkich = text => views.forEach(p => say(p, text, 3));
 async function wejdz(kod) {
   if (pokojKod) await wyjdzZPokoju(); const url = new URL(location.href); url.searchParams.set('pokoj', kod); history.replaceState(null, '', url);
-  pokojKod = kod; pokojStan = 'Łączę…'; rysujPokoj();
+  $('pokojblad').textContent = ''; pokojKod = kod; pokojStan = 'Łączę…'; rysujPokoj();
   try {
     const g = await grupa(kod, m => { const kto = odebrane(m); if (kto) { doWszystkich(`${kto} dołącza`); wyslane = 0; } }, ok => { if (pokojKod === kod) { pokojStan = ok ? 'Wyślij znajomym link albo kod.' : 'Brak połączenia, próbuję dalej…'; rysujPokoj(); } });
     if (pokojKod !== kod) { g.wyjdz(); return; } wspolny = createWspolny(g.id); pokoj = g; drawPanel();
@@ -623,8 +645,8 @@ let hintEnd = 0;
 /** Pasek z klawiszami: sam znika po kilkunastu sekundach; H albo przycisk pokazuje go na stałe. */
 function hint(on, stay = false) {
   const b = $('hint'), keys = views.filter(p => p.keys !== undefined); clearTimeout(hintEnd); b.hidden = !on || (!keys.length && !stay); if (b.hidden) return;
-  const two = keys.length > 1, free = sim.track.free, list = [[two ? 'WASD / strzałki' : 'WASD', 'jazda'], ...(free ? [['1–6', 'biegi'], ['0', 'automat'], ['J', 'trasa'], ['K', 'auto jedzie samo'], ['B', 'garaż']] : []), [two ? 'Spacja / Enter' : 'Spacja', free ? 'turbo, drugi raz: skok, w locie: skrzydła' : 'moc'], ['skręt + gaz + hamulec', free ? 'drift, na postoju: palenie gumy' : 'drift'], ...(free ? [['C', 'auto'], ['Q / E', 'kierunkowskazy'], ['X', 'awaryjne'], ['L', 'światła'], ['I', 'LED-y'], ['Y', 'klakson'], ['O', 'drzwi'], ['V', 'kabina'], ['R', 'robot'], ['F / G', 'cios, laser'], ['P', 'pogoda'], ['N', 'pora dnia'], ['T', 'ulica'], ['M', 'mapa']] : [['V', 'kabina'], ['L', 'światła'], ['Q / E', 'kierunkowskazy'], ['Y', 'klakson'], ['P', 'pogoda']])];
-  const KROTKO = new Set(['jazda', 'biegi', 'trasa', 'auto jedzie samo', 'garaż', 'kabina', 'mapa', 'moc', 'drift', 'turbo, drugi raz: skok, w locie: skrzydła']); if (!stay) { list.splice(0, list.length, ...list.filter(q => KROTKO.has(q[1])), ['H', 'wszystkie']); }
+  const two = keys.length > 1, free = sim.track.free, list = [[two ? 'WASD / strzałki' : 'WASD', 'jazda'], ...(free ? [['1–6', 'biegi'], ['0', 'automat'], ['J', 'trasa'], ['K', 'auto jedzie samo'], ['B', 'garaż']] : []), [two ? 'Spacja / Enter' : 'Spacja', free ? 'turbo, drugi raz: skok, w locie: skrzydła' : 'moc'], ['skręt + gaz + hamulec', free ? 'drift, na postoju: palenie gumy' : 'drift'], ...(free ? [['C', 'auto'], ['Q / E', 'kierunkowskazy'], ['X', 'awaryjne'], ['L', 'światła'], ['I', 'LED-y'], ['Y', 'klakson'], ['O', 'drzwi'], ['V', 'kabina'], ['R', 'robot'], ['F / G', 'cios, laser'], ['P', 'pogoda'], ['N', 'pora dnia'], ['T', 'adres'], ['M', 'mapa'], ['U', 'menu']] : [['V', 'kabina'], ['L', 'światła'], ['Q / E', 'kierunkowskazy'], ['Y', 'klakson'], ['P', 'pogoda']])];
+  const KROTKO = new Set(['jazda', 'biegi', 'trasa', 'auto jedzie samo', 'garaż', 'kabina', 'mapa', 'menu', 'moc', 'drift', 'turbo, drugi raz: skok, w locie: skrzydła']); if (!stay) { list.splice(0, list.length, ...list.filter(q => KROTKO.has(q[1])), ['H', 'wszystkie']); }
   b.replaceChildren(...list.map(([k, t]) => { const s = el('span', ''); s.append(el('kbd', '', k), t); return s; })); if (!stay) hintEnd = setTimeout(() => { b.hidden = true; }, 14000);
 }
 
@@ -702,22 +724,27 @@ for (const [i, t] of TRACKS.entries()) {
   inp.addEventListener('change', () => { if (!t.free) sessionStorage.trasa = i; loadTrack(i); });
 }
 for (const [k, lista] of [['pogoda', POGODY], ['pora', PORY]]) for (const [id, v] of Object.entries(lista)) { const l = el('label', ''), inp = document.createElement('input'); Object.assign(inp, { type: 'radio', name: k, value: id }); inp.addEventListener('change', () => ustawAure({ [k]: id })); l.append(inp, el('span', '', v.name ?? v)); $(k).append(l); }
-$('aura').addEventListener('click', () => { nextPogoda(); $('aura').blur(); }); $('doba').addEventListener('click', () => { nextPora(); $('doba').blur(); });
-const wiecej = on => { $('wiecejbox').hidden = !on; $('wiecej').setAttribute('aria-expanded', String(on)); };
-$('wiecej').addEventListener('click', () => { wiecej($('wiecejbox').hidden); $('wiecej').blur(); }); addEventListener('pointerdown', e => { if (!e.target.closest?.('#wiecejbox, #wiecej')) wiecej(false); });
+// Panel wszystkich funkcji: na komputerze pod „Menu”, na telefonie razem z szybkimi przyciskami
+const wykonaj = k => {
+  const p = ja() ?? views[0]; if (k === 'garaz') garaz.pokaz(true); else if (k === 'trasa') otworzTrase(); else if (k === 'ulica') openUlica(); else if (k === 'mapa') showPlan(); else if (k === 'menu') wiecej(true); else if (k === 'dzwiek') $('sound').click(); else if (k === 'koniec') { wiecej(false); $('quit').click(); } else sprzet(p, k);
+};
+const panel = makePanel($('panel'), () => ({ ...stanPanelu(ja() ?? views[0]), nav: (ja() ?? views[0])?.nav ? { a: (ja() ?? views[0]).nav.auto } : null, cisza: audio.muted }), k => wykonaj(k), { klawisze: !TELEFON, dol: [['koniec', 'Zakończ jazdę']] }), szybkie = makeSzybkie($('szybkie'), k => wykonaj(k), ['menu', 'mapa', 'lewy', 'awaryjne', 'prawy', 'swiatla', 'klakson']);
+setInterval(() => { if (!playing()) return; panel.rysuj(); if (TELEFON) szybkie(stanPanelu(ja() ?? views[0])); }, 180);
+const wiecej = on => { panel.pokaz(on); $('wiecej').setAttribute('aria-expanded', String(on)); };
+$('wiecej').addEventListener('click', () => { wiecej(!panel.otwarty()); $('wiecej').blur(); }); addEventListener('pointerdown', e => { if (!e.target.closest?.('#panel, #wiecej, #szybkie')) wiecej(false); });
 // Garaż: okno z wyglądem auta, w menu i w trakcie jazdy
 const ja = () => players.get('klawisze-0') ?? views.find(p => p.local) ?? [...players.values()].find(p => p.local) ?? null;
 const garaz = makeGaraz($('garaz'), () => ({ auto: ja()?.auto ?? picked('auto'), garaz: ja()?.garaz ?? mojGaraz }), q => {
   const p = ja(); if (q.auto) { if (p) swapCar(p, q.auto); else document.querySelector(`[name=auto][value="${q.auto}"]`).checked = true; }
   if (q.garaz) { if (p) ustawGaraz(p, q.garaz); else { Object.assign(mojGaraz, czytajGaraz({ ...mojGaraz, ...q.garaz })); try { localStorage.garaz = JSON.stringify(mojGaraz); } catch { /* bez zapisu */ } } }
 });
-for (const id of ['garazbtn', 'garazmenu']) $(id).addEventListener('click', () => { garaz.pokaz(); $(id).blur(); });
+for (const id of ['garazmenu']) $(id).addEventListener('click', () => { garaz.pokaz(); $(id).blur(); });
 // Telefon z grą: biegi albo ciosy robota nad pedałami
 for (const [id, a, b] of [['dakcja1', 'cios', 'biegminus'], ['dakcja2', 'laser', 'biegplus']]) $(id).addEventListener('pointerdown', e => { e.preventDefault(); const p = players.get('dotyk'); sprzet(p, p?.racer?.car.robot ? a : b); });
 // Trasa: skąd, dokąd i kto prowadzi
 let wybrane = null;
-const miejscaLista = () => { fillUlice(); if (!$('miejsca').children.length) loadUlice().catch(() => []).then(l => { if (!$('miejsca').children.length) $('miejsca').append(...MIEJSCA_NAV.map(m => new Option('', m.name)), ...l.map(n => new Option('', n))); }); };
-function otworzTrase(cel = null) { miejscaLista(); down.clear(); wybrane = cel; $('trasabox').hidden = false; $('trasaerr').textContent = ''; $('skad').value = ''; $('dokad').value = cel?.name ?? ''; $('trasakoniec').hidden = !ja()?.nav; (cel ? $('trasajedz') : $('dokad')).focus(); }
+podepnij($('skad'), MIEJSCA_NAV); podepnij($('dokad'), MIEJSCA_NAV); podepnij($('cel')); podepnij($('ulica'));
+function otworzTrase(cel = null) { down.clear(); wybrane = cel; $('trasabox').hidden = false; $('trasaerr').textContent = ''; $('skad').value = ''; $('dokad').value = cel?.name ?? ''; $('trasakoniec').hidden = !ja()?.nav; (cel ? $('trasajedz') : $('dokad')).focus(); }
 $('trasa').addEventListener('click', () => { otworzTrase(); $('trasa').blur(); }); $('trasanie').addEventListener('click', () => { $('trasabox').hidden = true; document.activeElement?.blur(); }); $('trasakoniec').addEventListener('click', () => { koniecTrasy(ja() ?? views[0]); $('trasabox').hidden = true; });
 $('dokad').addEventListener('input', () => { wybrane = null; }); $('trasabox').addEventListener('keydown', e => { if (e.code === 'Escape') { $('trasabox').hidden = true; document.activeElement?.blur(); } });
 $('trasabox').addEventListener('submit', async e => {
@@ -728,8 +755,7 @@ $('trasabox').addEventListener('submit', async e => {
 const ruszaj = zmien => { const p = ja() ?? views[0]; if (p?.nav) { if (zmien) p.nav.auto = !p.nav.auto; p.nav.czeka = false; mow(p, `Jedziemy: ${p.nav.nazwa}`); } plan.toggle(null, false); document.activeElement?.blur(); };
 $('planjedz').addEventListener('click', () => ruszaj(false)); $('plansam').addEventListener('click', () => ruszaj(true));
 plan.ustawTrase(() => { const n = (ja() ?? views[0])?.nav; return n ? n.trasa : null; }, (x, z, name) => { if (!playing() || !sim.track.free || !$('plancel').hidden) return; const s = name ?? street(x, z, 60)?.name ?? 'Punkt na mapie'; otworzTrase({ name: s, x, z }); });
-addEventListener('keydown', e => { if (typing(e) || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return; if (e.code === 'KeyB') garaz.pokaz(); else if (e.code === 'KeyJ' && playing() && sim.track.free) { e.preventDefault(); otworzTrase(); } else if (e.code === 'Escape') $('garaz').hidden = true; });
-for (const b of document.querySelectorAll('[data-sprzet]')) b.addEventListener('click', () => { sprzet(players.get('klawisze-0') ?? views[0], b.dataset.sprzet); b.blur(); });
+addEventListener('keydown', e => { if (typing(e) || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return; if (e.code === 'KeyB') garaz.pokaz(); else if (e.code === 'KeyU' && playing()) wiecej(!panel.otwarty()); else if (e.code === 'Escape' && panel.otwarty()) wiecej(false); else if (e.code === 'KeyJ' && playing() && sim.track.free) { e.preventDefault(); otworzTrase(); } else if (e.code === 'Escape') $('garaz').hidden = true; });
 addEventListener('keydown', e => { const co = { KeyL: 'swiatla', KeyI: 'led', KeyY: 'klakson', KeyO: 'drzwi', KeyV: 'widok', KeyR: 'robot', KeyF: 'cios', KeyG: 'laser', KeyK: 'autopilot', NumpadAdd: 'biegplus', NumpadSubtract: 'biegminus', Equal: 'biegplus', Minus: 'biegminus' }[e.code] ?? (/^(Digit|Numpad)[0-6]$/.test(e.code) ? +e.code.at(-1) : undefined); if (co !== undefined && !typing(e) && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) sprzet(players.get('klawisze-0'), co); });
 addEventListener('keydown', e => { if (typing(e) || e.repeat || e.ctrlKey || e.altKey || e.metaKey || !playing()) return; if (e.code === 'KeyP') nextPogoda(); else if (e.code === 'KeyN') nextPora(); });
 AUTA.forEach((a, i) => { const l = el('label', ''), inp = document.createElement('input'); Object.assign(inp, { type: 'radio', name: 'auto', value: a.id, checked: !i }); const s = el('span', '', a.name); s.append(el('small', '', `${a.kmh} km/h`)); l.append(inp, s); $('auta').append(l); });
@@ -745,7 +771,6 @@ $('pokojlink').addEventListener('click', async () => {
   try { if (TELEFON && navigator.share) await navigator.share({ title: 'Wyścigi QR', url: url.href }); else { await navigator.clipboard.writeText(url.href); pokojStan = 'Link skopiowany.'; } } catch (e) { if (e.name !== 'AbortError') pokojStan = url.href; } rysujPokoj();
 });
 $('pokojkoniec').addEventListener('click', () => wyjdzZPokoju());
-$('ekipa').addEventListener('click', () => { doEkipy(players.get('klawisze-0') ?? views[0]); $('ekipa').blur(); });
 $('ulicanie').addEventListener('click', () => { $('ulicabox').hidden = true; $('cel').blur(); });
 // Najpierw wybór trybu, potem tylko to, co do niego pasuje
 const FREE_IX = TRACKS.findIndex(t => t.free);
@@ -753,9 +778,8 @@ for (const i of document.querySelectorAll('[name=tryb]')) { i.checked = (i.value
 $('zmien').addEventListener('click', () => { const p = players.get('klawisze-0') ?? views[0]; if (p && playing()) swapCar(p); $('zmien').blur(); });
 $('pomoc').addEventListener('click', () => { hint($('hint').hidden, true); $('pomoc').blur(); });
 // Wpisywanie ulicy: przed startem w panelu, w trakcie jazdy klawiszem T
-const fillUlice = () => loadUlice().then(l => { if (!$('ulice').children.length) $('ulice').append(...l.map(n => new Option('', n))); }).catch(e => console.warn(e));
-const openUlica = () => { fillUlice(); down.clear(); $('ulicabox').hidden = false; $('ulicaerr').textContent = ''; $('cel').value = ''; $('cel').focus(); };
-$('jedz').addEventListener('click', openUlica); $('ulica').addEventListener('focus', fillUlice);
+const openUlica = () => { down.clear(); $('ulicabox').hidden = false; $('ulicaerr').textContent = ''; $('cel').value = ''; $('cel').focus(); };
+$('jedz').addEventListener('click', openUlica);
 $('ulicaform').addEventListener('submit', async e => { e.preventDefault(); const why = await teleport(null, $('ulica').value); $('ulicawynik').textContent = why || (startAt ? `Start: ${startAt.name}` : ''); });
 $('ulicabox').addEventListener('submit', async e => { e.preventDefault(); const p = players.get('klawisze-0') ?? views[0], u = $('cel').value; $('ulicaerr').textContent = 'Szukam…'; const why = await teleport(p, u); $('ulicaerr').textContent = why; if (!why) { $('ulicabox').hidden = true; $('cel').blur(); } });
 $('ulicabox').addEventListener('keydown', e => { if (e.code === 'Escape') { $('ulicabox').hidden = true; $('cel').blur(); } });

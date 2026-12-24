@@ -7,6 +7,7 @@
 <meta name="theme-color" content="#23242e">
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="pad.css">
+<link rel="stylesheet" href="panel.css">
 </head>
 <body data-view="join">
 <form id="join">
@@ -26,16 +27,13 @@
   <header>
     <b id="who"></b>
     <span id="info" role="status">Łączę…</span>
-    <select id="auto" aria-label="Auto" hidden></select>
-    <button id="gdzie" type="button" hidden>Ulica</button>
-    <button id="bminus" class="bieg" type="button" hidden>−</button><b id="bieg" hidden></b><button id="bplus" class="bieg" type="button" hidden>+</button>
-    <button id="trasa" type="button" hidden>Trasa</button>
-    <button id="wiecej" type="button" hidden>Więcej</button>
-    <button id="koniec" type="button" hidden>Zakończ</button>
+    <span id="skrzynia" hidden><button id="bminus" type="button" aria-label="Bieg niżej">−</button><b id="bieg"></b><button id="bplus" type="button" aria-label="Bieg wyżej">+</button></span>
   </header>
+  <nav id="szybkie" aria-label="Szybkie przyciski" hidden></nav>
   <div id="wybor" hidden>
     <button id="swobodna" type="button"><b>Jazda swobodna</b><small>Cała Bydgoszcz, bez okrążeń</small></button>
     <button id="wyscig" type="button"><b>Wyścig</b><small>Okrążenia, moce i boty</small></button>
+    <button id="ustbtn" type="button"><b>Ustawienia</b><small id="ustopis">Auto, trasa, pogoda, znajomi</small></button>
   </div>
   <div id="gauge" aria-hidden="true"><i></i></div>
   <div id="steer" aria-label="Kierownica"><i></i></div>
@@ -43,10 +41,18 @@
   <div id="use" class="pedal empty">Moc</div>
   <div id="gas" class="pedal">Gaz</div>
 </div>
+<div id="panel" hidden></div>
+<div id="ust" class="arkusz" role="dialog" aria-label="Ustawienia" hidden>
+  <div class="pgora"><h2>Ustawienia</h2><button id="ustkoniec" type="button">Gotowe</button></div>
+  <button id="ustgaraz" type="button">Garaż: auto, lakier, LED-y i nitro</button>
+  <div id="ustlista"></div>
+  <form id="startform"><label for="startadres">Skąd ruszamy w jeździe swobodnej?</label><input id="startadres" type="text" autocomplete="off" enterkeyhint="go" placeholder="np. Długa 41"><button>Ustaw</button><p id="startwynik" role="status"></p></form>
+  <section id="znajomi"><h3>Graj ze znajomymi</h3><p id="pokojopis"></p><div><button id="pokojnowy" type="button">Utwórz pokój</button><button id="pokojwyjdz" type="button" hidden>Wyjdź z pokoju</button></div><form id="pokojform"><label for="pokojkod">Albo wpisz kod znajomego</label><input id="pokojkod" type="text" maxlength="8" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="6 znaków"><button>Dołącz</button><p id="kodblad" role="status"></p></form></section>
+</div>
 <div id="garaz" role="dialog" aria-label="Garaż" hidden></div>
-<form id="trasabox" hidden><h2>Dokąd jedziemy?</h2><label for="skad">Skąd</label><input id="skad" type="text" list="miejsca" autocomplete="off" placeholder="Tu, gdzie stoi auto"><label for="dokad">Dokąd</label><input id="dokad" type="text" list="miejsca" autocomplete="off" placeholder="np. Myślęcinek albo Gdańska" required><datalist id="miejsca"></datalist><button>Auto jedzie samo</button><button id="trasasam" type="button">Prowadzę ja</button><button id="trasastop" type="button">Zakończ trasę</button><button id="trasanie" type="button">Anuluj</button></form>
-<div id="wiecejbox" hidden><button id="garazbtn" type="button">Garaż</button><button type="button" data-k="autopilot">Auto jedzie</button><button type="button" data-k="led">LED-y</button><button type="button" data-k="drzwi">Drzwi</button><button type="button" data-k="widok">Kabina</button><button type="button" data-k="robot">Robot</button></div>
-<form id="ulicabox" hidden><label for="cel">Na jaką ulicę?</label><input id="cel" type="text" list="ulice" autocomplete="off" enterkeyhint="go" placeholder="np. Gdańska"><datalist id="ulice"></datalist><button>Przenieś</button><button id="zamknij" type="button">Anuluj</button></form>
+<form id="trasabox" class="arkusz" hidden><h2>Dokąd jedziemy?</h2><label for="dokad">Dokąd</label><input id="dokad" type="text" autocomplete="off" placeholder="np. Myślęcinek albo Długa 41" required><label for="skad">Skąd</label><input id="skad" type="text" autocomplete="off" placeholder="Tu, gdzie stoi auto"><div class="guziki"><button>Auto jedzie samo</button><button id="trasasam" type="button">Prowadzę ja</button><button id="trasastop" type="button">Zakończ trasę</button><button id="trasanie" type="button">Anuluj</button></div></form>
+<form id="ulicabox" class="arkusz" hidden><h2>Pod jaki adres?</h2><label for="cel">Ulica i numer</label><input id="cel" type="text" autocomplete="off" enterkeyhint="go" placeholder="np. Długa 41"><div class="guziki"><button>Przenieś auto</button><button id="zamknij" type="button">Anuluj</button></div></form>
+<div id="planbox" role="dialog" aria-label="Mapa Bydgoszczy" hidden><canvas id="plan"></canvas><div id="planlegend"></div><div id="plancel" hidden><b id="planopis"></b><button id="planjedz" type="button">Auto, jedź!</button><button id="plansam" type="button">Poprowadzę sam</button><button id="plannie" type="button">Anuluj</button></div><div id="plantools"><button id="planplus" type="button" aria-label="Przybliż">+</button><button id="planminus" type="button" aria-label="Oddal">−</button><button id="planend" type="button">Zamknij</button></div></div>
 <script src="vendor/peerjs.min.js"></script>
 <script type="module" src="js/pad.js"></script>
 </body>

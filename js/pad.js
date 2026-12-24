@@ -1,7 +1,8 @@
-import { AUTA } from './auta.js';
 import { tiltSteer } from './tilt.js';
 import { polacz } from './lacze.js';
-import { loadUlice } from './teleport.js';
+import { makePanel, makeSzybkie } from './funkcje.js';
+import { czytajKod } from './ekipa.js';
+import { podepnij } from './podpowiedz.js';
 import { DOMYSLNY, czytajGaraz } from './garaz.js';
 import { makeGaraz } from './garaz-ui.js';
 import { ZNAKI } from './znaki.js';
@@ -114,11 +115,13 @@ function watch() {
 function receive(msg) {
   lastState = performance.now();
   if (msg.t === 'full') { state = { full: true }; return info('Pokój jest pełny (6 graczy).'); }
+  if (msg.t === 'opcje') { opcje = msg.l; return rysujUst(); }
   if (msg.t !== 'st' || msg.n <= stateSeq) return;
   stateSeq = msg.n;
   const before = state;
   state = msg;
   if (before?.phase === 'count' && msg.phase === 'race') navigator.vibrate?.(180);
+  if (['lobby', 'results'].includes(before?.phase) && ['count', 'race'].includes(msg.phase)) okno.pokaz(false); // garaż nie może zasłonić pedałów na starcie
   if (msg.hit && !before?.hit) navigator.vibrate?.([120, 50, 200]);
   else if (msg.jam && !before?.jam) navigator.vibrate?.([40, 40, 40, 40, 40]);
   else if (msg.power && !before?.power) navigator.vibrate?.(45);
@@ -146,13 +149,10 @@ const info = text => { if ($('info').textContent !== text) $('info').textContent
 function paint() {
   const s = state;
   if (!s || s.full) return;
-  $('auto').hidden = !s.free && s.phase !== 'lobby'; if (s.auto && document.activeElement !== $('auto')) $('auto').value = s.auto;
-  $('gdzie').hidden = !(s.free && s.phase === 'race' && !s.waiting);
-  $('wiecej').hidden = s.phase !== 'race' || s.waiting; if ($('wiecej').hidden) $('wiecejbox').hidden = true;
-  { const jade = s.free && s.phase === 'race' && !s.waiting; $('trasa').hidden = !jade; for (const k of ['bminus', 'bplus']) $(k).hidden = !jade || !!s.fly; $('bieg').hidden = !jade || !!s.fly || !!s.rob; $('bieg').textContent = s.bieg || 'A'; $('bminus').textContent = s.rob ? 'Cios' : '−'; $('bplus').textContent = s.rob ? 'Laser' : '+'; }
-  const menu = s.phase === 'lobby' || s.phase === 'results'; $('wybor').hidden = !menu;
+  const jade = s.phase === 'race' && !s.waiting || s.phase === 'count'; $('szybkie').hidden = !jade; if (jade) szybkie(s); else { panel.pokaz(false); mapa(false); if (!s.free) $('ulicabox').hidden = $('trasabox').hidden = true; }
+  { const bieg = jade && s.free && !s.fly; $('skrzynia').hidden = !bieg; $('bieg').hidden = !!s.rob; $('bieg').textContent = s.bieg || 'A'; $('bminus').textContent = s.rob ? 'Cios' : '−'; $('bplus').textContent = s.rob ? 'Laser' : '+'; } panel.rysuj(); rysujUst();
+  const menu = s.phase === 'lobby' || s.phase === 'results'; $('wybor').hidden = !menu; if (!menu) $('ust').hidden = true; else $('ustopis').textContent = [s.autoNazwa, s.pokoj && `pokój ${s.pokoj}`].filter(Boolean).join(', ') || 'Auto, trasa, pogoda, znajomi';
   for (const k of ['swobodna', 'wyscig']) $(k).disabled = !!s.load;
-  $('koniec').hidden = !(s.free && s.phase === 'race'); if ($('koniec').hidden) sure(false);
   if (s.load) return info('Wczytuję Bydgoszcz…');
   if (note && s.phase !== 'race') return info(note);
   if (s.free && s.phase === 'race' && !s.waiting) return info(s.msg || (s.nav ? `${s.nav.za > 900 ? `${(s.nav.za / 1000).toFixed(1).replace('.', ',')} km` : `${Math.round(s.nav.za / 10) * 10} m`}: ${s.nav.t}${s.nav.u ? `, ${s.nav.u}` : ''}` : s.street) || 'Bydgoszcz');
@@ -164,25 +164,46 @@ function paint() {
   if (s.jam) return info('Zakłócenia sygnału!');
   info(`${s.pos}. z ${s.of}, okrążenie ${s.lap}/${s.laps}`);
 }
-$('auto').append(...AUTA.map(a => new Option(`${a.name}, ${a.kmh} km/h`, a.id)));
-$('auto').addEventListener('change', () => { conn?.open && conn.send({ t: 'auto', k: $('auto').value }); $('auto').blur(); });
-$('gdzie').addEventListener('click', () => { $('ulicabox').hidden = false; $('cel').value = ''; $('cel').focus(); loadUlice().then(l => { if (!$('ulice').children.length) $('ulice').append(...l.map(n => new Option('', n))); }).catch(e => console.warn(e)); });
-$('ulicabox').addEventListener('submit', e => { e.preventDefault(); const n = $('cel').value.trim(); if (n && conn?.open) conn.send({ t: 'ulica', n }); $('ulicabox').hidden = true; $('cel').blur(); });
-$('wiecej').addEventListener('click', () => { $('wiecejbox').hidden = !$('wiecejbox').hidden; });
-for (const b of document.querySelectorAll('[data-k]')) b.addEventListener('click', () => { conn?.open && conn.send({ t: 'sprzet', k: b.dataset.k }); });
 const wyslij = m => { if (conn?.open) conn.send(m); };
 $('bminus').addEventListener('click', () => wyslij({ t: 'sprzet', k: state?.rob ? 'cios' : 'biegminus' })); $('bplus').addEventListener('click', () => wyslij({ t: 'sprzet', k: state?.rob ? 'laser' : 'biegplus' }));
 const okno = makeGaraz($('garaz'), () => ({ auto: state?.auto ?? 'szybkie', garaz }), q => { if (q.auto) { wyslij({ t: 'auto', k: q.auto }); if (state) state.auto = q.auto; } if (q.garaz) { Object.assign(garaz, czytajGaraz({ ...garaz, ...q.garaz })); store.set('garaz', JSON.stringify(garaz)); wyslij({ t: 'garaz', g: garaz }); } });
-$('garazbtn').addEventListener('click', () => { $('wiecejbox').hidden = true; okno.pokaz(true); });
-$('trasa').addEventListener('click', () => { $('trasabox').hidden = false; $('dokad').value = $('skad').value = ''; loadUlice().catch(() => []).then(l => { if (!$('miejsca').children.length) $('miejsca').append(...ZNAKI.map(m => new Option('', m.name)), ...l.map(n => new Option('', n))); }); });
+// Wszystkie funkcje: pod „Menu” komplet, a najczęstsze zawsze pod ręką
+const wykonaj = k => {
+  if (k === 'menu') panel.pokaz(true); else if (k === 'garaz') okno.pokaz(true); else if (k === 'mapa') mapa(true); else if (k === 'koniec') koniec();
+  else if (k === 'ulica') { $('ulicabox').hidden = false; $('cel').value = ''; $('cel').focus(); } else if (k === 'trasa' || k === 'autopilot' && !state?.nav) { panel.pokaz(false); $('trasabox').hidden = false; $('trasastop').hidden = !state?.nav; $('dokad').value = $('skad').value = ''; $('dokad').focus(); }
+  else wyslij({ t: 'sprzet', k });
+};
+const panel = makePanel($('panel'), () => state && !state.full ? state : null, wykonaj, { dol: [['koniec', 'Zakończ jazdę']] }), szybkie = makeSzybkie($('szybkie'), wykonaj, ['menu', 'mapa', 'lewy', 'awaryjne', 'prawy', 'swiatla', 'klakson']);
+const miejsca = ZNAKI.map(m => ({ name: m.name, x: m.x, z: m.z })); podepnij($('cel')); podepnij($('dokad'), miejsca); podepnij($('skad'), miejsca); podepnij($('startadres'));
+$('ulicabox').addEventListener('submit', e => { e.preventDefault(); const n = $('cel').value.trim(); if (!n) return $('cel').focus(); wyslij({ t: 'ulica', n }); $('ulicabox').hidden = true; $('cel').blur(); });
+$('zamknij').addEventListener('click', () => { $('ulicabox').hidden = true; $('cel').blur(); });
 const jedz = a => { const d = $('dokad').value.trim(); if (!d) return $('dokad').focus(); wyslij({ t: 'trasa', z: $('skad').value.trim(), d, a }); $('trasabox').hidden = true; document.activeElement?.blur(); };
 $('trasabox').addEventListener('submit', e => { e.preventDefault(); jedz(true); }); $('trasasam').addEventListener('click', () => jedz(false)); $('trasanie').addEventListener('click', () => { $('trasabox').hidden = true; }); $('trasastop').addEventListener('click', () => { wyslij({ t: 'sprzet', k: 'trasastop' }); $('trasabox').hidden = true; });
-$('zamknij').addEventListener('click', () => { $('ulicabox').hidden = true; $('cel').blur(); });
+// Mapa na telefonie: widać auta na żywo, a dotknięcie wybiera cel
+let plan = null, celMapy = null;
+async function mapa(on) {
+  if (!on) { if (plan?.isOpen()) plan.toggle(null, false); return; } if (!state?.poz) return;
+  plan ??= await import('./plan.js'); plan.ustawTrase(() => null, (x, z, nazwa) => { if (!state?.free) return; celMapy = { x, z, n: nazwa ?? 'Punkt na mapie' }; $('planopis').textContent = `Cel: ${celMapy.n}`; $('plancel').hidden = false; });
+  $('plancel').hidden = true; plan.toggle(() => (state?.poz ?? []).map(([x, z, a, color, player]) => ({ x, z, a, color, player })), true);
+}
+const naCel = a => { if (celMapy) wyslij({ t: 'trasa', z: '', d: celMapy.n, x: celMapy.x, y: celMapy.z, a }); mapa(false); };
+$('planjedz').addEventListener('click', () => naCel(true)); $('plansam').addEventListener('click', () => naCel(false)); $('plannie').addEventListener('click', () => { $('plancel').hidden = true; });
+// Ustawienia przed jazdą: to samo, co w menu na dużym ekranie
+let opcje = null, pytam = 0; const NAZWY = { track: 'Trasa wyścigu', laps: 'Okrążenia', bots: 'Boty', pogoda: 'Pogoda', pora: 'Pora dnia', place: 'Miejsce startu w jeździe swobodnej' };
+function rysujUst() {
+  if ($('ust').hidden) return; const s = state; if (s?.msg) $('startwynik').textContent = s.msg; if (s?.pokojblad) $('kodblad').textContent = s.pokojblad; $('pokojopis').replaceChildren(...(s?.pokoj ? ['Twój pokój: ', Object.assign(document.createElement('b'), { textContent: s.pokoj })] : [])); $('pokojnowy').hidden = $('pokojform').hidden = !!s?.pokoj; $('pokojwyjdz').hidden = !s?.pokoj;
+  if (!opcje) { if (performance.now() - pytam > 1200) { pytam = performance.now(); wyslij({ t: 'opcje' }); } return; }
+  if (!$('ustlista').children.length) for (const [k, l] of Object.entries(opcje)) { const f = document.createElement('section'), h = document.createElement('h3'), g = document.createElement('div'); h.textContent = NAZWY[k] ?? k; g.className = 'wybory'; for (const [v, n] of l) { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.dataset.k = k; b.dataset.v = v; b.addEventListener('click', () => { wyslij({ t: 'ustaw', k, v }); if (state?.ust) state.ust[k] = v; rysujUst(); }); g.append(b); } f.append(h, g); $('ustlista').append(f); }
+  for (const b of $('ustlista').querySelectorAll('button')) { b.setAttribute('aria-pressed', String(s?.ust?.[b.dataset.k] === b.dataset.v)); b.disabled = !!s?.load; }
+}
+$('ustbtn').addEventListener('click', () => { $('ust').hidden = false; rysujUst(); }); $('ustkoniec').addEventListener('click', () => { $('ust').hidden = true; }); $('ustgaraz').addEventListener('click', () => okno.pokaz(true));
+$('startform').addEventListener('submit', e => { e.preventDefault(); const n = $('startadres').value.trim(); if (!n) return; $('startwynik').textContent = 'Szukam adresu…'; wyslij({ t: 'start0', n }); $('startadres').blur(); });
+$('pokojnowy').addEventListener('click', () => wyslij({ t: 'pokoj', co: 'nowy' })); $('pokojwyjdz').addEventListener('click', () => wyslij({ t: 'pokoj', co: 'wyjdz' })); $('pokojform').addEventListener('submit', e => { e.preventDefault(); const kod = czytajKod($('pokojkod').value); $('kodblad').textContent = kod ? '' : 'Kod ma 6 liter i cyfr.'; if (!kod) return; wyslij({ t: 'pokoj', kod }); $('pokojkod').blur(); });
 for (const m of ['swobodna', 'wyscig']) $(m).addEventListener('click', () => { note = ''; chce = { m, until: performance.now() + 15000 }; conn?.open && conn.send({ t: 'start', m }); info('Startuję…'); });
 // Koniec jazdy dotyczy wszystkich graczy, więc trzeba stuknąć dwa razy
 let sureEnd = 0;
-function sure(on) { clearTimeout(sureEnd); sureEnd = on ? setTimeout(() => sure(false), 3000) : 0; $('koniec').textContent = on ? 'Na pewno?' : 'Zakończ'; }
-$('koniec').addEventListener('click', () => { if (!sureEnd) return sure(true); sure(false); conn?.open && conn.send({ t: 'koniec' }); });
+function sure(on) { clearTimeout(sureEnd); sureEnd = on ? setTimeout(() => sure(false), 3000) : 0; $('panel').querySelector('.pkoniec').textContent = on ? 'Na pewno? Dotknij jeszcze raz' : 'Zakończ jazdę'; }
+function koniec() { if (!sureEnd) return sure(true); sure(false); panel.pokaz(false); wyslij({ t: 'koniec' }); }
 
 /* ---------- sterowanie ---------- */
 
@@ -214,7 +235,7 @@ for (const key of ['gas', 'brake', 'use']) {
 // Strzałki i spacja (moc), żeby dało się grać także z komputera
 const keys = new Set();
 const onKey = down => e => {
-  if (document.body.dataset.view !== 'pad' || !$('ulicabox').hidden || !$('trasabox').hidden || !$('garaz').hidden || !(e.key.startsWith('Arrow') || e.key === ' ')) return;
+  if (document.body.dataset.view !== 'pad' || (down ? ['ulicabox', 'trasabox', 'garaz', 'panel', 'ust', 'planbox'].some(k => !$(k).hidden) : !keys.has(e.key)) || !(e.key.startsWith('Arrow') || e.key === ' ')) return;
   e.preventDefault();
   down ? keys.add(e.key) : keys.delete(e.key);
   input.gas = keys.has('ArrowUp'); input.brake = keys.has('ArrowDown'); input.use = keys.has(' ');

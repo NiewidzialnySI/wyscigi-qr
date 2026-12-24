@@ -1,7 +1,7 @@
 // Budowa kafla Bydgoszczy w 3D: nawierzchnie, budynki, tory, zieleń, latarnie i zaparkowane auta.
 import * as THREE from 'three';
 import { bezOtworow, otwor } from './tunele.js';
-import { GRID, RAMP, TILE, height, idBudynku } from './miasto.js';
+import { GRID, RAMP, TILE, height, idBudynku, wObrysie } from './miasto.js';
 import { FONT, box, canvasTex, merge, noiseCanvas, rng } from './models.js';
 import { detale, detaleKit } from './detale.js';
 import { RATUSZ_GRID, RATUSZ_SIZE, buildRatusz, drawRatusz } from './ratusz.js';
@@ -321,7 +321,7 @@ export function* buildTile(t, kit, { many, mat4, parked, clear, props }) {
       pts.forEach((a, i) => { q.v.push(a.x - cx, base + y[i], a.y - cz); if (k === 'papa') q.uv.push(a.x / 24, a.y / 24); else q.uv.push((-a.x * uz + a.y * ux) / 5, -(a.x * ux + a.y * uz) / 5 * l / ny); q.c.push(C.r, C.g, C.b); });
       const TR = THREE.ShapeUtils.triangulateShape(pts, []); for (const [e, f, g] of TR) q.i.push(m + e, m + g, m + f);
       if (!steep && !b.ratusz) { let bA = 0, bT; for (const f of TR) { const [u, w, v] = f.map(i => pts[i]), A = Math.abs((w.x - u.x) * (v.y - u.y) - (v.x - u.x) * (w.y - u.y)) / 2; if (A > bA) { bA = A; bT = f; } } if (bA > 40) DA.push([bT.reduce((s, i) => s + pts[i].x / 3, 0), base + bT.reduce((s, i) => s + y[i] / 3, 0), bT.reduce((s, i) => s + pts[i].y / 3, 0), bA, kind, seed]); }
-      if (steep && kind < 3 && l > 80 && (!top || l > top[3])) { const e = p.reduce((s, a) => [s[0] + a[0] / p.length, s[1] + a[1] / p.length, s[2] + a[2] / p.length], [0, 0, 0]); top = [...e, l]; }
+      if (steep && kind < 3 && l > 80 && (!top || l > top[3])) { const e = p.reduce((s, a) => [s[0] + a[0] / p.length, s[1] + a[1] / p.length, s[2] + a[2] / p.length], [0, 0, 0]); if (wObrysie(p.flatMap(a => [a[0], a[1]]), e[0], e[1])) top = [...e, l]; }
       for (let i = 0; i < pts.length; i++) {
         const a = pts[i], c = pts[(i + 1) % pts.length], ya = y[i], yc = y[(i + 1) % pts.length], len = a.distanceTo(c); if (len < 0.1 || b.ratusz || edges.get(id([a.x, a.y, ya], [c.x, c.y, yc])) > 1) continue;
         const e = Math.min(ya, yc), gf = shop && e > shop + 3 ? shop : 0, fl = Math.max(1, Math.round((e - gf) / FLOOR[kind])), bays = len < 3 ? 0 : Math.max(1, Math.round(len / BAY[kind])), o = (seed + i) % 4, SO = (seed * 3 + i * 5) % 16, u0 = o / 4 + 0.004, u1 = bays ? (o + bays) / 4 + 0.004 : u0, v0 = kind === 4 ? 0 : (seed % 4) / 4, v1 = v0 + (kind === 4 ? 1 : fl / 4);
@@ -386,7 +386,9 @@ for (const f of [1, -1]) quad('gladki', at(L / 2 * e, -D / 2 * f, h), at(L / 2 *
       const q = bk('papa'), m = q.v.length / 3; C.set(kind === 6 ? '#b9bcbc' : kind === 3 ? '#a4a7a6' : ['#6d6964', '#7c7771', '#5f5c59'][seed % 3]); if (real) C.copy(real); if (b.orto) C.set('#bfc4c7');
       for (const p of pts) { q.v.push(p.x - cx, h + 0.1, p.y - cz); q.uv.push(p.x / 24, p.y / 24); q.c.push(C.r, C.g, C.b); }
       for (const [x, y, z] of THREE.ShapeUtils.triangulateShape(pts, [])) q.i.push(m + x, m + z, m + y);
-      if (kind === 1 && b.h > 20 && b.box[1] - b.box[0] > 14) block('gladki', (b.r[0] + b.r[4]) / 2, (b.r[1] + b.r[5]) / 2, 0, 4, 4, h, h + 4, C.set('#c9c4b9'));
+      if (kind === 1 && b.h > 20 && b.box[1] - b.box[0] > 14) { // nadbudówka na dachu: cała musi stać w obrysie, a nie obok bloku w kształcie litery L
+        const r = b.r, n = r.length, S = []; for (let i = 0; i < n; i += 2) for (const d of [4, 6, 8]) S.push([(r[i] + r[(i + d) % n]) / 2, (r[i + 1] + r[(i + d + 1) % n]) / 2]);
+        const s = S.find(([x, z]) => [[-2.4, -2.4], [2.4, -2.4], [-2.4, 2.4], [2.4, 2.4]].every(([a, c]) => wObrysie(r, x + a, z + c))); if (s) block('gladki', s[0], s[1], 0, 4, 4, h, h + 4, C.set('#c9c4b9')); }
     }
   }
   /* mosty: płyta, boki, barierki, linia i filary */

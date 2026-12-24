@@ -106,7 +106,7 @@ body[data-phase=lobby] #hint, body[data-phase=results] #hint { display: none; }
 #ulicaform input#ulica { position: static; opacity: 1; flex: 1 1 140px; min-width: 0; } #ulicaform button { padding: 8px 14px; font-size: inherit; }
 :is(#ulica, #cel) { font: inherit; padding: 8px 11px; border-radius: 8px; border: 2px solid #4a4d5a; background: #15161c; color: var(--paper); }
 #ulicabox { position: fixed; z-index: 6; top: 18%; left: 50%; transform: translateX(-50%); width: min(480px, 90vw); padding: 18px; border-radius: 12px; background: #15161cf0; color: var(--paper); display: flex; flex-wrap: wrap; gap: 10px; font-size: 20px; }
-#ulicabox[hidden] { display: none; } #ulicabox :is(label, p) { flex: 1 1 100%; } #ulicabox input { flex: 1; min-width: 0; } #ulicabox p:empty { display: none; }
+#ulicabox[hidden] { display: none; } #ulicabox button { padding: 12px 18px; font-size: 17px; font-weight: 700; background: #3b3d49; color: var(--paper); } #ulicabox button:not([type=button]) { background: var(--go); color: var(--ink); } #ulicabox .podp { max-height: 30vh; } @media (max-height: 480px) { #ulicabox { top: 8px; } } #ulicabox :is(label, p) { flex: 1 1 100%; } #ulicabox input { flex: 1; min-width: 0; } #ulicabox p:empty { display: none; }
 
 body[data-phase=count] aside, body[data-phase=race] aside, body[data-phase=results] #join { display: none; }
 
@@ -143,7 +143,7 @@ body[data-phase=count] aside, body[data-phase=race] aside, body[data-phase=resul
 .telefon #planlegend { font-size: 11px; }
 @media (orientation: landscape) { .telefon #tracks { grid-template-columns: repeat(4, 1fr); } .telefon #auta { grid-template-columns: repeat(5, 1fr); } }
 #zrodla { font-size: 13px; color: #c3c0b6; }
-@media (orientation: portrait) { .telefon .speed { bottom: calc(30px + min(46vh, 190px) + env(safe-area-inset-bottom)); } }
+@media (orientation: portrait) { .telefon .speed { left: 14px; transform: none; bottom: calc(24px + min(46vh, 190px) + env(safe-area-inset-bottom)); } }
 /* Pokój do wspólnej jazdy */
 #pokoj { display: grid; gap: 8px; font-size: clamp(15px, 1.05vw, 20px); } #pokoj .opis, #pokojstan, #pokojblad { font-size: .88em; line-height: 1.35; color: #c3c0b6; } #pokoj p:empty { display: none; }
 #pokoj input { font: inherit; width: 100%; min-width: 0; padding: 8px 11px; border-radius: 8px; border: 2px solid #4a4d5a; background: #15161c; color: var(--paper); user-select: text; -webkit-user-select: text; } #pokoj button { padding: 9px 14px; font-size: inherit; }
@@ -152,10 +152,10 @@ body[data-phase=count] aside, body[data-phase=race] aside, body[data-phase=resul
 .telefon #pokoj input { font-size: 16px; }
 @media (orientation: portrait) { .telefon .mini { top: calc(56px + env(safe-area-inset-top)); } .telefon .tl { top: calc(54px + env(safe-area-inset-top)); } .telefon .bl { top: calc(82px + env(safe-area-inset-top)); } .telefon #bar { gap: 4px; } .telefon #bar button { padding: 10px 9px; } }
 
-/* Panel „Więcej” pod paskiem */
-#wiecejbox { position: fixed; top: 54px; left: 50%; transform: translateX(-50%); z-index: 4; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 8px; border-radius: 12px; background: #15161ce8; } #wiecejbox[hidden] { display: none; }
-#wiecejbox button { padding: 12px 16px; background: #383b48; color: var(--paper); font-size: 15px; white-space: nowrap; } #wiecejbox button:hover { background: #4a4d5a; } #wiecejbox kbd { margin: 0 0 0 5px; font-size: .85em; }
-body:is([data-phase=lobby], [data-phase=results]) #wiecejbox { display: none; } .telefon #wiecejbox { top: calc(56px + env(safe-area-inset-top)); } .telefon #wiecejbox kbd { display: none; }
+/* Szybkie przyciski na telefonie; wygląd panelu i podpowiedzi w panel.css */
+#szybkie { display: none; } .telefon #bar { display: none !important; } .telefon:is([data-phase=count], [data-phase=race]) #szybkie { display: flex; position: fixed; z-index: 3; top: calc(6px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); gap: 6px; }
+@media (orientation: portrait) { .telefon:is([data-phase=count], [data-phase=race]) #szybkie { left: 6px; right: 6px; transform: none; justify-content: space-between; gap: 4px; } }
+body:is([data-phase=lobby], [data-phase=results]) #panel { display: none; }
 
 /* Garaż, trasa, biegi i nawigacja */
 #garaz { position: fixed; z-index: 7; top: 0; right: 0; bottom: 0; width: min(440px, 100vw); overflow-y: auto; padding: 16px 18px 24px; background: #15161cf2; color: var(--paper); display: grid; align-content: start; gap: 14px; } #garaz[hidden] { display: none; }
