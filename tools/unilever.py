@@ -28,12 +28,12 @@ def blobs(m):
 # Czego nie ma na mapie, odczytane ze zdjęcia (piksele): budynki, zbiorniki, naczepy
 circle = lambda x, y, r, n=14: [(x + r * math.cos(i * 6.2832 / n), y + r * math.sin(i * 6.2832 / n)) for i in range(n)]
 def bar(a, b, w): dx, dy = b[0] - a[0], b[1] - a[1]; l = math.hypot(dx, dy); nx, ny = -dy / l * w / 2, dx / l * w / 2; return [(a[0] + nx, a[1] + ny), (b[0] + nx, b[1] + ny), (b[0] - nx, b[1] - ny), (a[0] - nx, a[1] - ny)]
-NEW = [([(1174, 524), (1213, 488), (1240, 516), (1193, 550)], 3, None), ([(1162, 909), (1250, 849), (1269, 875), (1181, 937)], 3, None)]
+NEW = [([(1174, 524), (1213, 488), (1240, 516), (1193, 550)], 3, None), ([(1206, 879), (1250, 849), (1269, 875), (1225, 906)], 3, 5.5)] # druga to sklepik; obok, pod tym samym dachem, wiata na rowery (js/unilever.js)
 TANK = [(1331, 822, 24, None), (497, 719, 14, None), (524, 751, 12, None), (548, 766, 9, None)]
 TRUCK = [((133, 667), (170, 700)), ((117, 677), (156, 713)), ((108, 692), (151, 727)), ((98, 706), (143, 741)), ((90, 720), (136, 751)), ((209, 626), (214, 684)), ((233, 634), (286, 626)), ((341, 787), (366, 738)), ((966, 473), (1010, 445)), ((986, 483), (1031, 457)), ((1649, 557), (1690, 523)), ((647, 482), (702, 478)), ((1139, 607), (1147, 557)), ((1551, 607), (1567, 571))]
 ENDS = (5.0, -3.0); tiles, roofs, props, log = {}, 0, [], []
 for i in (-6, -5):
-    k = f'{i}_-3'; D = json.load(open(f'{OUT}/miasto/{k}.json')); D['b'] = [b for b in D['b'] if not (len(b) > 6 and b[6] == 2)]; tiles[k] = D
+    k = f'{i}_-3'; D = json.load(open(f'{OUT}/miasto/{k}.json')); D['b'] = [b for b in D['b'] if not (len(b) > 6 and b[6] in (2, 3))]; tiles[k] = D
     for n, b in enumerate(D['b']):
         R = [(b[3][m] * .2 + i * 1000, b[3][m + 1] * .2 - 3000) for m in range(0, len(b[3]), 2)]; P = Polygon(R).buffer(0)
         del b[6:]
@@ -41,6 +41,7 @@ for i in (-6, -5):
         m = mask([px(*p) for p in R]); v = up[m]; med = float(np.median(v)) if len(v) else 0; b += [None] * (6 - len(b)); b.append(1); roofs += 1
         flat = not b[5]
         if flat and med >= 3 and abs(med - b[0] / 10) > 2: log.append(f'{k}:{n} {b[0] / 10}->{med:.0f} m'); b[0] = round(med * 10); b[2] = 0
+        if flat and med < 3 and P.area < 200 and P.centroid.distance(Point(-4894, -2108)) < 5: b[0] = 35; b[2] = 0 # budka ochrony, zdjęcie wysokości jej nie złapało
         if med > 24 and P.area > 4000: b[1] = 8 # magazyn wysokiego składowania: ściany bez okien
         # urządzenia na dachu: to, co wystaje ponad połać
         roof = np.full((hh, ww), np.nan)
@@ -58,7 +59,7 @@ for i in (-6, -5):
             props.append([k, n, round(base, 1), round(min(hgt, base + 7), 1), *[round(t, 1) for p in wx for t in p]])
     def put(ring, h, kind, tint): # do kafla, w którym leży środek
         c = Polygon([world(*p) for p in ring]).centroid
-        if math.floor(c.x / 1000) == i: D['b'].append([round(h * 10), kind, 0, [round(t) for p in ring for t in ((world(*p)[0] - i * 1000) * 5, (world(*p)[1] + 3000) * 5)], tint, None, 2])
+        if math.floor(c.x / 1000) == i: D['b'].append([round(h * 10), kind, 0, [round(t) for p in ring for t in ((world(*p)[0] - i * 1000) * 5, (world(*p)[1] + 3000) * 5)], tint, None, 3 if ring is NEW[1][0] else 2])
     for ring, kind, h in NEW: put(ring, h or float(np.median(up[mask(ring)])), kind, 0xccc)
     for x, y, r, h in TANK: put(circle(x, y, r), h or float(np.percentile(up[mask(circle(x, y, r))], 60)), 8, 0xddd)
     for a, b in TRUCK: put(bar(a, b, 9), 4, 8, 0xeee)

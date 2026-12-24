@@ -1,6 +1,7 @@
 // Dane całej Bydgoszczy w kaflach 500 m: wczytywanie, kolizje, woda, nazwy ulic. Bez DOM i three.js.
 import { poprawRynek } from './rynek-dane.js';
 import { DODATKI, skoraBudynku } from './galerie-dane.js';
+import { AUTA } from './unilever-dane.js';
 import { tunel, ulozTunele } from './tunele.js';
 import { KAFLE, ULICE } from './miasto-dane.js';
 
@@ -45,7 +46,7 @@ function decode(key, d) {
   const P = k => (d[k] ?? []).map(p => p.map(f)), L = k => (d[k] ?? []).map(f);
   const t = { key, tx, tz, ox, oz, land: P('l'), water: P('w'), green: P('g'), wood: P('f'), asphalt: P('a'), cobble: P('c'), kostka: P('k'), paths: P('p'), walk: P('s'), deck: P('m'), quay: L('q'), rail: L('e'), dash: L('d'), tram: L('t'), train: L('r'),
     zebra: (d.z ?? []).map(([x, z, a, w]) => [x * q + ox, z * q + oz, a, w * q]), names: (d.n ?? []).map(([n, w, l]) => ({ name: ULICE[n], w: w * q, l: f(l) })),
-    builds: (d.b ?? []).map(([h, kind, roof, r, tint, parts, orto]) => ({ orto: orto === 1, tint: tint < 0 ? undefined : tint, parts: parts?.map(p => { const o = []; for (let i = 0; i < p.length; i += 3) o.push([p[i] * q + ox, p[i + 1] * q + oz, p[i + 2] * q]); return o; }), h: h * q, kind, roof: roof ? f(roof) : null, r: f(r) })), trees: [], lamps: [], parked: [] };
+    builds: (d.b ?? []).map(([h, kind, roof, r, tint, parts, orto]) => ({ orto: orto === 1 || orto === 3, tint: tint < 0 ? undefined : tint, parts: parts?.map(p => { const o = []; for (let i = 0; i < p.length; i += 3) o.push([p[i] * q + ox, p[i + 1] * q + oz, p[i + 2] * q]); return o; }), h: h * q, kind, roof: roof ? f(roof) : null, r: f(r) })), trees: [], lamps: [], parked: [] };
   if (zburzone.size) t.builds = t.builds.filter(b => !zburzone.has(idBudynku(b))); t.builds.forEach(skoraBudynku);
   for (const b of t.builds) if (isRatusz(b.r)) { b.ratusz = true; b.r = Float64Array.from(RATUSZ.wall); }
   const R = random(tx * 7349 + tz * 91193 + 5), o = f(d.o ?? []);
@@ -72,7 +73,7 @@ function decode(key, d) {
   for (const s of t.spans) if (s.name) t.names.push({ name: s.name, w: s.w, l: [s.ax, s.az, s.bx, s.bz] });
   t.place = (place_?.[key] ?? []).map(p => p.map(r => Float64Array.from(r, (v, i) => v / 5 + (i % 2 ? oz : ox))));
   t.stalls = (parking?.[key] ?? []).filter(p => inPolys(t.place, p[0], p[1])); // tu malujemy linie miejsc
-  t.parked = (parking?.[`${tx}_${tz}`] ?? []).map(p => [...p]); // zaparkowane tylko tam, gdzie wolno (tools/parkingi.py)
+  t.parked = [...(parking?.[`${tx}_${tz}`] ?? []), ...((parking && AUTA[key]) || [])].map(p => [...p]); // zaparkowane tylko tam, gdzie wolno (tools/parkingi.py)
   if (t.ramps.length) t.parked = t.parked.filter(p => t.ramps.every(r => Math.hypot(p[0] - r.x - Math.cos(r.a) * 20, p[1] - r.z - Math.sin(r.a) * 20) > 46));
   const mury = poprawRynek(t);
   // Siatka przeszkód: ściany jako odcinki, pnie i auta jako koła

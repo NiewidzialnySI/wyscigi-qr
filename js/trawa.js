@@ -16,7 +16,7 @@ export function makeGrass(scene, std) {
   mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.count = 0; mesh.setColorAt(0, C); scene.add(mesh);
   const known = new Map(); let last = [], pending = false;
   const grows = (i, j) => {
-    const x = (i + hash(i, j, 1)) * STEP, z = (j + hash(i, j, 2)) * STEP, t = tileAt(x, z); if (!t) return undefined;
+    const x = (i + hash(i, j, 1)) * STEP, z = (j + hash(i, j, 2)) * STEP, t = tileAt(x, z); if (!t) return undefined; if (t.beton?.(x, z)) return null;
     const town = Math.hypot(t.ox + TILE / 2 - 200, t.oz + TILE / 2 + 900) < 2600; if (town && !on(t.green, x, z) && !on(t.wood, x, z)) return null;
     for (const k of ['asphalt', 'cobble', 'kostka', 'walk', 'paths', 'water', 'place']) if (on(t[k], x, z)) return null;
     for (const [a, b] of [[0.9, 0], [-0.9, 0], [0, 0.9], [0, -0.9]]) if (on(t.asphalt, x + a, z + b) || on(t.walk, x + a, z + b)) return null;

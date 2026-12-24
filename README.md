@@ -52,7 +52,7 @@ Wysokości terenu, piętra, bryły i dachy budynków oraz kolory pochodzą z dan
 
 ## Zakład Unilever
 
-`python tools/unilever.py` odtwarza zakład przy Kraszewskiego 20: obrysy z OpenStreetMap, wysokości z NMPT, a urządzenia na dachach z pomiaru [GUGiK](https://www.geoportal.gov.pl). Kolory ścian odtworzono w kodzie według zdjęć prasowych, rozmieszczenie okien i portierni jest umowne. Nazwa jest znakiem towarowym właściciela; gra nie jest z nim związana.
+`python tools/unilever.py` odtwarza zakład przy Kraszewskiego 20: obrysy z OpenStreetMap, wysokości z NMPT, a urządzenia na dachach z pomiaru [GUGiK](https://www.geoportal.gov.pl). Nawierzchnie placu, parking przed biurem i trawniki (`js/unilever-dane.js`) są odczytane ze zdjęcia lotniczego GUGiK, a elewacje, tablice i flagi narysowane w kodzie według [zdjęć z Wikimedia Commons](https://commons.wikimedia.org/w/index.php?search=Unilever+Bydgoszcz) i zdjęć prasowych. Stojaki na rowery są tam, gdzie zaznacza je OpenStreetMap. Umowne są: położenie sklepiku fabrycznego, budki ochrony i pola dla drona. Nazwa jest znakiem towarowym właściciela; gra nie jest z nim związana.
 
 ## Ruch, znaki i sklepy
 
