@@ -9,7 +9,7 @@ import { TILE, exists, forget, height, loadTile } from './miasto.js';
 import { FONT, box, canvasTex, merge } from './models.js';
 import { buildTile, cityKit } from './city.js';
 import { airport } from './ruch.js';
-import { blink, makeRuch, signBin, signShared } from './pojazdy.js';
+import { blink, makeRuch, signBin, signKit, signShared } from './pojazdy.js';
 import { makeProps, makeTraffic } from './graty.js';
 import { makeGrass } from './trawa.js';
 import { mebleBin, mebleShared } from './meble.js';
@@ -26,6 +26,11 @@ import { ZNAKI, drawPin } from './znaki.js';
 import { makeZawal } from './zawal.js';
 
 const VIEW = TELEFON ? 560 : 1080, SHADOW = TELEFON ? 80 : 120; // zasięg wczytywania miasta i połowa boku mapy cieni
+
+const std = o => new THREE.MeshStandardMaterial({ roughness: 0.85, alphaToCoverage: !!o.alphaTest, ...o }); // liście i siatki mają miękkie krawędzie
+/** Materiały i kształty miasta powstają raz i służą wszystkim trasom: zmiana trasy nie rysuje ich od nowa. Wyjątkiem są znaki drogowe, bo ich wspólny obrazek ma ograniczoną liczbę miejsc. */
+let zestaw = null;
+const materialyKitu = kit => [...Object.values(kit.mats), ...Object.values(kit.flat), kit.water, kit.quay, kit.road, kit.ramp, kit.stone, kit.kerb, kit.leaf, kit.bark, kit.needle, kit.farLeaf, kit.farPine, kit.farSpruce, kit.birch, kit.pole, kit.fence, kit.glow, kit.pool, ...kit.shops.bin(), ...mebleBin(kit.meble), ...rynekBin(kit.rynek), ...podworkaBin(kit.podworka)].filter(Boolean);
 
 function skyMaterial(t) {
   return new THREE.ShaderMaterial({
@@ -89,7 +94,6 @@ export function buildWorld(track, renderer, { pora = track.sky, pogoda = 'sucho'
   });
 
   /* ---------- pomocnicze ---------- */
-  const std = o => new THREE.MeshStandardMaterial({ roughness: 0.85, alphaToCoverage: !!o.alphaTest, ...o }); // liście i siatki mają miękkie krawędzie
   const add = (geo, mat, { cast = true, receive = true, at } = {}) => { const m = new THREE.Mesh(geo, mat); m.castShadow = cast; m.receiveShadow = receive; if (at) m.position.set(...at); scene.add(m); return m; };
   const Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), S = new THREE.Vector3(), M = new THREE.Matrix4();
   const mat4 = (x, y, z, ry = 0, s = 1, rx = 0, rz = 0) => { S.set(...(Array.isArray(s) ? s : [s, s, s])); return new THREE.Matrix4().compose(V.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz, 'YXZ')), S); };
@@ -117,9 +121,12 @@ export function buildWorld(track, renderer, { pora = track.sky, pogoda = 'sucho'
     return out;
   };
   const dist = (x, z) => { let d = 1e9; for (let i = 0; i < track.pts.length; i += 2) d = Math.min(d, (track.pts[i].x - x) ** 2 + (track.pts[i].z - z) ** 2); return Math.sqrt(d); };
+  /** To samo co dist(x, z) <= H + 4, ale sprawdza tylko punkty toru z okolicy. */
+  const R = H + 4, okolica = new Map(); if (!track.free) for (let i = 0; i < track.pts.length; i += 2) { const p = track.pts[i], k = Math.floor(p.x / R) * 65536 + Math.floor(p.z / R); okolica.has(k) ? okolica.get(k).push(p) : okolica.set(k, [p]); }
+  const przyTorze = (x, z) => { const i = Math.floor(x / R), j = Math.floor(z / R); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const p of okolica.get((i + a) * 65536 + j + b) ?? []) if (Math.sqrt((p.x - x) ** 2 + (p.z - z) ** 2) <= R) return true; return false; };
 
   /* ---------- miasto w kaflach ---------- */
-  const kit = cityKit(std), shown = new Map(), tools = { many, mat4, parked, props, clear: (x, z) => track.free ? !otwor(x, z) : dist(x, z) > H + 4 };
+  const kit = zestaw = zestaw ? { ...zestaw, signs: signKit(std) } : cityKit(std), shown = new Map(), tools = { many, mat4, parked, props, clear: (x, z) => track.free ? !otwor(x, z) : !przyTorze(x, z) };
   const shared = new Set([...RODZAJE.filter(k => k.body).map(k => wholeCar(k.body)), kit.crown, kit.trunk, kit.spruce, kit.pine, kit.mast, kit.cross, kit.lamp, kit.head, kit.poolGeo, kit.tread, kit.pillar, ...signShared(kit.signs), ...kit.shops.shared(), ...detaleShared(kit.det), ...mebleShared(kit.meble), ...rynekShared(kit.rynek), ...podworkaShared(kit.podworka)]);
   kit.noc(T.noc); updates.push(t => kit.water.bumpMap.offset.set(t * 0.03, t * 0.02));
   updates.push(t => blink(kit.signs, t)); const ruch = track.free && airport() ? makeRuch(scene, std, { many, mat4, grass: kit.flat.lawn }) : null; let traffic = null, was = 0;
@@ -262,10 +269,10 @@ export function buildWorld(track, renderer, { pora = track.sky, pogoda = 'sucho'
     dispose() {
       ruiny?.dispose(); grass.dispose(); ruch?.dispose(); props?.dispose(); street?.dispose();
       for (const [k, t] of [...shown]) drop(k, t);
-      const bin = [...Object.values(kit.mats), ...Object.values(kit.flat), kit.water, kit.quay, kit.road, kit.ramp, kit.stone, kit.kerb, kit.leaf, kit.bark, kit.needle, kit.farLeaf, kit.farPine, kit.farSpruce, kit.birch, kit.pole, kit.fence, kit.glow, kit.pool, ...signBin(kit.signs), ...kit.shops.bin(), ...mebleBin(kit.meble), ...rynekBin(kit.rynek), ...podworkaBin(kit.podworka), carMat].filter(Boolean);
+      const zostaja = new Set(materialyKitu(kit)), obrazki = new Set([kit.detail]), bin = [carMat, ...signBin(kit.signs)]; for (const m of zostaja) for (const v of Object.values(m)) if (v?.isTexture) obrazki.add(v);
       scene.traverse(o => { if (o.geometry && !shared.has(o.geometry)) o.geometry.dispose(); bin.push(...[o.material].flat().filter(Boolean)); });
-      for (const m of new Set(bin)) { for (const v of Object.values(m)) if (v?.isTexture) v.dispose(); m.dispose(); }
-      kit.detail.dispose(); garbage.forEach(g => g.dispose()); sun.shadow.map?.dispose();
+      for (const m of new Set(bin)) if (!zostaja.has(m)) { for (const v of Object.values(m)) if (v?.isTexture && !obrazki.has(v)) v.dispose(); m.dispose(); }
+      garbage.forEach(g => g.dispose()); sun.shadow.map?.dispose();
     },
   };
 }

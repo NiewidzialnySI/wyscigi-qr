@@ -31,7 +31,7 @@ export function* detale(sciany, dachy, k, t, { many, mat4, root, parent, cells, 
   const znak = new Set(); for (const [x, z, a, w] of szyldy) for (let e = -w / 2 - 2; e <= w / 2 + 2.1; e += 2) for (const o of [-1.5, 0.5, 2.5]) znak.add(`${Math.round((x + Math.cos(a) * o - Math.sin(a) * e) / 4)}_${Math.round((z + Math.sin(a) * o + Math.cos(a) * e) / 4)}`); const wolne = (x, z) => !znak.has(`${Math.round(x / 4)}_${Math.round(z / 4)}`);
   let n = 0;
   for (const [ax, az, bx, bz, dol, gora, osie, pietra, rodz, ziarno, o, fl, parter, ziemia] of sciany) {
-    if (++n % 80 === 0) yield; if (osie < 2 || gora - dol < 4) continue;
+    if (++n % 40 === 0) yield; if (osie < 2 || gora - dol < 4) continue;
     const len = Math.hypot(bx - ax, bz - az), nx = (bz - az) / len, nz = -(bx - ax) / len, a = Math.atan2(nz, nx), mx = (ax + bx) / 2, mz = (az + bz) / 2; if (wBudynku(mx + nx * 3, mz + nz * 3)) continue;
     const os = j => { const f = 1 - (j + 0.5) / osie; return [ax + (bx - ax) * f, az + (bz - az) * f]; }, naZiemi = parter ? false : Math.abs(dol - ziemia) < 1.5, h = (gora - dol) / pietra; // tekstura biegnie od punktu b do a
     if (rodz === 0) {
