@@ -59,8 +59,8 @@ class Murarz {
   stan(f, base) { this.f = f; this.base = base; this.strefy = []; this.okna = []; this.n = Math.round(Math.abs(f.ax * 3 + f.az)); this.dol = Math.min(height(f.ax, f.az), height(f.bx, f.bz), height((f.ax + f.bx) / 2, (f.az + f.bz) / 2)) - base - 0.6; return this; }
   p(u, y, o) { const f = this.f, d = o + (f.odstep ?? D); return [f.ax + f.rx * u + f.nx * d - this.cx, this.base + y, f.az + f.rz * u + f.nz * d - this.cz]; }
   tri(m, a, b, c, col, uv) { // a, b, c w układzie [u, y, o], przeciwnie do zegara patrząc z zewnątrz
-    const q = this.k[m] ??= { v: [], n: [], c: [], uv: [] }, [A, B, E] = [a, b, c].map(p => this.p(...p)), x = B[0] - A[0], y = B[1] - A[1], z = B[2] - A[2], X = E[0] - A[0], Y = E[1] - A[1], Z = E[2] - A[2]; let i = y * Z - z * Y, j = z * X - x * Z, k = x * Y - y * X; const l = Math.hypot(i, j, k); if (l < 1e-6) return; i /= l; j /= l; k /= l;
-    q.v.push(...A, ...B, ...E); for (let e = 0; e < 3; e++) { q.n.push(i, j, k); q.c.push(...kol(col)); } if (uv) q.uv.push(...uv); else for (const p of [a, b, c]) { const s = m === 'cegla' ? 6 : 9; q.uv.push((p[0] + p[2]) / s, (p[1] + p[2] * 0.7) / s); };
+    const q = this.k[m] ??= { v: [], n: [], c: [], uv: [] }, A = this.p(a[0], a[1], a[2]), B = this.p(b[0], b[1], b[2]), E = this.p(c[0], c[1], c[2]), x = B[0] - A[0], y = B[1] - A[1], z = B[2] - A[2], X = E[0] - A[0], Y = E[1] - A[1], Z = E[2] - A[2]; let i = y * Z - z * Y, j = z * X - x * Z, k = x * Y - y * X; const l = Math.hypot(i, j, k); if (l < 1e-6) return; i /= l; j /= l; k /= l;
+    q.v.push(A[0], A[1], A[2], B[0], B[1], B[2], E[0], E[1], E[2]); q.n.push(i, j, k, i, j, k, i, j, k); const [r, g, d] = kol(col); q.c.push(r, g, d, r, g, d, r, g, d); if (uv) q.uv.push(...uv); else for (const p of [a, b, c]) { const s = m === 'cegla' ? 6 : 9; q.uv.push((p[0] + p[2]) / s, (p[1] + p[2] * 0.7) / s); };
   }
   quad(m, a, b, c, d, col, uv) { this.tri(m, a, b, c, col, uv && uv.slice(0, 6)); this.tri(m, a, c, d, col, uv && [uv[0], uv[1], uv[4], uv[5], uv[6], uv[7]]); }
   box(u0, u1, y0, y1, o1, col, o0 = 0) { const q = (...a) => this.quad(this.M, ...a, col); q([u0, y0, o1], [u1, y0, o1], [u1, y1, o1], [u0, y1, o1]); q([u1, y0, o1], [u1, y0, o0], [u1, y1, o0], [u1, y1, o1]); q([u0, y0, o0], [u0, y0, o1], [u0, y1, o1], [u0, y1, o0]); q([u0, y1, o1], [u1, y1, o1], [u1, y1, o0], [u0, y1, o0]); q([u0, y0, o0], [u1, y0, o0], [u1, y0, o1], [u0, y0, o1]); }
@@ -166,9 +166,9 @@ export const NAZWY_DOMOW = Object.keys(DOMY);
 /** Dokłada do kafla elewacje znalezione przy budowie domów (fronty: Map front → [poziom gruntu, znak domu]), latarnie, studzienkę i pomnik. */
 export function* rynekTile(t, root, cx, cz, wsp, fronty, { many, mat4, clear, props }) {
   if (!/^((-1|0)_(-1|0)|1_-1)$/.test(t.key)) return;
-  const kit = wsp.rynek, krata = wsp.det.krata, m = new Murarz(cx, cz); let n = 0;
+  const kit = wsp.rynek, krata = wsp.det.krata, m = new Murarz(cx, cz);
   const domy = {}; for (const [f, [base, dom]] of fronty) { const od = Object.fromEntries(Object.entries(m.k).map(([k, q]) => [k, q.v.length / 9])); DOMY[f.s](m.stan(f, base), f.L, f.h); m.koniec(); for (const [k, q] of Object.entries(m.k)) (domy[k] ??= []).push([dom, od[k] ?? 0, q.v.length / 9]); // które trójkąty runą razem z domem
-    if (++n % 2 === 0) yield; }
+    yield; }
   const siatka = (q, mat, cast, d) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(q.v, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(q.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(q.uv, 2)); if (mat.vertexColors) g.setAttribute('color', new THREE.Float32BufferAttribute(q.c, 3)); const o = new THREE.Mesh(g, mat); o.userData.domy = d ?? []; o.castShadow = cast; o.receiveShadow = true; root.add(o); };
   const tu = p => Math.floor(p[0] / TILE) === t.tx && Math.floor(p[1] / TILE) === t.tz && clear(p[0], p[1]);
   const F = (x, z, a = 0) => ({ ax: x, az: z, bx: x, bz: z, L: 1, rx: Math.cos(a), rz: Math.sin(a), nx: -Math.sin(a), nz: Math.cos(a) });

@@ -77,7 +77,7 @@ export function* podworkaTile(t, root, cx, cz, k, { many, mat4, clear, props }, 
     const war = l.filter(p => p[3] === 1), old = l.filter(p => p[3] === 2), std = l.filter(p => p[3] === 0), col = q => q.map(p => GRANIT[Math.floor(p[4] * 997) % GRANIT.length]);
     G.grob.forEach((q, n) => { const o = std.filter(p => Math.floor(p[4] * 4) === n); many(q, k.granit, o.map(at), { parent: near, colors: o.length ? col(o) : undefined }); }); many(G.mogila, k.solid, war.map(at), { parent: near }); many(G.stary, k.solid, old.map(at), { parent: near });
     many(G.dal, k.granit, std.map(at), { parent: far, colors: std.length ? col(std) : undefined, cast: false }); many(G.mogila, k.solid, war.map(at), { parent: far, cast: false }); many(G.stary, k.solid, old.map(at), { parent: far, cast: false });
-    root.add(g); cells.push(g); if (++c % 6 === 0) yield;
+    root.add(g); cells.push(g); if (++c % 2 === 0) yield;
   }
   yield;
   const S = 500; for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {

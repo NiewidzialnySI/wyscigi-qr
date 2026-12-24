@@ -20,17 +20,18 @@ export function canvasTex(w, h, draw, { repeat, srgb = true } = {}) {
   return t;
 }
 
-/** Bezszwowy szum w odcieniach szarości (kilka oktaw). */
+const szumy = new Map();
+/** Bezszwowy szum w odcieniach szarości (kilka oktaw). Ten sam szum idzie na wiele tekstur, więc liczymy go raz; płótna nie wolno zmieniać. */
 export function noiseCanvas(size, seed, octaves = 5, contrast = 1) {
-  const r = rng(seed), out = new Float32Array(size * size);
+  const klucz = [size, seed, octaves, contrast].join(); if (szumy.has(klucz)) return szumy.get(klucz);
+  const r = rng(seed), out = new Float32Array(size * size), I = new Int32Array(size), J = new Int32Array(size), U = new Float64Array(size);
   let amp = 1, sum = 0;
   for (let o = 0, cells = 8; o < octaves; o++, cells *= 2, amp *= 0.6) {
     const g = Float32Array.from({ length: cells * cells }, r); sum += amp;
-    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-      const fx = (x / size) * cells, fy = (y / size) * cells, ix = fx | 0, iy = fy | 0;
-      let u = fx - ix, v = fy - iy; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v);
-      const a = g[iy * cells + ix], b = g[iy * cells + (ix + 1) % cells], c = g[((iy + 1) % cells) * cells + ix], d = g[((iy + 1) % cells) * cells + (ix + 1) % cells];
-      out[y * size + x] += amp * (a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v);
+    for (let x = 0; x < size; x++) { const f = (x / size) * cells, i = f | 0, u = f - i; I[x] = i; J[x] = (i + 1) % cells; U[x] = u * u * (3 - 2 * u); }
+    for (let y = 0, k = 0; y < size; y++) {
+      const v = U[y], w0 = I[y] * cells, w1 = J[y] * cells;
+      for (let x = 0; x < size; x++, k++) { const u = U[x], a = g[w0 + I[x]], b = g[w0 + J[x]], c = g[w1 + I[x]], d = g[w1 + J[x]]; out[k] += amp * (a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v); }
     }
   }
   const cv = document.createElement('canvas'); cv.width = cv.height = size;
@@ -39,7 +40,7 @@ export function noiseCanvas(size, seed, octaves = 5, contrast = 1) {
     const v = Math.max(0, Math.min(255, ((out[i] / sum - 0.5) * contrast * 2 + 0.5) * 255));
     im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = v; im.data[i * 4 + 3] = 255;
   }
-  ctx.putImageData(im, 0, 0);
+  ctx.putImageData(im, 0, 0); szumy.set(klucz, cv);
   return cv;
 }
 

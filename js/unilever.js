@@ -53,12 +53,14 @@ export function* unileverTile(t, root, cx, cz, std, dach) {
     for (let i = 0; i < 14; i++) B(p, '#c4c9cb', 6 + i * 5.7, 33, -8 - (i * 7 % 11), 1.8 + i % 3, 1.6 + i % 2, 1.8); { const [x, z] = p.at(5, -20); slup('#9aa0a3', x, z, 0.12, 14, 33); }
   }
   // Ściana nad rampami od strony torów: blacha, rząd okien i niebieska tablica „UNILEVER Polska”
+  yield;
   if (here(-5056, -2186)) { const p = rama([-5091, -2197.2], [-5024.9, -2166.3]); obraz(p, p.L / 2, 18.4, 0.15, p.L, 13.4, 2048, (c, W, H) => {
     c.fillStyle = '#d9dcdc'; c.fillRect(0, 0, W, H); for (let x = 0; x < W; x += 14) { c.fillStyle = 'rgba(50,58,64,.18)'; c.fillRect(x, 0, 4, H); }
     for (let i = 0; i < 13; i++) { const x = 40 + i * 155; c.fillStyle = '#f4f4f0'; c.fillRect(x - 4, H * 0.56, 108, H * 0.2); c.fillStyle = '#2b373f'; for (let k = 0; k < 3; k++) c.fillRect(x + k * 34, H * 0.575, 30, H * 0.17); }
   });
-    const q = rama([-5073.6, -2189.2], [-5014.3, -2160.7]); obraz(q, q.L / 2, 22.3, 0.15, q.L, 6.6, 2048, (c, W, H) => { c.fillStyle = '#17408f'; c.fillRect(0, 0, W, H); c.fillStyle = '#fff'; c.font = `700 ${H * 0.72}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('UNILEVER Polska', W / 2, H * 0.54, W * 0.8); }); }
+    yield; const q = rama([-5073.6, -2189.2], [-5014.3, -2160.7]); obraz(q, q.L / 2, 22.3, 0.15, q.L, 6.6, 2048, (c, W, H) => { c.fillStyle = '#17408f'; c.fillRect(0, 0, W, H); c.fillStyle = '#fff'; c.font = `700 ${H * 0.72}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('UNILEVER Polska', W / 2, H * 0.54, W * 0.8); }); }
   // Wiata na rowery przy parkingu pracowników: beżowy dach na niebieskich słupach
+  yield;
   if (here(-4815, -2234)) { const p = rama([-4829.6, -2231.2], [-4804.7, -2248.7]), q = -1; B(p, '#d8c99a', p.L / 2, 10, 9.2 * q * -1, p.L + 1, 0.9, 20); for (const s of [0.6, p.L / 2, p.L - 0.6]) for (const o of [0.6, 17.6]) { const [x, z] = p.at(s, o); slup('#2f6fc4', x, z, 0.25, 10.4); } obraz({ ...p, a: p.a }, p.L / 2, 8.6, 19.4, 9, 1.8, 512, (c, W, H) => { c.fillStyle = '#1f4fa0'; c.fillRect(0, 0, W, H); c.fillStyle = '#fff'; c.font = `700 ${H * 0.6}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('Rowery', W / 2, H * 0.54); }); }
   // Brama: budka ochrony i znak STOP; obok, na skwerze, żółte pole dla drona
   const N = nawierzchnie();

@@ -3,6 +3,7 @@ import { przyRondzie, zRynku } from './rynek-dane.js';
 import { uvWitryny, wzorWitryny } from './witryny.js';
 import * as THREE from 'three';
 import { height, roof } from './miasto.js';
+import { numerKrawedzi } from './krawedzie.js';
 import { FONT, box, canvasTex, merge } from './models.js';
 
 /** Punkty bez nazwy na mapie (sama branża). Bez szyldu, bo „FRYZJER” na ścianie wygląda jak zmyślony. */
@@ -87,7 +88,7 @@ export function shopWalls(key) {
 const pumps = ([x, z, a, L, W]) => { const n = Math.max(1, Math.min(5, Math.round(L / 15))), m = W > 26 ? 2 : 1, o = []; for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const u = (i + 0.5) / n * L - L / 2, v = m > 1 ? (j - 0.5) * W * 0.5 : 0; o.push([x + Math.cos(a) * u - Math.sin(a) * v, z + Math.sin(a) * u + Math.cos(a) * v]); } return o; };
 
 /** Zewnętrzne ściany budynku z dokładnego modelu: krawędzie połaci, które występują tylko raz. */
-const scianyDachu = b => { if (b.krawedzie) return b.krawedzie; const E = new Map(), k = p => p.map(v => Math.round(v * 4)).join(); for (const p of b.parts) p.forEach((a, i) => { const c = p[(i + 1) % p.length], q = k(a) < k(c) ? k(a) + '|' + k(c) : k(c) + '|' + k(a); E.has(q) ? E.set(q, null) : E.set(q, [a[0], a[1], c[0], c[1]]); }); return b.krawedzie = [...E.values()].filter(Boolean); };
+const scianyDachu = b => { if (b.krawedzie) return b.krawedzie; const E = new Map(), numer = numerKrawedzi(b.parts[0]?.[0] ?? [0, 0]); for (const p of b.parts) p.forEach((a, i) => { const c = p[(i + 1) % p.length], q = numer(a, c); E.has(q) ? E.set(q, null) : E.set(q, [a[0], a[1], c[0], c[1]]); }); return b.krawedzie = [...E.values()].filter(Boolean); };
 const ZASIEG = 8; // tyle jednostek (4 m) szyld może przejechać do swojej ściany
 /** Szyld stoi według obrysu z mapy, a ściana z modelu bywa o metr czy dwa dalej: dosuwa go do niej. */
 export const sciany = b => b.parts ? scianyDachu(b) : b.krawedzie ??= [...b.r].flatMap((_, i, r) => i % 2 ? [] : [[r[i], r[i + 1], r[(i + 2) % r.length], r[(i + 3) % r.length]]]);
@@ -120,7 +121,7 @@ export function* shopTile(key, root, cx, cz, k, std, t, front, { many, mat4, cle
   if (!plates.length) return; const NAD = 1.15; for (const p of plates) if (p.base === undefined) { dosun(t, p); if ((zRynku(p.x, p.z) && NA_BOKU.test(p.s)) || przyRondzie(p.x, p.z)) { p.x += Math.cos(p.a) * NAD; p.z += Math.sin(p.a) * NAD; p.dosuniety = p.bok = true; } } // elewacje przy Rynku są grubsze, więc witryna stoi przed nimi
   // Wszystkie szyldy kafla na jednym obrazku
   const cells = new Map(); for (const p of plates) { p.k = p.s + (p.cn ?? ''); if (!cells.has(p.k)) cells.set(p.k, [cells.size, p]); }
-  const cols = 4, rows = Math.max(1, Math.ceil(cells.size / cols)), cw = 384, ch = 72, H = rows * ch; let plotno; const tex = canvasTex(cw * cols, H, q => { plotno = q; }); for (const [i, p] of cells.values()) { kaseton(plotno, (i % cols) * cw, Math.floor(i / cols) * ch, cw, ch, p.s, p.l, p.cn); if (i % 3 === 2) yield; }
+  const cols = 4, rows = Math.max(1, Math.ceil(cells.size / cols)), cw = 384, ch = 72, H = rows * ch; let plotno; const tex = canvasTex(cw * cols, H, q => { plotno = q; }); for (const [i, p] of cells.values()) { kaseton(plotno, (i % cols) * cw, Math.floor(i / cols) * ch, cw, ch, p.s, p.l, p.cn); yield; }
   const v = [], uv = [], idx = [], bx = [];
   for (const p of plates) {
     const c = Math.cos(p.a), s = Math.sin(p.a), y = (p.base ?? height(p.x, p.z)) + p.y, i = cells.get(p.k)[0], u0 = (i % cols) / cols, v1 = 1 - Math.floor(i / cols) / rows, n = v.length / 3;

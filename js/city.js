@@ -13,6 +13,7 @@ import { przystanki, sciezki, wewnetrzne } from './meble-dane.js';
 import { linieBoisk, podworkaKit, podworkaTile } from './podworka.js';
 import { podworka } from './podworka-dane.js';
 import { linie } from './jezdnia.js';
+import { numerKrawedzi } from './krawedzie.js';
 import { galerieMats, galerieTile, skoraDane } from './galerie.js';
 import { szyldyKafla } from './sklepy.js';
 import { plac, unileverTile } from './unilever.js';
@@ -195,16 +196,16 @@ const pairs = r => { const o = []; for (let i = 0; i < r.length; i += 2) o.push(
 /** Buduje kafel po kawałku (generator), żeby jazda nie zacinała się przy wczytywaniu. */
 export function* buildTile(t, kit, { many, mat4, parked, clear, props }) {
   const cells = [], root = new THREE.Group(), cx = t.ox + TILE / 2, cz = t.oz + TILE / 2; root.position.set(cx, 0, cz);
-  const mesh = (v, idx, mat, { uv, color, normal, order = 0, cast = false, lim = 0 } = {}) => { // lim: z jakiej odległości drobiazg przestaje być widoczny
+  const mesh = function* (v, idx, mat, { uv, color, normal, order = 0, cast = false, lim = 0 } = {}) { // lim: z jakiej odległości drobiazg przestaje być widoczny
     if (!idx.length) return;
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); if (uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); if (color) g.setAttribute('color', new THREE.Float32BufferAttribute(color, 3));
-    g.setIndex(idx); if (normal) g.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3)); else g.computeVertexNormals();
+    g.setIndex(idx); if (normal) g.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3)); else g.computeVertexNormals(); const duza = idx.length > 9000; if (duza) yield;
     // Duża siatka idzie w czterech kawałkach o wspólnych wierzchołkach: to, co za plecami, w ogóle nie trafia do karty
     const n = idx.length > 18000 ? 2 : 1, part = Array.from({ length: n * n }, () => []), at = u => Math.max(0, Math.min(n - 1, Math.floor((u / TILE + 0.5) * n)));
     if (n === 1) part[0] = idx; else for (let i = 0; i < idx.length; i += 3) { const a = idx[i] * 3, b = idx[i + 1] * 3, c = idx[i + 2] * 3; part[at((v[a] + v[b] + v[c]) / 3) * n + at((v[a + 2] + v[b + 2] + v[c + 2]) / 3)].push(idx[i], idx[i + 1], idx[i + 2]); }
     for (const p of part) {
       if (!p.length) continue; const q = n === 1 ? g : new THREE.BufferGeometry(); if (n > 1) { for (const k in g.attributes) q.setAttribute(k, g.attributes[k]); q.setIndex(p); const B = new THREE.Box3(), P = new THREE.Vector3(); for (const i of p) B.expandByPoint(P.set(v[i * 3], v[i * 3 + 1], v[i * 3 + 2])); q.boundingBox = B; q.boundingSphere = B.getBoundingSphere(new THREE.Sphere()); }
-      const m = new THREE.Mesh(q, mat); m.renderOrder = order; m.castShadow = cast; m.receiveShadow = true; if (lim) m.userData = { at: [q.boundingSphere?.center.x + cx || cx, q.boundingSphere?.center.z + cz || cz, n > 1 ? TILE / 4 : TILE / 2], lim }, cells.push(m); root.add(m);
+      const m = new THREE.Mesh(q, mat); m.renderOrder = order; m.castShadow = cast; m.receiveShadow = true; if (lim) m.userData = { at: [q.boundingSphere?.center.x + cx || cx, q.boundingSphere?.center.z + cz || cz, n > 1 ? TILE / 4 : TILE / 2], lim }, cells.push(m); root.add(m); if (duza) yield;
     }
   };
   // Wszystkie nawierzchnie leżą na tej samej siatce terenu: każdy trójkąt tniemy po liniach siatki
@@ -224,28 +225,31 @@ export function* buildTile(t, kit, { many, mat4, parked, clear, props }) {
   const ground = function* (polys, mat, order, scale = 0, y = 0) { // polys: wypukłe wielokąty [[x, z], …]
     let ile = 0;
     const v = [], nr = [], uv = [], idx = [], parts = [], byly = new Map(); // wspólne narożniki liczymy i rysujemy raz
-    for (const q of polys) { for (const p of bezOtworow(q)) drape(p, parts); if (++ile % 60 === 0) yield; }
+    let byl = 0; for (const q of polys) { for (const p of bezOtworow(q)) drape(p, parts); if (++ile % 60 === 0 || parts.length - byl > 1500) { byl = parts.length; yield; } }
+    yield;
     for (const p of parts) {
-      if (++ile % 400 === 0) yield;
+      if (++ile % 300 === 0) yield;
       let area = 0; const q = [];
       for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; area += a[0] * b[1] - b[0] * a[1]; }
       if (Math.abs(area) < 1e-4) continue; if (area > 0) p.reverse();
       for (const [x, z] of p) {
         const k = Math.round((x - cx) * 200 + 2e6) * 4194304 + Math.round((z - cz) * 200 + 2e6), stary = byly.get(k); if (stary !== undefined) { q.push(stary); continue; } const n = v.length / 3; byly.set(k, n); q.push(n);
         v.push(x - cx, height(x, z) + y, z - cz); if (scale) uv.push((x - t.ox) / scale, (z - t.oz) / scale);
-        const gx = (height(x + 20, z) - height(x - 20, z)) / 40, gz = (height(x, z + 20) - height(x, z - 20)) / 40, l = Math.hypot(gx, 1, gz); nr.push(-gx / l, 1 / l, -gz / l);
+        const gx = (height(x + 20, z) - height(x - 20, z)) / 40, gz = (height(x, z + 20) - height(x, z - 20)) / 40, l = Math.sqrt(gx * gx + 1 + gz * gz); nr.push(-gx / l, 1 / l, -gz / l);
       }
       for (let i = 1; i + 1 < p.length; i++) idx.push(q[0], q[i], q[i + 1]);
     }
-    return mesh(v, idx, mat, { uv: scale ? uv : null, order: 1 - order / 100, normal: nr }); // po budynkach, od wierzchniej warstwy do spodniej
+    if (idx.length > 6000) yield;
+    yield* mesh(v, idx, mat, { uv: scale ? uv : null, order: 1 - order / 100, normal: nr }); // po budynkach, od wierzchniej warstwy do spodniej
   };
   const surface = function* (list, mat, order, scale, y = 0) {
-    const tri = [];
+    const tri = []; let punkty = 0;
     for (const p of list) {
       const [o, ...h] = p.map(pairs);
       if (THREE.ShapeUtils.isClockWise(o)) o.reverse(); h.forEach(q => { if (!THREE.ShapeUtils.isClockWise(q)) q.reverse(); });
       const all = [o, ...h].flat();
       for (const f of THREE.ShapeUtils.triangulateShape(o, h)) tri.push(f.map(i => [all[i].x, all[i].y]));
+      if ((punkty += all.length) > 300) { punkty = 0; yield; }
     }
     yield; yield* ground(tri, mat, order, scale, y);
   };
@@ -277,17 +281,17 @@ export function* buildTile(t, kit, { many, mat4, parked, clear, props }) {
     return o;
   };
   /** Krawężnik wystający ponad jezdnię: bok, wierzch, bok. */
-  const kerb = ls => {
-    const v = [], idx = [], H = 0.2, W = 0.24;
-    for (const l of ls) for (const [ax, ay, az, bx, by, bz] of along(l)) { const d = Math.hypot(bx - ax, bz - az); if (d < 0.05) continue; const nx = -(bz - az) / d * W, nz = (bx - ax) / d * W, n = v.length / 3; if (otwor((ax + bx) / 2, (az + bz) / 2)) continue; for (const [e, h] of [[1, -0.05], [0.9, H], [-0.9, H], [-1, -0.05]]) v.push(ax + nx * e - cx, ay + h, az + nz * e - cz, bx + nx * e - cx, by + h, bz + nz * e - cz); for (let k = 0; k < 6; k += 2) idx.push(n + k, n + k + 1, n + k + 3, n + k, n + k + 3, n + k + 2); }
-    mesh(v, idx, kit.kerb, { lim: 260 });
+  const kerb = function* (ls) {
+    const v = [], idx = [], H = 0.2, W = 0.24; let ile = 0;
+    for (const l of ls) { if (++ile % 250 === 0) yield; for (const [ax, ay, az, bx, by, bz] of along(l)) { const d = Math.hypot(bx - ax, bz - az); if (d < 0.05) continue; const nx = -(bz - az) / d * W, nz = (bx - ax) / d * W, n = v.length / 3; if (otwor((ax + bx) / 2, (az + bz) / 2)) continue; for (const [e, h] of [[1, -0.05], [0.9, H], [-0.9, H], [-1, -0.05]]) v.push(ax + nx * e - cx, ay + h, az + nz * e - cz, bx + nx * e - cx, by + h, bz + nz * e - cz); for (let k = 0; k < 6; k += 2) idx.push(n + k, n + k + 1, n + k + 3, n + k, n + k + 3, n + k + 2); } }
+    yield* mesh(v, idx, kit.kerb, { lim: 260 });
   };
   const F = kit.flat, S = k => kit.G[k][0], town = Math.hypot(cx - 200, cz + 900) < 2600;
   const plaza = Math.hypot(cx - 100, cz + 300) < 1300; yield* surface(t.land, plaza ? F.plaza : town ? F.land : F.lawn, -20, S(plaza ? 'walk' : town ? 'yard' : 'grass')); yield* surface(t.water, kit.water, -19, 60, -3.2);
   { // nabrzeża i boki mostów
     const v = [], uv = [], idx = [];
     for (const [ls, d] of [[t.quay, 4], [t.rail, 1.1]]) for (const l of ls) { let u = 0; for (const [ax, ay, az, bx, by, bz] of along(l)) { const n = v.length / 3, e = Math.hypot(bx - ax, bz - az) / 8; v.push(ax - cx, ay, az - cz, bx - cx, by, bz - cz, bx - cx, by - d, bz - cz, ax - cx, ay - d, az - cz); uv.push(u, 0, u + e, 0, u + e, d / 8, u, d / 8); u += e; idx.push(n, n + 1, n + 2, n, n + 2, n + 3); } }
-    mesh(v, idx, kit.quay, { uv });
+    yield* mesh(v, idx, kit.quay, { uv });
   }
   yield;
   // Zakład Unilever: jeden plac z betonu i asfaltu bez krawężników, na nim trawniki i malowane linie
@@ -298,9 +302,9 @@ export function* buildTile(t, kit, { many, mat4, parked, clear, props }) {
   yield;
   const edge = r => { const o = []; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) { const on = (a, b, s) => Math.abs(a - s) < 0.3 && Math.abs(b - s) < 0.3; if (on(r[i], r[j], t.ox) || on(r[i], r[j], t.ox + TILE) || on(r[i + 1], r[j + 1], t.oz) || on(r[i + 1], r[j + 1], t.oz + TILE)) continue; o.push([r[j], r[j + 1], r[i], r[i + 1]]); } return o; };
   const RONDO = kafelRonda(t.tx, t.tz), blisko = l => RONDO && [[0, 0], [5, 0], [-5, 0], [0, 5], [0, -5]].some(([a, b]) => wWezle((l[0] + l[2]) / 2 + a, (l[1] + l[3]) / 2 + b));
-  kerb(t.asphalt.flat().flatMap(edge).filter(l => !naPlacu((l[0] + l[2]) / 2, (l[1] + l[3]) / 2) && !blisko(l))); { const R = kafelRonda(t.tx, t.tz) ? nawierzchnieRonda() : null, poza = p => !R || !naWyspie(p[0].filter((_, i) => i % 2 === 0).reduce((s, v) => s + v, 0) * 2 / p[0].length, p[0].filter((_, i) => i % 2).reduce((s, v) => s + v, 0) * 2 / p[0].length), utnij = l => l.map(r => przytnij(r, t.ox, t.oz, TILE)).filter(Boolean).map(r => [r.flat()]);
+  yield* kerb(t.asphalt.flat().flatMap(edge).filter(l => !naPlacu((l[0] + l[2]) / 2, (l[1] + l[3]) / 2) && !blisko(l))); { const R = kafelRonda(t.tx, t.tz) ? nawierzchnieRonda() : null, poza = p => !R || !naWyspie(p[0].filter((_, i) => i % 2 === 0).reduce((s, v) => s + v, 0) * 2 / p[0].length, p[0].filter((_, i) => i % 2).reduce((s, v) => s + v, 0) * 2 / p[0].length), utnij = l => l.map(r => przytnij(r, t.ox, t.oz, TILE)).filter(Boolean).map(r => [r.flat()]);
     yield* ribbon(t.tram, 0, 5.6, R ? F.rTor : F.tor, -14); // torowisko z płyt widać tam, gdzie tory biegną poza jezdnią
-    if (R) { t.beton ??= twarde; t.cobble = t.cobble.filter(poza); yield* surface(utnij(R.plac), F.rPlac, -14.6, S('walk')); yield* surface(utnij(R.trawa), F.rTrawa, -14.4, S('grass')); kerb([...utnij(R.perony).flatMap(([r]) => edge(r)), ...krawezniki().filter(l => Math.floor((l[0] + l[2]) / 2 / TILE) === t.tx && Math.floor((l[1] + l[3]) / 2 / TILE) === t.tz)]);
+    if (R) { t.beton ??= twarde; t.cobble = t.cobble.filter(poza); yield* surface(utnij(R.plac), F.rPlac, -14.6, S('walk')); yield* surface(utnij(R.trawa), F.rTrawa, -14.4, S('grass')); yield* kerb([...utnij(R.perony).flatMap(([r]) => edge(r)), ...krawezniki().filter(l => Math.floor((l[0] + l[2]) / 2 / TILE) === t.tx && Math.floor((l[1] + l[3]) / 2 / TILE) === t.tz)]);
       yield* surface(utnij(R.pobocze), F.rPobocze, -12.05, S('walk')); yield* surface(utnij(R.jezdnia), F.rAsfalt, -12.1, S('asphalt')); yield* surface(utnij(R.bruk), F.rBruk, -12.15, S('walk')); yield* surface(utnij(R.murawa), F.rMurawa, -12.15, S('grass')); yield* surface(utnij(R.rogi), F.rRogi, -12.2, S('grass')); yield* surface(utnij(R.perony), F.rPlyty, -12.2, S('walk')); yield* surface(utnij(pasyPeronu()), F.rLinia, -12.3);
       const tory = { plyty: [], podsypka: [] }; for (const l of t.tram) for (let i = 0; i + 3 < l.length; i += 2) { const n = Math.max(1, Math.ceil(Math.hypot(l[i + 2] - l[i], l[i + 3] - l[i + 1]) / 1.5)), P = k => [l[i] + (l[i + 2] - l[i]) * k / n, l[i + 1] + (l[i + 3] - l[i + 1]) * k / n]; for (let k = 0; k < n; k++) { const a = P(k), b = P(k + 1); tory[torowisko((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)]?.push([...a, ...b]); } }
       yield* surface(plytyWyspy(t.tram).map(q => [q.flat()]), F.rTory, -12.25); yield* ribbon(tory.plyty, 0, 7, F.rTory, -12.25); yield* ribbon(tory.podsypka, 0, 6, F.rPodsypka, -12.25);  } }
@@ -326,7 +330,7 @@ export function* buildTile(t, kit, { many, mat4, parked, clear, props }) {
   { const q = []; for (const [x, z, a, w] of t.zebraObok ?? t.zebra) for (let e = -w / 2 + 0.7; e < w / 2 - 0.5; e += 2) { const c = Math.cos(a), s = Math.sin(a); q.push([[-2.4, e], [2.4, e], [2.4, e + 1], [-2.4, e + 1]].map(([p, r]) => [x + c * p - s * r, z + s * p + c * r])); } yield* ground(q, F.paint, -11); }
   for (const o of [-1.45, 1.45]) { yield* ribbon(t.tram, o, 0.15, F.steel, -10.9); yield* ribbon(t.train, o, 0.22, F.steel, -10.9); }
   // Barierki na mostach
-  { const v = [], idx = []; for (const l of t.rail) for (const [ax, ay, az, bx, by, bz] of along(l)) for (const [a, b] of [[0, 0.5], [1.7, 1.95], [1.05, 1.2]]) { const n = v.length / 3; v.push(ax - cx, ay + a, az - cz, bx - cx, by + a, bz - cz, bx - cx, by + b, bz - cz, ax - cx, ay + b, az - cz); idx.push(n, n + 1, n + 2, n, n + 2, n + 3); } mesh(v, idx, kit.fence, { cast: true }); }
+  { const v = [], idx = []; for (const l of t.rail) for (const [ax, ay, az, bx, by, bz] of along(l)) for (const [a, b] of [[0, 0.5], [1.7, 1.95], [1.05, 1.2]]) { const n = v.length / 3; v.push(ax - cx, ay + a, az - cz, bx - cx, by + a, bz - cz, bx - cx, by + b, bz - cz, ax - cx, ay + b, az - cz); idx.push(n, n + 1, n + 2, n, n + 2, n + 3); } yield* mesh(v, idx, kit.fence, { cast: true }); }
   yield;
 
   /* budynki */
@@ -338,7 +342,7 @@ export function* buildTile(t, kit, { many, mat4, parked, clear, props }) {
   const naFront = (a, c, base, dom) => { const f = frontSciany(a.x, a.y, c.x, c.y); if (f) wystaje(a.x, a.y, c.x, c.y); if (f) for (const q of srodkiFrontow(a.x, a.y, c.x, c.y)) if (!fronty.has(q)) fronty.set(q, [base, idBudynku(dom)]); return f; };
   /** Budynek z prawdziwego modelu 3D: połacie z pomiaru lotniczego, ściany opuszczone od ich krawędzi. */
   const solid = (b, base, low, shop, kind, key, tint, seed) => {
-    const edges = new Map(), id = (p, q) => { const a = p.map(v => Math.round(v * 4)).join(), c = q.map(v => Math.round(v * 4)).join(); return a < c ? a + '|' + c : c + '|' + a; };
+    const edges = new Map(), id = numerKrawedzi(b.parts[0]?.[0] ?? [0, 0]);
     for (const p of b.parts) p.forEach((a, i) => { const k = id(a, p[(i + 1) % p.length]); edges.set(k, (edges.get(k) ?? 0) + 1); });
     const real = b.tint !== undefined ? new THREE.Color().setRGB((b.tint >> 8) / 15, (b.tint >> 4 & 15) / 15, (b.tint & 15) / 15, THREE.SRGBColorSpace) : new THREE.Color(kind === 4 ? '#7d3b2c' : ['#a04a32', '#8c4030', '#6f4338', '#5b5552'][seed % 4]), warm = b.tint === undefined || (b.tint >> 8) - (b.tint & 15) > 2;
     let top = null;
@@ -375,7 +379,7 @@ export function* buildTile(t, kit, { many, mat4, parked, clear, props }) {
     }
   }
   for (const b of t.builds) {
-    if (++count % 25 === 0) yield;
+    if (++count % 8 === 0) yield;
     const pts = pairs(b.r); if (THREE.ShapeUtils.isClockWise(pts)) pts.reverse();
     const seed = Math.abs(Math.round(b.r[0] * 7 + b.r[1] * 13)), kind = b.kind, key = KIND[kind], tint = new THREE.Color(b.orto && kind !== 1 ? '#e9ebec' : TINT[kind][seed % TINT[kind].length]);
     // Budynek stoi na średniej wysokości gruntu, a cokół schodzi do najniższego rogu
@@ -431,7 +435,7 @@ for (const f of [1, -1]) quad('gladki', at(L / 2 * e, -D / 2 * f, h), at(L / 2 *
       if (s.i % 2 === 0 && s.name !== 'Most kolejowy') wall(pv, pi, P(0, -0.12, 0.09), P(0, 0.12, 0.09), P(1, 0.12, 0.09), P(1, -0.12, 0.09));
       if (gap > 5 && s.i % 6 === 3) for (const e of s.w > 12 ? [-H * 0.55, H * 0.55] : [0]) posts.push(mat4(s.ax + nx * e, height(s.ax, s.az) - 4, s.az + nz * e, 0, [1, gap + 4 - th, 1]));
     }
-    mesh(v, idx, kit.road, { uv, cast: true }); mesh(sv, si, kit.stone, { cast: true }); mesh(fv, fi, kit.fence, { cast: true }); mesh(pv, pi, kit.stone);
+    yield* mesh(v, idx, kit.road, { uv, cast: true }); yield* mesh(sv, si, kit.stone, { cast: true }); yield* mesh(fv, fi, kit.fence, { cast: true }); yield* mesh(pv, pi, kit.stone);
     /* schody: prawdziwe stopnie co 35 cm, przy dłuższych poręcze */
     const tr = [], hv = [], hi = [];
     for (const { l, w } of t.steps) for (let i = 0; i + 3 < l.length; i += 2) {
@@ -440,7 +444,7 @@ for (const f of [1, -1]) quad('gladki', at(L / 2 * e, -D / 2 * f, h), at(L / 2 *
       for (let j = 0; j < k; j++) { const [x, z] = at((j + 0.5) / k), hi2 = height(...at((up ? j + 1 : j) / k)); tr.push(mat4(x, hi2 + 0.12, z, -a, [L / k + 0.02, 1.4, w])); }
       if (L > 9) for (const e of [-w / 2, w / 2]) { const nx = -Math.sin(a) * e, nz = Math.cos(a) * e, m = Math.ceil(L / 6); for (let j = 0; j < m; j++) { const p = at(j / m), q = at((j + 1) / m), A = (o, d) => [o[0] + nx - cx, height(...o) + d, o[1] + nz - cz]; wall(hv, hi, A(p, 1.85), A(q, 1.85), A(q, 2.05), A(p, 2.05)); const r2 = [p[0] + Math.cos(a) * 0.16, p[1] + Math.sin(a) * 0.16]; wall(hv, hi, A(p, 0), A(r2, 0), A(r2, 2), A(p, 2)); } }
     }
-    mesh(hv, hi, kit.fence);
+    yield* mesh(hv, hi, kit.fence);
     /* skocznie */
     const rv = [], ru = [], ri = [], qv = [], qi = [];
     for (const r of t.ramps) for (let k = 0; k < 10; k++) {
@@ -448,11 +452,11 @@ for (const f of [1, -1]) quad('gladki', at(L / 2 * e, -D / 2 * f, h), at(L / 2 *
       rv.push(...P(k, -H), ...P(k + 1, -H), ...P(k + 1, H), ...P(k, H)); ru.push(0, k / 5, 0, (k + 1) / 5, 1, (k + 1) / 5, 1, k / 5); ri.push(n, n + 2, n + 1, n, n + 3, n + 2);
       for (const e of [-H, H]) wall(qv, qi, P(k, e), P(k + 1, e), P(k + 1, e, -0.3), P(k, e, -0.3)); if (k === 9) wall(qv, qi, P(10, -H), P(10, H), P(10, H, -0.3), P(10, -H, -0.3));
     }
-    mesh(rv, ri, kit.ramp, { uv: ru, cast: true }); mesh(qv, qi, kit.stone, { cast: true });
+    yield* mesh(rv, ri, kit.ramp, { uv: ru, cast: true }); yield* mesh(qv, qi, kit.stone, { cast: true });
     const g = new THREE.Group(); g.position.set(-cx, 0, -cz); root.add(g); many(kit.tread, kit.stone, tr, { parent: g }); many(kit.pillar, kit.stone, posts, { parent: g });
   }
   yield;
-  for (const [k, q] of Object.entries(B)) mesh(q.v, q.i, kit.mats[k], { uv: q.uv, color: q.c, cast: true });
+  for (const [k, q] of Object.entries(B)) { yield* mesh(q.v, q.i, kit.mats[k], { uv: q.uv, color: q.c, cast: true }); yield; }
   yield;
 
   /* zieleń, latarnie, auta: cztery ćwiartki, dalekie są pomijane */
@@ -481,7 +485,7 @@ for (const f of [1, -1]) quad('gladki', at(L / 2 * e, -D / 2 * f, h), at(L / 2 *
     const kind = (...n) => bins[k].filter(p => n.includes(p[3] ?? 1));
     put(kind(3), kit.spruce, kit.needle, kit.mast, kit.farSpruce, ['#3f6140', '#47694a', '#38583a']); put(kind(4), kit.crown, kit.leaf, kit.trunk, kit.farLeaf, ['#8fb452', '#9abb5c', '#86aa4c'], kit.birch); put(kind(5), kit.crown, kit.leaf, kit.trunk, kit.farLeaf, ['#4f7a34', '#587f3a', '#47702f']);
     put(kind(1, 6), kit.crown, kit.leaf, kit.trunk, kit.farLeaf, ['#66903c', '#739a45', '#547f38', '#83a04a', '#5f8a45']); put(kind(2), kit.pine, kit.needle, kit.mast, kit.farPine, ['#4d6f3c', '#567a42', '#456538', '#5f8048']);
-    near.visible = false; g.userData = { at: [t.ox + (Math.floor(k / 5) + 0.5) * W, t.oz + (k % 5 + 0.5) * W, W / 2], near, far }; root.add(g); cells.push(g); if (k % 5 === 4) yield;
+    near.visible = false; g.userData = { at: [t.ox + (Math.floor(k / 5) + 0.5) * W, t.oz + (k % 5 + 0.5) * W, W / 2], near, far }; root.add(g); cells.push(g); yield;
   }
   root.userData.cells = cells; root.updateMatrixWorld(true); root.traverse(q => { q.matrixAutoUpdate = false; });
   return root;
