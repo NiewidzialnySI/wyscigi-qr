@@ -20,8 +20,8 @@ test('garaż przyjmuje poprawne kolory, a śmieci zamienia na domyślne', () => 
   for (let e = 0; e < EFEKTY.length; e++) for (let t = 0; t < 3; t += 0.1) { const c = ledKolor(e, '#1f7dff', t, 0.3, 1, 20); assert.ok([...c].every(v => Number.isFinite(v) && v >= 0), `${EFEKTY[e]} ${c}`); }
 });
 test('wygląd auta przechodzi do innych w pokoju', () => {
-  const [, c] = swiat(); Object.assign(c, { efekt: 5, ledKolor: '#00ff10', nitro: '#ff00aa', lakier: '#112233', robot: true, leci: true, slip: 0, steer: 0 }); const g = rozpakuj(JSON.parse(JSON.stringify(spakuj('Ola', 'robot', c, false))));
-  assert.equal(g.efekt, 5); assert.equal(g.ledKolor, '#00ff10'); assert.equal(g.nitro, '#ff00aa'); assert.equal(g.lakier, '#112233'); assert.ok(g.robot && g.leci); assert.ok(rozpakuj(spakuj('Ola', 'sedan', c, false).slice(0, 15)), 'stara wersja gry też działa');
+  const [, c] = swiat(); Object.assign(c, { efekt: 5, ledKolor: '#00ff10', nitro: '#ff00aa', lakier: '#112233', robot: true, kamuf: 24, slip: 0, steer: 0 }); const g = rozpakuj(JSON.parse(JSON.stringify(spakuj('Ola', 'robot', c, false))));
+  assert.equal(g.efekt, 5); assert.equal(g.ledKolor, '#00ff10'); assert.equal(g.nitro, '#ff00aa'); assert.equal(g.lakier, '#112233'); assert.ok(g.robot && g.kamuf === 24); assert.ok(rozpakuj(spakuj('Ola', 'sedan', c, false).slice(0, 15)), 'stara wersja gry też działa');
 });
 test('niższy bieg trzyma niższą prędkość', () => { let old = 0; for (const b of [1, 2, 3]) { const [w, c] = swiat('sport'); c.bieg = b; let v = 0; for (let i = 0; i < 6 / STEP; i++) { step(w, new Map([[0, { gas: true, steer: 0 }]])); v = Math.max(v, c.speed * 1.8); } assert.ok(v <= BIEGI[b] + 6, `bieg ${b}: ${v}`); assert.ok(v >= old, `bieg ${b}`); old = v; } });
 test('robot burzy kamienicę, a gruz nie blokuje przejazdu', () => {

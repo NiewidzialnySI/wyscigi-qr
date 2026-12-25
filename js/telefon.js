@@ -1,5 +1,6 @@
 // Gra na samym telefonie: wykrycie urządzenia oraz sterowanie dotykiem i przechyłem nad obrazem gry.
 import { tiltSteer } from './tilt.js';
+import { makeGalka, makePatrz } from './galka.js';
 
 const q = new URLSearchParams(globalThis.location?.search ?? '');
 /** Czy ekran gry jest zarazem kierownicą. ?telefon=1 włącza na próbę, ?ekran=1 wymusza tryb dużego ekranu. */
@@ -9,7 +10,7 @@ const $ = id => document.getElementById(id);
 const pamiec = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* tryb prywatny */ } } };
 
 export function makeDotyk() {
-  const input = { steer: 0, gas: false, brake: false, use: false, drift: false }, zone = $('dkier'), knob = zone.firstElementChild;
+  const input = { steer: 0, gas: false, brake: false, use: false, drift: false, mx: 0, my: 0, ra: 0, rp: 0 }, zone = $('dkier'), knob = zone.firstElementChild;
   let tilt = pamiec.get('dotyk') === 'tilt', seen = false, listening = false, finger = null, from = 0, lock = null;
   const show = () => { document.body.dataset.kier = tilt ? 'tilt' : 'palec'; for (const i of document.querySelectorAll('[name=kier]')) i.checked = (i.value === 'tilt') === tilt; };
   const steer = v => { input.steer = v; knob.style.transform = `translateX(${v * 100}%)`; };
@@ -21,8 +22,10 @@ export function makeDotyk() {
     el.addEventListener('pointerdown', e => { e.preventDefault(); el.setPointerCapture(e.pointerId); on.add(e.pointerId); set(); });
     for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(ev, e => { on.delete(e.pointerId); set(); });
   }
+  // Robot: lewa strona to gałka, prawa rozglądanie; przesuwając palec z przycisku lasera też się celuje
+  let robot = false; const puscGalke = makeGalka(zone, (x, y) => { if (!robot) return; input.mx = x; input.my = y; knob.style.transform = `translate(${x * 90}%, ${-y * 90}%)`; }, () => robot); makePatrz($('dpatrz'), input); makePatrz($('dakcja2'), input);
   // Kierownica zaczyna się tam, gdzie położysz kciuk
-  zone.addEventListener('pointerdown', e => { if (finger !== null || tilt) return; e.preventDefault(); finger = e.pointerId; from = e.clientX; zone.setPointerCapture(finger); });
+  zone.addEventListener('pointerdown', e => { if (finger !== null || tilt || robot) return; e.preventDefault(); finger = e.pointerId; from = e.clientX; zone.setPointerCapture(finger); });
   zone.addEventListener('pointermove', e => { if (e.pointerId !== finger) return; const v = (e.clientX - from) / 70; steer(Math.abs(v) < 0.08 ? 0 : Math.max(-1, Math.min(1, v))); });
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) zone.addEventListener(ev, e => { if (e.pointerId === finger) { finger = null; steer(0); } });
   $('dotyk').addEventListener('contextmenu', e => e.preventDefault());
@@ -46,6 +49,8 @@ export function makeDotyk() {
       awake();
       try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }); await screen.orientation?.lock?.('landscape'); } catch { /* np. iPhone: zostaje zwykły widok */ }
     },
+    /** Przełącza ekran między kierownicą a gałką robota. */
+    robot(on) { if (on === robot) return; puscGalke(); robot = on; input.mx = input.my = 0; input.gas = input.brake = input.drift = false; finger = null; steer(0); document.body.classList.toggle('robot', on); },
     label(use, brake) { if ($('dmoc').textContent !== use) $('dmoc').textContent = use; if ($('dhamulec').textContent !== brake) $('dhamulec').textContent = brake; },
   };
 }

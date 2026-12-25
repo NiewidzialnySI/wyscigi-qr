@@ -256,4 +256,23 @@ const rajdowka = {
   lampy: { przod: [0.9, 1.18], migP: [0.865, 1.35], tyl: [0.1, 1.56], migT: [0.14, 1.56], cof: [0.1, 1.55], blask: 0.42 }, felga: { ramion: 6, rozwidlenie: 0, szer: [0.1, 0.12], kolor: '#c39a3a', wklesla: 0.04 },
 };
 
-export const WZORY = { sedan, hatchback, kombi, suv, van, sport, muscle, pickup, maluch, terenowka, rajdowka };
+/** Auto Robota: kanciaste, opancerzone coupé. Szczeliny idą tam, gdzie blachy rozchodzą się przy przemianie. */
+const robot = {
+  spec: {
+    len: 9.3, w: 1.94, r: 0.76, wheels: [-2.72, 2.86], top: 2.44, cab: [-3.7, -1.35, 0.25, 2.05], kant: 3.7, opona: 0.56,
+    belt: [[-4.65, 1.72], [-4.2, 1.9], [-3.2, 1.98], [-2.4, 1.98], [-1.2, 1.76], [0.8, 1.7], [2, 1.74], [3, 1.74], [3.8, 1.6], [4.4, 1.34], [4.65, 1.2]], roof: [[-3.6, 1.95], [-1.7, 2.4], [-0.8, 2.5], [0.2, 2.44], [1.95, 1.74]], posts: [-1.1], doors: [1.6, -1.15, -2.2], jedneDrzwi: true, koniec: [-2.1, -1.35], tylSzyba: 0.3,
+    szer: [[-4.65, 0], [-2.72, 0.14], [-1.3, -0.03], [1.2, -0.03], [2.86, 0.1], [4.65, 0]], garb: [[-4.6, 0.03], [-2, 0.07], [2, 0.06], [3, 0.02], [4.4, 0.02]],
+    nos: [[0, 0.24], [0.14, 0.06], [0.3, 0], [0.5, 0.03], [0.7, 0.12], [0.88, 0.22], [1, 0.4]], ogon: [[0, 0.46], [0.16, 0.2], [0.36, 0.02], [0.55, 0], [0.88, 0.08], [1, 0.18]], rogi: [0.62, 0.8],
+  },
+  przod(R) { const { fl } = R; R.krata('p', [[0.3, 1.02], [1.05, 0.98], [1.05, fl + 0.1], [0.42, fl + 0.1]], { styl: 'siatka', zebra: '#3b4147' }); R.krata('p', [[-0.2, 0.98], [0.2, 0.96], [0.3, fl + 0.14], [-0.1, fl + 0.14]], { styl: 'pion' }); R.reflektor([[-0.5, 1.4], [0.1, 1.32], [0.72, 1.2], [0.7, 1.1], [0.05, 1.16], [-0.45, 1.24]], { oczka: [[0.02, 1.24, 9], [0.22, 1.21, 9], [0.42, 1.18, 9]], drl: [[[-0.46, 1.37], [0.1, 1.3], [0.7, 1.19]]], mig: [[-0.44, 1.27], [-0.2, 1.235]] }); R.linia('p', [[1.05, 1.5], [1.05, 1]], 5); },
+  tyl(R) { const { fl } = R; R.pole('t', [[-0.1, 1.56], [1.05, 1.5], [1.05, 1.2], [0, 1.22]], '#0a0b0d'); R.lampaT([[-0.12, 1.54], [0.7, 1.49], [0.62, 1.3], [0, 1.26]], { paski: [[[-0.08, 1.5], [0.66, 1.45]], [[0.02, 1.32], [0.5, 1.34]]], mig: [[0, 1.41], [0.25, 1.4]], cof: [[0.36, 1.4], [0.52, 1.39]], w: 8 }); R.linia('t', [[1.05, 1.7], [1.05, 0.6]], 5); R.krata('t', [[0.15, fl + 0.36], [1.05, fl + 0.4], [1.05, fl], [0.05, fl]], { styl: 'pion' }); },
+  gora(R) { const { fill, box, seam, tx, ty, F, S, PLAST } = R; R.maska(0.82, 0.66, 0.4); R.klapa(-F.H + 0.4, 0.72); seam([[tx(S.cab[3]), ty(0)], [tx(F.H), ty(0)]], 2.4); seam([[tx(-F.H), ty(0)], [tx(S.cab[0]), ty(0)]], 2.4); fill(box(tx(2.45), ty(0.5), tx(3.35), ty(0.2)), '#101215', PLAST); },
+  dodatki(C) {
+    const { fl, F, S, put, oba, lo } = C; C.spliter(fl + 0.05, 0.88); C.progi('czarny', 0.1); C.klamki(); C.wycieraczki(); C.nadkola(0.03, 'czarny', 0.075); C.wydech([0.5, 0.78], fl + 0.2, 0.12);
+    // pancerne żebra na masce, wloty za drzwiami, płetwy na klapie, skrzydło i chłodnica na dachu
+    oba(e => { put(bryla([[2.1, 1.76], [3.9, 1.6], [3.9, 1.66], [3.1, 1.86], [2.2, 1.88]], 0.16, 0.025).translate(0, 0, e * 1.06), 'paint'); put(bryla([[2.2, 1.78], [3.5, 1.7], [3.3, 1.8], [2.3, 1.86]], 0.5, 0.02).translate(0, 0, e * 0.42), 'czarny'); put(bryla([[-1.95, 0.95], [-1.45, 0.8], [-1.35, 1.5], [-1.75, 1.6]], 0.12, 0.02).translate(0, 0, e * (S.w + 0.03)), 'czarny'); put(bryla([[-4.55, 1.88], [-3.3, 1.98], [-3.7, 2.16], [-4.72, 2.3]], 0.09, 0.02).translate(0, 0, e * 1.5), 'paint'); });
+    put(bryla([[-4.78, 2.3], [-4.1, 2.2], [-4.1, 2.25], [-4.74, 2.38]], 3.1, 0.015), 'czarny'); put(pud(0.02, 0.04, 1.6, -4.79, 2.33, 0), 'stop'); put(bryla([[-1.7, 2.42], [0.05, 2.5], [-0.2, 2.62], [-1.2, 2.6]], 0.56, 0.03), 'czarny'); if (!lo) for (const z of [-0.16, 0, 0.16]) put(pud(0.03, 0.1, 0.03, -0.06, 2.56, z), 'chrom');
+  },
+  lampy: { przod: [0.93, 1.22], migP: [0.84, 1.26], tyl: [0.09, 1.42], migT: [0.12, 1.41], cof: [0.08, 1.4], blask: 0.4 }, felga: { ramion: 6, rozwidlenie: 0, szer: [0.12, 0.19], wklesla: 0.08 },
+};
+export const WZORY = { robot, sedan, hatchback, kombi, suv, van, sport, muscle, pickup, maluch, terenowka, rajdowka };
