@@ -1,15 +1,13 @@
 // Comfy Park na Glinkach (dawna galeria z Carrefourem, przebudowana w 2026 roku): daszki, witryny, napisy i słup z szyldami według zdjęcia z drona.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { FONT, canvasTex } from './models.js';
 import { height } from './miasto.js';
 import { SLUP } from './galerie-dane.js';
+import { pisz, szyldy, warsztat } from './warsztat.js';
 
 const DACH = 7.6, WYSIEG = 5.5; // spód daszku nad chodnikiem i jak daleko wystaje
 /** Napisy: [tekst, kolory kolejnych części]; miejsce na liście to pole na wspólnym obrazku. */
 const NAZWY = [['COMFY |PARK', '#2fae5d', '#f0562b'], ['TEDi', '#ffe100'], ['pepco', '#f4f4f4'], ['ROSSMANN', '#e8322c'], ['Carrefour', '#4b86e6'], ['media|expert', '#ffe100', '#f4f4f4'], ['sinsay', '#f4f4f4'], ['WOOLWORTH', '#ee2b2b'],
   ['JYSK', '#f4f4f4'], ['Maxi Zoo', '#f2b61d'], ['Centrum|Rowerowe', '#3f6fe0', '#f0562b'], ['Dr Materac', '#f4f4f4'], ['ŁAP CIUSZEK', '#f4f4f4'], ['Xtreme Fitness', '#f4f4f4']];
-const nr = s => NAZWY.findIndex(q => q[0].replace('|', '') === s);
 /**
  * Ściany z daszkiem: [numer narożnika, początek i koniec daszku (0-1 od lewej, patrząc z zewnątrz), napisy nad daszkiem [nazwa, miejsce 0-1]].
  * TEDi, Pepco, Rossmann, Centrum Rowerowe i duże COMFY PARK widać na zdjęciu; miejsca pozostałych sklepów są przyjęte.
@@ -21,26 +19,17 @@ const PLAN = {
   maly: { daszki: [[0, 0.24, 1, []], [1, 0, 1, [['CentrumRowerowe', 0.55]]], [2, 0, 1, [['Dr Materac', 0.8], ['ŁAP CIUSZEK', 0.35]]]], dach: [0, 0.02, 0.5], tablica: [0, [['CentrumRowerowe', 0.13, 11, 11]]], klimatyzacja: [[1735, 3012], [1790, 2998], [1840, 2985]] }
 };
 
-const obrazek = () => canvasTex(1024, 1024, g => {
-  g.clearRect(0, 0, 1024, 1024); g.textBaseline = 'middle';
-  const pisz = ([s, ...k], x, y, w, h) => { const p = s.split('|'); g.font = `900 ${h * 0.72}px "Arial Rounded MT Bold", "Segoe UI Black", ${FONT}`; const W = p.map(t => g.measureText(t).width), S = W.reduce((a, b) => a + b), q = Math.min(1, w * 0.96 / S); g.save(); g.translate(x + (w - S * q) / 2, y + h / 2); g.scale(q, 1); let u = 0; p.forEach((t, i) => { g.fillStyle = k[i % k.length]; g.fillText(t, u, h * 0.04); u += W[i]; }); g.restore(); };
-  NAZWY.forEach((q, i) => pisz(q, i % 2 * 384 + 4, (i >> 1) * 128 + 8, 376, 112));
+const slup = (g, nazwa) => {
   g.fillStyle = '#4a4f54'; g.fillRect(768, 0, 256, 1024); g.fillStyle = '#33373b'; for (let y = 0; y < 1024; y += 92) g.fillRect(768, y, 256, 3);
-  pisz(['COMFY', '#2fae5d'], 776, 14, 240, 92); pisz(['PARK', '#f0562b'], 776, 100, 240, 92);
-  ['Carrefour', 'JYSK', 'TEDi', 'mediaexpert', 'sinsay', 'Maxi Zoo', 'ROSSMANN', 'WOOLWORTH', 'pepco'].forEach((s, i) => pisz(NAZWY[nr(s)], 780, 196 + i * 91, 232, 84));
-});
-let mat = null;
+  pisz(g, ['COMFY', '#2fae5d'], 776, 14, 240, 92); pisz(g, ['PARK', '#f0562b'], 776, 100, 240, 92);
+  ['Carrefour', 'JYSK', 'TEDi', 'mediaexpert', 'sinsay', 'Maxi Zoo', 'ROSSMANN', 'WOOLWORTH', 'pepco'].forEach((s, i) => pisz(g, nazwa(s), 780, 196 + i * 91, 232, 84));
+};
+let znaki = null;
 
 /** Dokłada do budynku `b` wszystko, co wystaje poza ściany. `szyba` i `gladki` to materiały wspólne z innymi galeriami. */
 export function comfyPark(b, base, root, cx, cz, std, szyba, gladki) {
-  mat ??= (tex => std({ map: tex, emissiveMap: tex, emissive: '#fff', emissiveIntensity: 0.35, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.5 }))(obrazek());
-  const duzy = b.r.length > 20, plan = PLAN[duzy ? 'duzy' : 'maly'], n = b.r.length / 2, G = { g: [], s: [], t: [] }, C = new THREE.Color();
-  const sciana = i => { const j = (i + 1) % n, x = b.r[i * 2], z = b.r[i * 2 + 1], L = Math.hypot(b.r[j * 2] - x, b.r[j * 2 + 1] - z), ux = (b.r[j * 2] - x) / L, uz = (b.r[j * 2 + 1] - z) / L; return { x, z, L, ux, uz, at: (s, o) => [x + ux * s - uz * o, z + uz * s + ux * o] }; };
-  const daj = (k, g, c = '#fff') => { C.set(c); const m = g.attributes.position.count, q = new Float32Array(m * 3); for (let i = 0; i < m; i++) q.set([C.r, C.g, C.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(q, 3)); G[k].push(g); };
-  /** Skrzynka przy ścianie `w`: od `s0` do `s1` wzdłuż, od `o0` do `o1` przed ścianą. */
-  const box = (k, w, s0, s1, o0, o1, y0, y1, c) => { const [x, z] = w.at((s0 + s1) / 2, (o0 + o1) / 2); daj(k, new THREE.BoxGeometry(s1 - s0, y1 - y0, o1 - o0).rotateY(-Math.atan2(w.uz, w.ux)).translate(x - cx, (y0 + y1) / 2, z - cz), c); };
-  const napis = (w, s, o, y, sz, wy, [u0, v0, u1, v1]) => { const g = new THREE.PlaneGeometry(sz, wy), [x, z] = w.at(s, o), uv = g.attributes.uv; for (let i = 0; i < 4; i++) uv.setXY(i, uv.getX(i) ? u1 : u0, uv.getY(i) ? v1 : v0); daj('t', g.rotateY(-Math.atan2(w.uz, w.ux)).translate(x - cx, y, z - cz)); };
-  const pole = s => { const i = nr(s), x = i % 2 * 384, y = (i >> 1) * 128; return [x / 1024, 1 - (y + 128) / 1024, (x + 384) / 1024, 1 - y / 1024]; };
+  znaki ??= szyldy(std, NAZWY, slup);
+  const duzy = b.r.length > 20, plan = PLAN[duzy ? 'duzy' : 'maly'], { n, sciana, uklad, daj, box, napis, koniec } = warsztat(b, cx, cz), pole = znaki.pole;
 
   for (const [i, a, e, nap] of plan.daszki) {
     const w = sciana(i), s0 = a * w.L, s1 = e * w.L, obok = (k, poczatek) => { // daszek zachodzi na róg tam, gdzie po drugiej stronie też jest daszek
@@ -58,9 +47,9 @@ export function comfyPark(b, base, root, cx, cz, std, szyba, gladki) {
   for (const [s, u, y, sz] of plan.tablica[1]) { const w = sciana(plan.tablica[0]); napis(w, u * w.L, 0.3, base + y, sz, sz * 0.3, pole(s)); }
   for (const [x, z] of plan.klimatyzacja) daj('g', new THREE.BoxGeometry(5, 2.6, 3.6).rotateY(0.23).translate(x - cx, base + b.h + 1.6, z - cz), '#eceeef');
   if (!duzy) { // słup z szyldami przy rondzie
-    const { x, z, r, a, h } = SLUP, y = height(x, z), D = h * 0.4, w = { ux: Math.cos(a), uz: Math.sin(a), at: (s, o) => [x + Math.cos(a) * s - Math.sin(a) * o, z + Math.sin(a) * s + Math.cos(a) * o] };
+    const { x, z, r, a, h } = SLUP, y = height(x, z), D = h * 0.4, w = uklad(x, z, Math.cos(a), Math.sin(a));
     daj('g', new THREE.CylinderGeometry(1.3, 1.3, D + 1, 12).translate(x - cx, y + D / 2, z - cz), '#34383c'); box('g', w, -r, r, -r * 0.7, r * 0.7, y + D, y + h, '#3b4044');
-    for (const [t, d] of [[0, r * 0.7], [Math.PI, r * 0.7], [Math.PI / 2, r], [-Math.PI / 2, r]]) { const v = { ux: Math.cos(a + t), uz: Math.sin(a + t) }; v.at = (s, o) => [x + v.ux * s - v.uz * o, z + v.uz * s + v.ux * o]; napis(v, 0, d + 0.1, y + (D + h) / 2, (d === r ? 1.4 : 2) * r, h - D - 0.6, [0.75, 0, 1, 1]); }
+    for (const [t, d] of [[0, r * 0.7], [Math.PI, r * 0.7], [Math.PI / 2, r], [-Math.PI / 2, r]]) { const v = uklad(x, z, Math.cos(a + t), Math.sin(a + t)); napis(v, 0, d + 0.1, y + (D + h) / 2, (d === r ? 1.4 : 2) * r, h - D - 0.6, [0.75, 0, 1, 1]); }
   }
-  for (const [k, m] of [['g', gladki], ['s', szyba], ['t', mat]]) { const q = new THREE.Mesh(mergeGeometries(G[k].map(g => (g.index ? g.toNonIndexed() : g))), m); q.castShadow = q.receiveShadow = k !== 't'; root.add(q); }
+  koniec(root, { g: gladki, s: szyba, t: znaki.mat });
 }

@@ -11,7 +11,7 @@ export const BLOKI = [
   { nazwa: 'Gdańska 220', kafel: '3_-5', punkt: [3075, -4909], karta: { ...GD, sekcja: (x, z, n) => ({ ...poludnie[Math.max(0, Math.min(6, Math.floor((wzdluz(x, z) - 0.7) / 39.9)))], rys: ulica(n) && domGdanska }) } },
   { nazwa: 'Gdańska 222', kafel: '3_-5', punkt: [3093, -4937], karta: { ...GD, ...OCHRA, sekcja: (x, z, n) => ({ rys: ulica(n) && (wzdluz(x, z) > -17.8 ? brama : domParami) }) } },
   { nazwa: 'Gdańska 224', kafel: '3_-6', punkt: [3121, -4979], karta: { ...GD, sekcja: (x, z, n) => { const u = wzdluz(x, z); return u > -39 ? { ...OCHRA, pomin: true } : { ...(Math.floor((u + 39.2) / 40) % 2 ? PISTACJA : ROZ), rys: ulica(n) && domParami }; } } },
-  { nazwa: 'Drukarnia', kafel: '0_-1', punkt: [489, -580], karta: { kol: '#b7bcbd', min: 0, wejscia: () => false, balkony: () => false, sekcja: (x, z, n) => drukarnia(x, z, n) } }, // galeria handlowa, Jagiellońska 1
+  { nazwa: 'Drukarnia', kafel: '0_-1', punkt: [489, -580], karta: { kol: '#b7bcbd', min: 0, galeria: true, wejscia: () => false, balkony: () => false, sekcja: (x, z, n) => drukarnia(x, z, n) } }, // galeria handlowa, Jagiellońska 1
   { nazwa: 'Nowodworska 25', kafel: '-1_0', punkt: [-225, 815], karta: { kol: '#ece2c8', dol: '#a8745a', pas: '#c3c9ad', akc: ['#d79a6c', '#c98260'], bal: ['#e3b98f', '#f0e8d4', '#c3c9ad'], pietro: 5.7, okno: 6, klatka: 34, wejscia: n => n[1] > 0.6 || n[0] < -0.6, balkony: () => true } },
 ];
 const wielo = (r, x, z) => { let c = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (r[i + 1] > z !== r[j + 1] > z && x < (r[j] - r[i]) * (z - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i]) c = !c; return c; };

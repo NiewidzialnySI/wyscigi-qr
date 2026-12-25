@@ -16,7 +16,7 @@ import { linieBoisk, podworkaKit, podworkaTile } from './podworka.js';
 import { podworka } from './podworka-dane.js';
 import { linie } from './jezdnia.js';
 import { numerKrawedzi } from './krawedzie.js';
-import { galerieMats, galerieTile, skoraDane, skoraSciany } from './galerie.js';
+import { galerieMats, galerieTile, skoraDane, pasySciany } from './galerie.js';
 import { szyldyKafla } from './sklepy.js';
 import { plac, unileverTile } from './unilever.js';
 import { kafelRonda, krawezniki, nawierzchnieRonda, naWyspie, pasyPeronu, plytyWyspy, torowisko, twarde, wWezle } from './rondo-dane.js';
@@ -398,7 +398,14 @@ export function* buildTile(t, kit, { many, mat4, parked, clear, props }) {
     if (b.parts) { solid(b, base, low, shop, kind, key, tint, seed); continue; }
     for (let i = 0; i < n; i++) {
       const p = pts[i], q = pts[(i + 1) % n], len = Math.hypot(q.x - p.x, q.y - p.y); if (len < 0.05) continue;
-      if (b.skora) { const sk = skoraSciany(b, (p.x + q.x) / 2, (p.y + q.y) / 2), [W, H, cok] = skoraDane(sk), s0 = (i % 4) * 0.25; quad('g_' + sk, [q.x, base, q.y], [p.x, base, p.y], [p.x, h, p.y], [q.x, h, q.y], [s0, 0, s0 + len / W, 0, s0 + len / W, b.h / H, s0, b.h / H], C.set('#fff')); quad('gladki', [q.x, low - 0.5, q.y], [p.x, low - 0.5, p.y], [p.x, base, p.y], [q.x, base, q.y], Z8, C.set(cok)); continue; }
+      if (b.skora) {
+        for (const [sk, a, e, kolor] of pasySciany(b, q.x, q.y)) { // `a` i `e` liczone od lewego końca (q)
+          const x0 = q.x + (p.x - q.x) * a, z0 = q.y + (p.y - q.y) * a, x1 = q.x + (p.x - q.x) * e, z1 = q.y + (p.y - q.y) * e, [W, H, cok] = kolor ? [1, 1, kolor] : skoraDane(sk), pas = !kolor && /^miedz/.test(sk), s0 = pas ? 0 : (i % 4) * 0.25, u = pas ? Math.max(1, Math.round(len * (e - a) / W)) : len * (e - a) / W;
+          quad(kolor ? sk : 'g_' + sk, [x0, base, z0], [x1, base, z1], [x1, h, z1], [x0, h, z0], [s0, 0, s0 + u, 0, s0 + u, b.h / H, s0, b.h / H], C.set(kolor ?? '#fff'));
+          quad('gladki', [x0, low - 0.5, z0], [x1, low - 0.5, z1], [x1, base, z1], [x0, base, z0], Z8, C.set(cok));
+        }
+        continue;
+      }
       const wl = naFront(p, q, base, b); if (wl) { if (wl.s !== 'parkB') quad('gladki', [q.x, low - 0.5, q.y], [p.x, low - 0.5, p.y], [p.x, h, p.y], [q.x, h, q.y], Z8, C.set(wl.kolor)); continue; }
       const bays = len < 3 ? 0 : Math.max(1, Math.round(len / BAY[kind])), o = (seed + i) % 4, SO = (seed * 3 + i * 5) % 16, u0 = o / 4 + 0.004, u1 = bays ? (o + bays) / 4 + 0.004 : u0, v0 = kind === 4 ? 0 : (seed % 4) / 4, v1 = v0 + (kind === 4 ? 1 : floors / 4);
       quad(key, [q.x, gf, q.y], [p.x, gf, p.y], [p.x, h, p.y], [q.x, h, q.y], [u0, v0, u1, v0, u1, v1, u0, v1], tint);
