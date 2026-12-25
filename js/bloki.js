@@ -11,6 +11,7 @@ export const BLOKI = [
   { nazwa: 'Gdańska 220', kafel: '3_-5', punkt: [3075, -4909], karta: { ...GD, sekcja: (x, z, n) => ({ ...poludnie[Math.max(0, Math.min(6, Math.floor((wzdluz(x, z) - 0.7) / 39.9)))], rys: ulica(n) && domGdanska }) } },
   { nazwa: 'Gdańska 222', kafel: '3_-5', punkt: [3093, -4937], karta: { ...GD, ...OCHRA, sekcja: (x, z, n) => ({ rys: ulica(n) && (wzdluz(x, z) > -17.8 ? brama : domParami) }) } },
   { nazwa: 'Gdańska 224', kafel: '3_-6', punkt: [3121, -4979], karta: { ...GD, sekcja: (x, z, n) => { const u = wzdluz(x, z); return u > -39 ? { ...OCHRA, pomin: true } : { ...(Math.floor((u + 39.2) / 40) % 2 ? PISTACJA : ROZ), rys: ulica(n) && domParami }; } } },
+  { nazwa: 'Drukarnia', kafel: '0_-1', punkt: [489, -580], karta: { kol: '#b7bcbd', min: 0, wejscia: () => false, balkony: () => false, sekcja: (x, z, n) => drukarnia(x, z, n) } }, // galeria handlowa, Jagiellońska 1
   { nazwa: 'Nowodworska 25', kafel: '-1_0', punkt: [-225, 815], karta: { kol: '#ece2c8', dol: '#a8745a', pas: '#c3c9ad', akc: ['#d79a6c', '#c98260'], bal: ['#e3b98f', '#f0e8d4', '#c3c9ad'], pietro: 5.7, okno: 6, klatka: 34, wejscia: n => n[1] > 0.6 || n[0] < -0.6, balkony: () => true } },
 ];
 const wielo = (r, x, z) => { let c = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (r[i + 1] > z !== r[j + 1] > z && x < (r[j] - r[i]) * (z - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i]) c = !c; return c; };
@@ -56,9 +57,39 @@ function brama(m, L, H, k) {
   const q = (...p) => m.quad(m.M, ...p), D = m.dol, S = '#b98f58'; q([0, D, T], [L, D, T], [L, P, T], [0, P, T], '#7d6444'); q([0, D, 0], [0, D, T], [0, P, T], [0, P, 0], S); q([L, D, T], [L, D, 0], [L, P, 0], [L, P, T], S); q([0, P, T], [L, P, T], [L, P, 0], [0, P, 0], '#8f7450'); q([0, 0.06, 0], [L, 0.06, 0], [L, 0.06, T], [0, 0.06, T], '#77736c'); m.box(a + 1, b - 0.6, 0, 6.2, T + 0.1, '#33302b', T); m.box(0, L, D, 0.06, 0.02, '#77736c', -0.3);
   m.box(0.4, 2.4, D, G, 0, c, -1.6); for (const u of [0.36, 0.8]) m.walec(u * L, -0.9, 0.85, 0.85, D, G, k.dol, 10);
 }
+/* Galeria Drukarnia według zdjęć: stara kamienica pod szkłem i wielkim okapem od Jagiellońskiej, okrągły ceglany narożnik, czerwona ściana z pionowymi oknami, szklane wejście z placu */
+const drukarnia = (x, z, n) => {
+  const [p, q] = odJag(x, z), e = n[0] * 0.97 + n[1] * 0.2425, s = n[1] * 0.97 - n[0] * 0.2425;
+  if (s > 0.7 && p < 3) return { rys: podSzklem, okap: [8, 8, 17] }; if (e > 0.7 && p < 27 && q < 5) return { rys: podSzklem, okap: [17, 8, 5], szyld: true, slupy: [3] }; if (e < -0.7 && p < 60 && q < -45) return { rys: podSzklem, okap: [8, 0, 8], slupy: [0.25, 0.9] };
+  if (p < 34 && q > -2 && q < 13) return { rys: szklana }; if (q > 12 && p < 142) return { kol: '#8f4a3a', rys: czerwona }; if (e > 0.7 && p > 198 && p < 248) return { rys: szklana, wejscie: true }; if (e > 0.7 && p > 250) return { kol: '#8f4a3a', rys: czerwona };
+  return { rys: metal, szpary: e > 0.7 };
+};
+const METAL = '#b7bcbd', SZPROS = '#8fa09e', TAFLE = ['#86a9b0', '#93b7ba', '#759ba6', '#a5c6c8', '#7fa59f', '#6b8d9a'], szklo = (m, u0, u1, y0, y1, o = 0, du = 2.8, dy = 5.4) => { const n = Math.max(1, Math.round((u1 - u0) / du)), r = Math.max(1, Math.round((y1 - y0) / dy)), a = (u1 - u0) / n, b = (y1 - y0) / r; for (let i = 0; i < n; i++) for (let j = 0; j < r; j++) m.quad('mur', [u0 + a * i, y0 + b * j, o], [u0 + a * i + a, y0 + b * j, o], [u0 + a * i + a, y0 + b * j + b, o], [u0 + a * i, y0 + b * j + b, o], TAFLE[(i * 5 + j * 3 + (i * j >> 1)) % 6]); }; // szkło: jasne tafle odbijające niebo
+const siatka = (m, L, y0, y1, o, du, dy) => { const n = Math.max(1, Math.round(L / du)), r = Math.max(1, Math.round((y1 - y0) / dy)); for (let i = 0; i <= n; i++) m.box(L * i / n - 0.08, L * i / n + 0.08, y0, y1, o, SZPROS, o - 0.16); for (let i = 1; i <= r; i++) { const y = y0 + (y1 - y0) * i / r; m.box(0, L, y - 0.07, y + 0.07, o + 0.02, SZPROS, o - 0.1); } };
+function metal(m, L, H, k) { m.mur(0, H, METAL); if (L < 4) return; for (let y = 3; y < H - 1; y += 3) m.box(0, L, y, y + 0.1, 0.03, '#8d9496'); m.box(-0.05, L + 0.05, H - 0.4, H + 0.15, 0.25, '#7f8688', -0.4); if (k.szpary) for (let i = 0; i < 3; i++) m.box(L * (0.08 + i * 0.05), L * (0.72 + i * 0.08), H - 9 + i * 2.5, H - 8 + i * 2.5, 0.05, '#3b4144'); }
+function czerwona(m, L, H, k) {
+  const R = H * 0.72; m.M = 'cegla'; m.mur(0, R, '#c99a88'); m.M = 'mur'; m.mur(R, H, METAL); if (L < 4) return; m.box(0, L, R - 0.2, R + 0.25, 0.2, '#7f8688'); m.box(-0.05, L + 0.05, H - 0.4, H + 0.15, 0.25, '#7f8688', -0.4); for (let y = R + 2.5; y < H - 1; y += 2.5) m.box(0, L, y, y + 0.1, 0.03, '#8d9496');
+  const n = Math.round(L / 5.2); for (let i = 0; i < n; i++) { const u = (i + 0.5) * L / n, y = [1.2, 9, 1.2, 14][i % 4], g = i % 3 === 1 ? R - 7 : R - 1.4; m.box(u - 0.65, u + 0.65, y, g, 0.06, '#33454b'); szklo(m, u - 0.5, u + 0.5, y + 0.15, g - 0.15, 0.08, 1, 6); }
+}
+function szklana(m, L, H, k) {
+  const T = k.wejscie ? H - 9 : H - 3; m.mur(T, H, METAL); szklo(m, 0, L, m.dol, T); siatka(m, L, 0, T, 0.25, 3, 4.4); if (!k.wejscie) return;
+  m.box(-0.1, L + 0.1, T - 0.6, T + 0.4, 2, '#8d9496', -0.4); m.szyld('drukarnia', L * 0.24, T + 2.2, 17, 4.6, 0.3); for (const u of [0.02, 0.35, 0.68, 0.98]) m.walec(u * L, 1.3, 0.5, 0.5, m.dol, T, '#c4c8c8', 10);
+  for (const [u, w] of [[0.17, 9], [0.83, 11]]) { m.box(u * L - w / 2, u * L + w / 2, 6, 6.6, 2.6, '#c4c8c8'); for (let i = 0; i < 4; i++) { const a = u * L - w / 2 + 0.3 + i * (w - 0.6) / 4; m.box(a, a + (w - 0.6) / 4 - 0.2, 0.1, 5.8, 0.35, '#22292c'); } }
+}
+function podSzklem(m, L, H, k) {
+  const T = 20, n = Math.max(2, Math.round(L / 5)), G = H - 2.6, [O, a, b] = k.okap.map((v, i) => (i && v > 6 ? v + 0.45 : v)); // 0.45: odsunięcie elewacji od muru, żeby okapy stykały się w narożniku
+  m.mur(0, T, '#b7b6a0'); m.mur(G, H, METAL);
+  for (let i = 0; i < n; i++) for (const y of [3.2, 11.6]) m.okno((i + 0.5) * L / n, y, 2.1, 4.7, { op: 0.35, opK: '#cfcdba', wyst: 0.12, gl: 0.3, lekko: true, krzyz: 2 });
+  m.box(0, L, 9.4, 9.8, 0.2, '#cfcdba'); m.box(-0.1, L + 0.1, T - 0.9, T, 0.5, '#cfcdba'); szklo(m, 0, L, T, G); siatka(m, L, 0, G, 1.7, 2.8, 5.4);
+  const q = (...p) => m.quad(m.M, ...p), y0 = H - 1.4, y1 = H + 1.6; // okap: spód lekko uniesiony ku krawędzi
+  q([-a, y1, O], [L + b, y1, O], [L, y0, -0.45], [0, y0, -0.45], '#ece2ca'); q([0, H + 0.2, -0.45], [L, H + 0.2, -0.45], [L + b, y1 + 0.9, O], [-a, y1 + 0.9, O], '#9aa0a1'); q([-a, y1, O], [-a, y1 + 0.9, O], [L + b, y1 + 0.9, O], [L + b, y1, O], '#c4c8c8'); q([-a, y1, O], [L + b, y1, O], [L + b, y1 + 0.9, O], [-a, y1 + 0.9, O], '#c4c8c8');
+  if (b < 6) { q([L, y0, 0], [L + b, y1, O], [L + b, y1 + 0.9, O], [L, H + 0.2, 0], '#c4c8c8'); } if (!a) q([0, y0, 0], [0, H + 0.2, 0], [0, y1 + 0.9, O], [0, y1, O], '#c4c8c8');
+  for (const u of k.slupy ?? []) m.walec(u < 1 ? u * L : u, O * 0.72, 0.75, 0.6, m.dol, H + 0.3, '#c4c8c8', 12);
+  if (k.szyld) m.szyld('drukarnia', L * 0.42, 27.5, 14, 3.8, 1.95);
+}
 /** Rysuje jedną ścianę bloku. */
 export function blok(m, L, H, f) {
-  const { k, y0 } = f; if (H - y0 < 1) return; if (k.rys && !y0 && L > 10) return k.rys(m, L, H, k); const n = [f.nx, f.nz], C = 1.6, G = y0 ? y0 : C, fl = Math.max(1, Math.round((H - G - 0.9) / k.pietro)), d = (H - G - 0.9) / fl, biel = '#f4f4f1', skok = Math.round(Math.abs(f.ax + f.az));
+  const { k, y0 } = f; if (H - y0 < 1) return; if (k.rys && !y0 && L > (k.min ?? 10)) return k.rys(m, L, H, k); const n = [f.nx, f.nz], C = 1.6, G = y0 ? y0 : C, fl = Math.max(1, Math.round((H - G - 0.9) / k.pietro)), d = (H - G - 0.9) / fl, biel = '#f4f4f1', skok = Math.round(Math.abs(f.ax + f.az));
   m.mur(y0, H, k.kol); const cokol = drzwi => { let a = 0; for (const u of [...drzwi, L + 9]) { const b = Math.min(L, u - 1.5); if (b > a) m.box(a, b, m.dol, C, 0.14, k.dol); a = u + 1.5; } }; m.box(0, L, H - 1.5, H - 0.25, 0.1, k.pas); m.box(-0.1, L + 0.1, H - 0.25, H + 0.12, 0.35, '#8d9194', -0.4);
   if (L < 4.4 || H - y0 < 5) { if (!y0) cokol([]); return; }
   const N = Math.max(1, Math.round(L / k.okno)), s = L / N, wej = !y0 && k.wejscia(n), bal = k.balkony(n), ile = Math.max(1, Math.round(L / k.klatka)), klatki = new Set(wej && L > 14 ? Array.from({ length: ile }, (_, i) => Math.floor((i + 0.5) * N / ile)) : []);
@@ -79,7 +110,10 @@ export function blok(m, L, H, f) {
     }
   }
 }
-/** Okolica bloku przy Nowodworskiej 25: szyldy odsuwają się tu przed ocieploną ścianę. */
-export const przyBloku = (x, z) => x > -345 && x < -140 && z > 768 && z < 960;
+const odJag = (x, z) => [(x - 470) * 0.2425 - (z + 424) * 0.97, (x - 470) * 0.97 + (z + 424) * 0.2425]; // Drukarnia: [w głąb od Jagiellońskiej, na wschód od narożnika szkła]
+/** Blok przy Nowodworskiej 25 i czerwona ściana Drukarni: szyldy odsuwają się tu przed grubszą elewację. */
+export const przyBloku = (x, z) => { if (x > -345 && x < -140 && z > 768 && z < 960) return true; const [p, q] = odJag(x, z); return p > 4 && p < 320 && q > 14 && q < 26; };
+/** Szklany front Drukarni od Jagiellońskiej: sklepy ze środka nie mają tu szyldów. */
+export const zaSzklem = (x, z) => { const [p, q] = odJag(x, z); return p > -4 && p < 4 && q > -60 && q < 4; };
 /** Skarpa koło sądu i ulica Terasy: schody z Nowego Rynku na Szwederowo dostają murki i pełne poręcze. */
 export const naSkarpie = (x, z) => x > -620 && x < -180 && z > 400 && z < 765;
