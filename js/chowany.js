@@ -22,7 +22,11 @@ export const ETAPY = [
   { id: 'robot', od: 0.62, nazwa: 'Robot', opis: 'wysoki skok i laser' },
   { id: 'dron', od: 0.79, nazwa: 'Dron', bron: 'dzialko', opis: 'działko i widok z góry' },
 ];
-export const FINAL = ETAPY.at(-1).od, SLADY_OD = 0.2, TRZYMA = 8; // TRZYMA: tyle sekund ma szukający na drugie trafienie
+export const FINAL = ETAPY.at(-1).od, TRZYMA = 8; // tyle sekund ma szukający na drugie trafienie
+/** Podpowiedzi. duzy i maly: promień koła na początku i na końcu, do: przy jakiej części szukania jest już najmniejsze. goraco: od ilu jednostek podaje prawdziwą odległość, znak: z jak daleka widać znacznik nad autem. */
+export const SLAD = { duzy: 240, maly: 30, do: 0.8, goraco: 100, znak: 120 };
+/** Co ile sekund ukryte auto się odzywa: na początku, od połowy i w finale. */
+export const coOdzew = p => (p >= FINAL ? 5 : p >= 0.4 ? 9 : 14);
 const kat = d => Math.atan2(Math.sin(d), Math.cos(d));
 
 /** Która to część rundy po t sekundach od startu. */
@@ -36,7 +40,7 @@ export const doEtapu = (i, t, min) => UKRYJ + min * 60 * ETAPY[i].od - t;
 const losowa = s => { let h = 2166136261; for (const z of s) h = Math.imul(h ^ z.charCodeAt(0), 16777619); h = Math.imul(h ^ h >>> 15, 2246822507); return ((h ^ h >>> 13) >>> 0) / 4294967296; };
 /** Podpowiedź na mapie: koło, w którym na pewno jest chowający się. Z czasem maleje, a mniejsze zawsze mieści się w większym, więc kilka kół naraz nic więcej nie zdradza. */
 export function slad(nr, klucz, x, z, t, min) {
-  const p = postep(t, min); if (p < SLADY_OD || t < UKRYJ) return null; const co = p >= FINAL ? 4 : 12, q = Math.floor((t - UKRYJ) / co) * co / (min * 60), r = 330 - 285 * Math.max(0, Math.min(1, (q - SLADY_OD) / (0.96 - SLADY_OD)));
+  if (t < UKRYJ) return null; const p = postep(t, min), co = p >= FINAL ? 4 : 12, q = Math.floor((t - UKRYJ) / co) * co / (min * 60), r = SLAD.duzy - (SLAD.duzy - SLAD.maly) * Math.max(0, Math.min(1, q / SLAD.do));
   const a = losowa(`${nr} ${klucz}`) * 6.283, d = r * (0.25 + 0.5 * losowa(`${klucz} ${nr}`)); return { x: x + Math.cos(a) * d, z: z + Math.sin(a) * d, r, k: Math.floor((t - UKRYJ) / co) };
 }
 

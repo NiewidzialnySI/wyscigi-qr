@@ -70,7 +70,7 @@ export const sfx = {
   piesc: () => { rush(900, 260, 0.18, 1.2); play('thud', { vol: 0.5, rate: 0.8 }); play('hit', { vol: 0.35, rate: 1.1, at: 0.08 }); }, grzmot: () => { play('blast', { vol: 0.75, rate: 0.7 }); play('thud', { vol: 0.8, rate: 0.5 }); },
   kamuflaz: on => { rush(on ? 2600 : 700, on ? 500 : 2600, 0.6, 1.4, 4); note(on ? 660 : 440, 0.35, { to: on ? 440 : 660, vol: 0.06 }); },
   woda: (k = 1) => rush(2400, 900, 1.6, 0.9 * k, 0.6), siatka: (k = 1) => { rush(600, 2200, 0.2, 1 * k); play('thud', { vol: 0.35 * k, rate: 1.5 }); }, dzialko: (k = 1) => { play('hit', { vol: 0.28 * k, rate: 1.7 }); note(240, 0.12, { vol: 0.1 * k, to: 90 }); },
-  syrena: vol => { note(494, 0.62, { vol, to: 659 }); note(659, 0.6, { vol, at: 0.62, to: 494 }); }, zlapany: () => [784, 988, 1319].forEach((f, i) => note(f, 0.3, { vol: 0.14, at: i * 0.09 })),
+  odzew: k => { note(1175, 0.12, { vol: 0.16 * k }); note(1568, 0.2, { vol: 0.16 * k, at: 0.14 }); }, syrena: vol => { note(494, 0.62, { vol, to: 659 }); note(659, 0.6, { vol, at: 0.62, to: 494 }); }, zlapany: () => [784, 988, 1319].forEach((f, i) => note(f, 0.3, { vol: 0.14, at: i * 0.09 })),
   mur: p => play('hit', { vol: Math.min(0.7, 0.2 + p * 0.006), rate: 0.7 }), zawal: () => { play('blast', { vol: 1, rate: 0.55 }); play('blast', { vol: 0.7, rate: 0.8, at: 0.35 }); play('splash', { vol: 0.8, rate: 0.35, low: 500, at: 0.5 }); for (let i = 0; i < 6; i++) play('hit', { vol: 0.4, rate: 0.5 + i * 0.05, at: 0.2 + i * 0.22 }); },
   land: p => play('thud', { vol: Math.min(0.7, 0.1 + p * 0.03) }), finish: () => [523, 659, 784, 1047].forEach((f, i) => note(f, i === 3 ? 0.8 : 0.3, { vol: 0.15, at: i * 0.13 })),
 };

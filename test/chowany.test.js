@@ -18,8 +18,8 @@ test('runda: chowanie, szukanie, finał i koniec, a pojazdy przychodzą po kolei
   assert.equal(etap(0, 5), 0); for (const [i, e] of ETAPY.entries()) { assert.equal(etap(UKRYJ + 300 * e.od + 0.01, 5), i); assert.ok(auto(e.id).id === e.id); } for (const id of CHOWAJACY) assert.equal(auto(id).id, id);
 });
 test('podpowiedź zawsze obejmuje kryjówkę, maleje, a mniejsze koło mieści się w większym', () => {
-  assert.equal(slad(7, 'a0', 10, 20, UKRYJ + 5, 5), null); let was = null;
-  for (let t = UKRYJ + 61; t < UKRYJ + 300; t += 3) { const s = slad(7, 'a0', 10, 20, t, 5); assert.ok(Math.hypot(s.x - 10, s.z - 20) < s.r); if (was) { assert.ok(s.r <= was.r); assert.ok(Math.hypot(s.x - was.x, s.z - was.z) + s.r <= was.r + 1e-6); } was = s; } assert.ok(was.r < 60);
+  assert.equal(slad(7, 'a0', 10, 20, UKRYJ - 1, 5), null); assert.ok(slad(7, 'a0', 10, 20, UKRYJ + 1, 5).r < 250); let was = null;
+  for (let t = UKRYJ; t < UKRYJ + 300; t += 3) { const s = slad(7, 'a0', 10, 20, t, 5); assert.ok(Math.hypot(s.x - 10, s.z - 20) < s.r); if (was) { assert.ok(s.r <= was.r); assert.ok(Math.hypot(s.x - was.x, s.z - was.z) + s.r <= was.r + 1e-6); } was = s; } assert.ok(was.r < 60);
 });
 test('pierwsze trafienie spowalnia, drugie łapie; za późne drugie zaczyna od nowa; dotknięcie łapie od razu', () => {
   const c = wolneAuto(-20, 110); let s = nowyStan('c'); assert.equal(trafiony(s, c, 10), false); assert.ok(c.jam > 0); assert.equal(trafiony(s, c, 30), false); assert.equal(trafiony(s, c, 33), true); assert.equal(s.rola, 'z'); assert.equal(s.zlapany, 33); assert.equal(trafiony(s, c, 34), false);
