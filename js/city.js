@@ -23,6 +23,7 @@ import { kafelRonda, krawezniki, nawierzchnieRonda, naWyspie, pasyPeronu, plytyW
 import { nawierzchnie, przytnij, wielokat } from './unilever-dane.js';
 import { frontSciany, srodkiFrontow, wystaje } from './rynek-dane.js';
 import { KAFLE_CIESZK } from './cieszkowskiego.js';
+import { naSkarpie, scianaBloku } from './bloki.js';
 import { mostKit, mostyTile } from './mosty.js';
 import { rynekKit, rynekPlyta, rynekTile } from './rynek.js';
 
@@ -367,6 +368,7 @@ export function* buildTile(t, kit, { many, mat4, parked, clear, props }) {
         const e = Math.min(ya, yc), gf = shop && e > shop + 3 ? shop : 0, fl = Math.max(1, Math.round((e - gf) / FLOOR[kind])), bays = len < 3 ? 0 : Math.max(1, Math.round(len / BAY[kind])), o = (seed + i) % 4, SO = (seed * 3 + i * 5) % 16, u0 = o / 4 + 0.004, u1 = bays ? (o + bays) / 4 + 0.004 : u0, v0 = kind === 4 ? 0 : (seed % 4) / 4, v1 = v0 + (kind === 4 ? 1 : fl / 4);
         if (e < 0.4) continue;
         if (b.skora) { const [W, H, cok] = skoraDane(b.skora), s0 = (i % 4) * 0.25; quad('g_' + b.skora, [c.x, base, c.y], [a.x, base, a.y], [a.x, base + ya, a.y], [c.x, base + yc, c.y], [s0, 0, s0 + len / W, 0, s0 + len / W, ya / H, s0, yc / H], C.set('#fff')); if (base - low > 0.05) quad('gladki', [c.x, low - 0.5, c.y], [a.x, low - 0.5, a.y], [a.x, base, a.y], [c.x, base, c.y], Z8, C.set(cok)); continue; }
+        if (b.blok) { const f = scianaBloku(b.blok, c.x, c.y, a.x, a.y, e, b.parts); if (f.h > f.y0) fronty.set(f, [base, idBudynku(b)]); quad('gladki', [c.x, low - 0.5, c.y], [a.x, low - 0.5, a.y], [a.x, base + ya, a.y], [c.x, base + yc, c.y], Z8, C.set(f.kolor)); continue; }
         const wl = naFront(a, c, base, b); if (wl) { if (wl.s !== 'parkB') quad('gladki', [c.x, low - 0.5, c.y], [a.x, low - 0.5, a.y], [a.x, base + ya, a.y], [c.x, base + yc, c.y], Z8, C.set(wl.kolor)); continue; }
         quad(key, [c.x, base + gf, c.y], [a.x, base + gf, a.y], [a.x, base + e, a.y], [c.x, base + e, c.y], [u0, v0, u1, v0, u1, v1, u0, v1], tint);
         SC.push([a.x, a.y, c.x, c.y, base + gf, base + e, bays, fl, kind, seed, o, 0, gf, base]);
@@ -434,14 +436,15 @@ for (const f of [1, -1]) quad('gladki', at(L / 2 * e, -D / 2 * f, h), at(L / 2 *
   yield* mostyTile(t, cx, cz, kit, { mesh, along, drape, pairs }); yield;
   { const wall = (V, I, a, b, c, d) => { const n = V.length / 3; V.push(...a, ...b, ...c, ...d); I.push(n, n + 1, n + 2, n, n + 2, n + 3); };
     /* schody: prawdziwe stopnie co 35 cm, przy dłuższych poręcze */
-    const tr = [], hv = [], hi = [];
+    const tr = [], hv = [], hi = [], mv = [], mi = [];
     for (const { l, w } of t.steps) for (let i = 0; i + 3 < l.length; i += 2) {
       const [ax, az, bx, bz] = l.slice(i, i + 4), L = Math.hypot(bx - ax, bz - az), a = Math.atan2(bz - az, bx - ax), k = Math.max(1, Math.round(L / 0.75)), at = u => [ax + (bx - ax) * u, az + (bz - az) * u]; if (L < 0.4) continue;
       const up = height(bx, bz) >= height(ax, az);
       for (let j = 0; j < k; j++) { const [x, z] = at((j + 0.5) / k), hi2 = height(...at((up ? j + 1 : j) / k)); tr.push(mat4(x, hi2 + 0.12, z, -a, [L / k + 0.02, 1.4, w])); }
-      if (L > 9) for (const e of [-w / 2, w / 2]) { const nx = -Math.sin(a) * e, nz = Math.cos(a) * e, m = Math.ceil(L / 6); for (let j = 0; j < m; j++) { const p = at(j / m), q = at((j + 1) / m), A = (o, d) => [o[0] + nx - cx, height(...o) + d, o[1] + nz - cz]; wall(hv, hi, A(p, 1.85), A(q, 1.85), A(q, 2.05), A(p, 2.05)); const r2 = [p[0] + Math.cos(a) * 0.16, p[1] + Math.sin(a) * 0.16]; wall(hv, hi, A(p, 0), A(r2, 0), A(r2, 2), A(p, 2)); } }
+      const skarpa = naSkarpie(ax, az); if (skarpa) for (const s of [-1, 1]) { const e0 = s * w / 2, e1 = s * (w / 2 + 0.45), k2 = Math.max(1, Math.ceil(L / 3)); for (let j = 0; j < k2; j++) { const p = at(j / k2), q = at((j + 1) / k2), B = (o, e, d) => [o[0] - Math.sin(a) * e - cx, height(...o) + d, o[1] + Math.cos(a) * e - cz], A = (o, e, d) => s > 0 ? B(o, e, d) : B(o, e, d); wall(mv, mi, A(p, e0, 0.5), A(q, e0, 0.5), A(q, e1, 0.5), A(p, e1, 0.5)); wall(mv, mi, A(p, e1, -1), A(q, e1, -1), A(q, e1, 0.5), A(p, e1, 0.5)); wall(mv, mi, A(p, e0, -0.6), A(q, e0, -0.6), A(q, e0, 0.5), A(p, e0, 0.5)); if (!j) wall(mv, mi, A(p, e0, -1), A(p, e1, -1), A(p, e1, 0.5), A(p, e0, 0.5)); if (j === k2 - 1) wall(mv, mi, A(q, e0, -1), A(q, e1, -1), A(q, e1, 0.5), A(q, e0, 0.5)); } } // betonowe murki po bokach
+      if (L > (skarpa ? 3 : 9)) for (const e of [-w / 2, w / 2]) { const nx = -Math.sin(a) * e, nz = Math.cos(a) * e, m = Math.ceil(L / 6); for (let j = 0; j < m; j++) { const p = at(j / m), q = at((j + 1) / m), A = (o, d) => [o[0] + nx - cx, height(...o) + d, o[1] + nz - cz]; wall(hv, hi, A(p, 1.85), A(q, 1.85), A(q, 2.05), A(p, 2.05)); if (skarpa) wall(hv, hi, A(p, 1.15), A(q, 1.15), A(q, 1.27), A(p, 1.27)); const r2 = [p[0] + Math.cos(a) * 0.16, p[1] + Math.sin(a) * 0.16]; wall(hv, hi, A(p, 0), A(r2, 0), A(r2, 2), A(p, 2)); } }
     }
-    yield* mesh(hv, hi, kit.fence);
+    yield* mesh(hv, hi, kit.fence); if (mi.length) yield* mesh(mv, mi, kit.stone, { cast: true });
     /* skocznie */
     const rv = [], ru = [], ri = [], qv = [], qi = [];
     for (const r of t.ramps) for (let k = 0; k < 10; k++) {

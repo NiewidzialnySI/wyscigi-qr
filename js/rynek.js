@@ -6,6 +6,7 @@ import { DOMY_BLANKI, blankiTile } from './blanki.js';
 import { PLAC_KROLA, PRZEJSCIE } from './blanki-dane.js';
 import { DOMY_RONDA } from './rondo-domy.js';
 import { DOMY_CIESZK, KAFLE_CIESZK } from './cieszkowskiego.js';
+import { blok } from './bloki.js';
 import { KAMIEN, PLYTA, POMNIK, SRODEK, STUDZIENKA } from './rynek-dane.js';
 
 const D = 0.45 /* pomnik i studzienka stoją bez odsunięcia */, C = new THREE.Color(), kolory = new Map(), kol = c => { if (!kolory.has(c)) { C.set(c); kolory.set(c, [C.r, C.g, C.b]); } return kolory.get(c); };
@@ -14,6 +15,7 @@ const SZ = 'Georgia, "Times New Roman", serif', SZYLDY = {
   apteka: ['APTEKA POD ZŁOTYM ORŁEM', '#1f5a3c', '#f4e7b0', SZ], antyk: ['ANTYKWARIAT NAUKOWY', '#5e1c1c', '#f0dfb2', SZ], tui: ['TUI  Glob Travel', '#5fb8e6', '#d5121e'], prl: ['PRL Rocks', '#23262e', '#f3efe4'], pizza: ['Pizza Pasta', '#1f6b3a', '#fff4dc'], reggio: ['Cafe Reggio Emilia', '#4a2f20', '#f3e3c8', SZ], biedronka: ['Biedronka', '#ffd500', '#d5121e'], ing: ['ING', null, '#ff6200', SZ], fale: ['FALE LOKI KOKI', '#2a2c30', '#f3efe4'], coocoo: ['coocoo.pl', '#e9e2d0', '#2a2622'],
   alior: ['ALIOR BANK', '#6d1332', '#fff'], pasibus: ['PASIBUS', '#17181a', '#ffc531'], chupitos: ['Los Chupitos', '#443a63', '#fff'], trava: ['Trava', '#35523a', '#f3efe4'], losos: ['POD ZŁOTYM ŁOSOSIEM', null, '#8a5a1a', SZ], biblioteka: ['BIBLIOTEKA', null, '#5a4630', SZ], sphinx: ['SPHINX', '#7a2230', '#f4d58a', SZ], bobby: ['BOBBY BURGER', '#3a2418', '#ffc531'], burgito: ['Burgito', '#c8371d', '#fff'], amsterdam: ['PUB AMSTERDAM', '#1d3a2c', '#e8d9a0', SZ], zabka: ['żabka', '#0a7d3c', '#fff'], bourbon: ['Bourbon Street', '#2a1c16', '#e8c98a', SZ], karramba: ['Karramba', '#7a2230', '#fff', SZ], katarynka: ['Katarynka', '#4a2f20', '#f3e3c8', SZ],
   bank: ['Bank Pocztowy', '#ecebe6', '#c4122f'], nadbrda: ['NAD BRDĄ', '#1b2340', '#f4efe0'], dzien: ['Dzień dobry, Bydgoszcz!', '#f1ede4', '#5b3a48'], rejsy: ['Rejsy po Brdzie', '#e8a94a', '#33261c'],
+  gd220: ['GDAŃSKA 220', null, '#6b5a40'],
 }, NR = Object.keys(SZYLDY), RZ = 32;
 
 /** Materiały i kształty wspólne dla czterech kafli rynku. */
@@ -75,14 +77,14 @@ class Murarz {
   /** Strefa muru; okna wycinają w niej prawdziwe otwory. */
   mur(y0, y1, col, { u0 = 0, u1 = this.f.L, o = 0, gr = this.f.odstep ?? D, obrys, tyl } = {}) { this.strefy.push({ y0: y0 <= 0 ? this.dol : y0, y1, u0, u1, col, o, gr, obrys, tyl, M: this.M }); }
   ksztalt(u, y, w, h, luk, m = 0) { const a = u - w / 2 - m, b = u + w / 2 + m, r = luk * w / 2, p = [[a, y - m], [b, y - m]]; if (!luk) p.push([b, y + h + m], [a, y + h + m]); else { const s = y + h - r, n = 10; for (let i = 0; i <= n; i++) { const t = i / n * Math.PI; p.push([u + Math.cos(t) * (w / 2 + m), s + Math.sin(t) * (r + m)]); } } return p; }
-  okno(u, y, w, h, { luk = 0, o = 0, op = 0.42, opK = '#f1ece0', wyst = 0.22, rama = '#f3f1ea', nad = 0, nadK = opK, parapet = 1, krzyz = 1, typ, drzwi, gl = 0.38 } = {}) {
+  okno(u, y, w, h, { luk = 0, o = 0, op = 0.42, opK = '#f1ece0', wyst = 0.22, rama = '#f3f1ea', nad = 0, nadK = opK, parapet = 1, krzyz = 1, typ, drzwi, gl = 0.38, lekko } = {}) {
     const S = this.ksztalt(u, y, w, h, luk), n = S.length, G = o - gl; this.okna.push({ u, y: y + h / 2, S, o }); typ ??= [0, 2, 3, 1, 0, 2, 0, 3][this.n++ % 8];
     S.forEach((a, i) => { const b = S[(i + 1) % n]; this.quad(this.M, [a[0], a[1], o], [b[0], b[1], o], [b[0], b[1], G], [a[0], a[1], G], opK); }); // ościeże
     if (op) { const Q = this.ksztalt(u, y, w, h, luk, op), W = o + wyst; for (let i = 1; i < n; i++) { const j = (i + 1) % n; if (j === 0 && 0) continue; const [a, b, c, d] = [S[i], S[j], Q[j], Q[i]]; this.quad(this.M, [d[0], d[1], W], [c[0], c[1], W], [b[0], b[1], W], [a[0], a[1], W], opK); this.quad(this.M, [d[0], d[1], o], [c[0], c[1], o], [c[0], c[1], W], [d[0], d[1], W], opK); this.quad(this.M, [a[0], a[1], W], [b[0], b[1], W], [b[0], b[1], o], [a[0], a[1], o], opK); } }
     if (drzwi) { this.prism(S, G, drzwi, G - 0.02); for (const e of [-1, 1]) for (const [a, b] of [[0.08, 0.36], [0.42, 0.78]]) this.box(u + e * w / 4 - w * 0.17, u + e * w / 4 + w * 0.17, y + h * a, y + h * b, G + 0.08, drzwi, G); this.box(u - 0.05, u + 0.05, y, y + h * 0.82, G + 0.12, '#1c1512', G); }
-    else { const cu = (typ % 4) / 4, cv = 1 - ((typ >> 2) + 1) / 2, U = p => [cu + (0.012 + 0.976 * (p[0] - u + w / 2) / w) / 4, cv + (0.012 + 0.976 * (p[1] - y) / h) / 2]; for (let i = 1; i + 1 < n; i++) this.tri('szyba', [...S[0], G], [...S[i], G], [...S[i + 1], G], '#fff', [...U(S[0]), ...U(S[i]), ...U(S[i + 1])]);
-      const t = Math.min(0.13, w * 0.05), F = G + 0.12, r = luk * w / 2, top = y + h - (luk ? r * 0.15 : 0); this.box(u - w / 2, u - w / 2 + t, y, y + h - r, F, rama, G); this.box(u + w / 2 - t, u + w / 2, y, y + h - r, F, rama, G); this.box(u - w / 2, u + w / 2, y, y + t * 1.3, F, rama, G); if (!luk) this.box(u - w / 2, u + w / 2, y + h - t, y + h, F, rama, G);
-      const pion = krzyz === 1 ? [0] : krzyz ? Array.from({ length: krzyz - 1 }, (_, i) => (i + 1) / krzyz - 0.5) : []; for (const e of pion) this.box(u + e * w - t * 0.6, u + e * w + t * 0.6, y, top - Math.abs(e) * r, F, rama, G); if (krzyz) this.box(u - w / 2, u + w / 2, y + (luk ? h - r : h * 0.68) - t * 0.7, y + (luk ? h - r : h * 0.68) + t * 0.7, F, rama, G); }
+    else { const rm = lekko ? (a, b, c, d, e, q) => this.quad(this.M, [a, c, e], [b, c, e], [b, d, e], [a, d, e], q) : (...q) => this.box(...q); /* lekka rama: same płaskie listwy */ const cu = (typ % 4) / 4, cv = 1 - ((typ >> 2) + 1) / 2, U = p => [cu + (0.012 + 0.976 * (p[0] - u + w / 2) / w) / 4, cv + (0.012 + 0.976 * (p[1] - y) / h) / 2]; for (let i = 1; i + 1 < n; i++) this.tri('szyba', [...S[0], G], [...S[i], G], [...S[i + 1], G], '#fff', [...U(S[0]), ...U(S[i]), ...U(S[i + 1])]);
+      const t = Math.min(0.13, w * 0.05), F = G + 0.12, r = luk * w / 2, top = y + h - (luk ? r * 0.15 : 0); rm(u - w / 2, u - w / 2 + t, y, y + h - r, F, rama, G); rm(u + w / 2 - t, u + w / 2, y, y + h - r, F, rama, G); rm(u - w / 2, u + w / 2, y, y + t * 1.3, F, rama, G); if (!luk) rm(u - w / 2, u + w / 2, y + h - t, y + h, F, rama, G);
+      const pion = krzyz === 1 ? [0] : krzyz ? Array.from({ length: krzyz - 1 }, (_, i) => (i + 1) / krzyz - 0.5) : []; for (const e of pion) rm(u + e * w - t * 0.6, u + e * w + t * 0.6, y, top - Math.abs(e) * r, F, rama, G); if (krzyz) rm(u - w / 2, u + w / 2, y + (luk ? h - r : h * 0.68) - t * 0.7, y + (luk ? h - r : h * 0.68) + t * 0.7, F, rama, G); }
     if (parapet && !drzwi) this.box(u - w / 2 - op - 0.12, u + w / 2 + op + 0.12, y - 0.42, y - 0.08, o + wyst + 0.22, opK, o);
     if (nad) { const e = op + 0.25, y1 = y + h + op + 0.35, W = o + wyst + 0.35, a = u - w / 2 - e, b = u + w / 2 + e; this.box(a, b, y1, y1 + 0.3, W, nadK, o); if (nad === 2) this.prism([[a, y1 + 0.3], [b, y1 + 0.3], [u, y1 + 0.3 + w * 0.36]], W - 0.05, nadK, o); if (nad === 3) { const q = [[a, y1 + 0.3], [b, y1 + 0.3]]; for (let i = 1; i < 8; i++) { const t = i / 8 * Math.PI; q.push([u + Math.cos(t) * (b - a) / 2, y1 + 0.3 + Math.sin(t) * w * 0.3]); } this.prism(q, W - 0.05, nadK, o); } for (const s of [a + 0.05, b - 0.35]) this.box(s, s + 0.3, y1 - 0.75, y1, W - 0.15, nadK, o); if (nad === 4) for (let i = -2; i <= 2; i++) this.walec(u + i * w * 0.18, o + 0.2, 0.05, 0.22, y1 + 0.3, y1 + 0.9 - Math.abs(i) * 0.12, nadK, 6); }
   }
@@ -161,14 +163,14 @@ const DOMY = {
   z1(m, L, H) { const w = '#fbf4dc', U = os(4, 0.7, L - 0.7); m.mur(0, 8.6, '#d3b970'); m.mur(8.6, H, '#ecd68e'); m.witryna([U[0], U[2], U[3]], 1, 3, 5.4); m.okno(U[1], 0.05, 2.6, 6.4, { drzwi: '#4a2f20', opK: w }); m.szyld('katarynka', U[3] - 1.4, 7.1, 6, 1); m.gzyms(8.5, 0.6, w); m.rzad(U, 10.4, 2.2, 5, { opK: w, nad: 1 }); m.rzad(U, 18.4, 2.2, 4.4, { opK: w }); m.gzyms(H - 1.4, 1.2, w, { h: 1.4, kons: 1.2 }); },
   z1bok(m, L, H) { const w = '#fbf4dc', U = os(10, 0.7, L - 0.7); m.mur(0, 8.6, '#d3b970'); m.mur(8.6, H, '#ecd68e'); m.rzad(U, 1.6, 2.4, 5, i => i % 4 === 1 ? { typ: 4, parapet: 0 } : { opK: w }); m.gzyms(8.5, 0.6, w); m.rzad(U, 10.4, 2.2, 5, { opK: w, nad: 1 }); m.rzad(U, 18.4, 2.2, 4.4, { opK: w }); m.gzyms(H - 1.4, 1.2, w, { h: 1.4, kons: 1.2 }); },
 };
-DOMY.n9bok = DOMY.n9; Object.assign(DOMY, DOMY_BLANKI, DOMY_RONDA, DOMY_CIESZK);
+DOMY.n9bok = DOMY.n9; Object.assign(DOMY, DOMY_BLANKI, DOMY_RONDA, DOMY_CIESZK, { blok });
 export const NAZWY_DOMOW = Object.keys(DOMY);
 
 /** Dokłada do kafla elewacje znalezione przy budowie domów (fronty: Map front → [poziom gruntu, znak domu]), latarnie, studzienkę i pomnik. */
 export function* rynekTile(t, root, cx, cz, wsp, fronty, { many, mat4, clear, props }) {
-  if (!/^((-1|0)_(-1|0)|1_-1)$/.test(t.key) && !KAFLE_CIESZK.has(t.key)) return;
+  if (!/^((-1|0)_(-1|0)|1_-1)$/.test(t.key) && !KAFLE_CIESZK.has(t.key) && !fronty.size) return;
   const kit = wsp.rynek, krata = wsp.det.krata, m = new Murarz(cx, cz);
-  const domy = {}; for (const [f, [base, dom]] of fronty) { const od = Object.fromEntries(Object.entries(m.k).map(([k, q]) => [k, q.v.length / 9])); DOMY[f.s](m.stan(f, base), f.L, f.h); m.koniec(); for (const [k, q] of Object.entries(m.k)) (domy[k] ??= []).push([dom, od[k] ?? 0, q.v.length / 9]); // które trójkąty runą razem z domem
+  const domy = {}; for (const [f, [base, dom]] of fronty) { const od = Object.fromEntries(Object.entries(m.k).map(([k, q]) => [k, q.v.length / 9])); DOMY[f.s](m.stan(f, base), f.L, f.h, f); m.koniec(); for (const [k, q] of Object.entries(m.k)) (domy[k] ??= []).push([dom, od[k] ?? 0, q.v.length / 9]); // które trójkąty runą razem z domem
     yield; }
   const siatka = (q, mat, cast, d) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(q.v, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(q.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(q.uv, 2)); if (mat.vertexColors) g.setAttribute('color', new THREE.Float32BufferAttribute(q.c, 3)); const o = new THREE.Mesh(g, mat); o.userData.domy = d ?? []; o.castShadow = cast; o.receiveShadow = true; root.add(o); };
   const tu = p => Math.floor(p[0] / TILE) === t.tx && Math.floor(p[1] / TILE) === t.tz && clear(p[0], p[1]);

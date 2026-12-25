@@ -1,6 +1,7 @@
 // Stary Rynek: które ściany dostają własne elewacje, płyta rynku i latarnie. Obrysy z OpenStreetMap, wysokości z GUGiK, w jednostkach gry (1 m = 2).
 import { FRONTY_BLANKI, poprawBlanki } from './blanki-dane.js';
 import { FRONTY_CIESZK, dachyCieszk, naCieszk } from './cieszkowskiego.js';
+import { przyBloku, znajdzBloki } from './bloki.js';
 import { FRONTY_RONDA, naRondzie, poprawDomyRonda, przyBanku, resztaRonda } from './rondo-domy.js';
 /** [wygląd, lewy i prawy koniec ściany widzianej z zewnątrz, wysokość, kolor muru pod spodem]. */
 export const FRONTY = [
@@ -21,7 +22,7 @@ export const srodkiFrontow = (ax, az, bx, bz) => frontSciany(ax, az, bx, bz) ? F
 export function wystaje(ax, az, bx, bz) { for (const f of FRONTY) { const u = (x, z) => (x - f.ax) * f.rx + (z - f.az) * f.rz, o = (x, z) => (x - f.ax) * f.nx + (z - f.az) * f.nz, a = u(ax, az), b = u(bx, bz), A = o(ax, az), B = o(bx, bz); if (Math.abs(b - a) < 0.2 || Math.max(a, b) < 0.2 || Math.min(a, b) > f.L - 0.2 || Math.max(Math.abs(A), Math.abs(B)) > 6) continue; for (const e of [a, b]) { const t = (Math.max(0, Math.min(f.L, e)) - a) / (b - a), v = A + (B - A) * t; if (v < 2) f.odstep = Math.max(f.odstep ?? 0.45, v + 0.45); } } }
 
 /** Punkt tuż przed elewacją domu przy Rondzie Jagiellonów. */
-export const przyRondzie = (x, z) => (naRondzie(x, z) || naCieszk(x, z)) && FRONTY.some(f => { const u = (x - f.ax) * f.rx + (z - f.az) * f.rz, o = (x - f.ax) * f.nx + (z - f.az) * f.nz; return u > -1 && u < f.L + 1 && Math.abs(o) < 1.6; });
+export const przyRondzie = (x, z) => przyBloku(x, z) || (naRondzie(x, z) || naCieszk(x, z)) && FRONTY.some(f => { const u = (x - f.ax) * f.rx + (z - f.az) * f.rz, o = (x - f.ax) * f.nx + (z - f.az) * f.nz; return u > -1 && u < f.L + 1 && Math.abs(o) < 1.6; });
 
 /** Cała płyta rynku i jej jaśniejszy środek z dużych płyt. */
 export const PLYTA = [-46, -39, -15, -29, 29, -16, 46, -11, 66.4, -6, 88, -2, 115, 4.5, 120, 21.6, 99.6, 99.8, 86.4, 150.6, 72, 159, -68, 117, -81, 113, -84, 74, -61, -42];
@@ -42,7 +43,7 @@ export const STUDZIENKA = [37.9, 134.9], POMNIK = [-62.9, -18.3], KAMIEN = [-38.
 
 /** Poprawia dane kafla przy wczytywaniu: własne latarnie zamiast umownych i stromy szczyt kamienicy nr 14. */
 export function poprawRynek(t) {
-  poprawDomyRonda(t); dachyCieszk(t);
+  poprawDomyRonda(t); dachyCieszk(t); znajdzBloki(t);
   if (!/^(-1|0)_(-1|0)$/.test(t.key)) return []; const moje = p => Math.floor(p[0] / 1000) === t.tx && Math.floor(p[1] / 1000) === t.tz;
   t.asphalt = t.asphalt.filter(p => { let x = 0, z = 0; const r = p[0], n = r.length / 2; for (let i = 0; i < r.length; i += 2) { x += r[i] / n; z += r[i + 1] / n; } return !naRynku(x, z); }); t.trees = t.trees.filter(p => !naRynku(p[0], p[1])); for (const p of DONICE) if (moje(p)) t.trees.push([p[0], p[1], 0.42, 1]);
   t.lamps = t.lamps.filter(p => !naRynku(p[0], p[1])); for (const p of LATARNIE) if (moje(p)) t.lamps.push(Object.assign([p[0], p[1], p[2], 0], { retro: true }));
