@@ -187,3 +187,9 @@ export function naklejka(kind, x0, x1, y0, y1) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); out.push({ geo: g, e, drzwi: k === 1 }); }
   return out;
 }
+/** Pasek naklejony dookoła kabiny między wysokościami t0 i t1 (0 dół szyb, 1 środek dachu). */
+export function opaska(kind, t0, t1, n = 48) {
+  const F = form(NADWOZIA[kind]), v = [], idx = []; for (const e of [1, -1]) { const b = v.length / 3; for (let i = 0; i <= n; i++) for (const t of [t0, (t0 + t1) / 2, t1]) { const p = F.cab(i / n, t), a = F.cab(Math.min(1, i / n + 0.004), t), c = F.cab(Math.max(0, i / n - 0.004), t), N = new THREE.Vector3(a[2] - c[2], 0, c[0] - a[0]).normalize(), z = N.x * (p[0] - F.cab(0.5, t)[0]) + N.z * p[2] < 0 ? -1 : 1; v.push(p[0] + N.x * 0.02 * z, p[1] + 0.012, e * (p[2] + N.z * 0.02 * z)); }
+    for (let i = 0; i < n; i++) for (const j of [0, 1]) { const p = b + i * 3 + j; idx.push(p, p + 3, p + 1, p + 1, p + 3, p + 4); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
