@@ -22,11 +22,12 @@ export const BRZMIENIA = {
   ciezarowka: { cyl: 6, sila: [1, 0.92, 1.05], rura: 0.44, stuk: 1.7, jalowe: 560, max: 2500, turbo: 1.2, glos: 1.15 },
   traktor: { cyl: 3, sila: [1, 0.75, 0.9], rura: 0.38, szorst: 1.9, stuk: 2.2, jalowe: 480, max: 2100, glos: 1.15 },
   zabawka: { typ: 'prad', ton: 760, max: 16000, jalowe: 0, chrop: 1, glos: 0.5 },
-  smiglo: { typ: 'smiglo', ton: 118, jalowe: 1100, max: 2700 },
+  dwojka: { cyl: 2, sila: [1, 0.82], rura: 1.05, szorst: 1.5, jalowe: 850, max: 5400, glos: 0.9 },
+  rajdowy: { cyl: 4, rytm: [1.2, 0.8], sila: [1, 0.78, 1.1, 0.85], rura: 0.8, szorst: 1.3, jalowe: 1100, max: 7400, turbo: 1.4, strzal: 1.2, glos: 1.08 },
   dron: { typ: 'dron', ton: 205, jalowe: 3800, max: 8200, glos: 0.6 },
   serwo: { typ: 'prad', ton: 150, jalowe: 900, max: 7000, chrop: 1.6, glos: 0.6 },
 };
-const AUTO = { szybkie: 'v12', robot: 'turbo4', sport: 'bokser', muscle: 'v8', monster: 'potwor', pickup: 'v6', dostawczak: 'dostawczy', rc: 'zabawka', bolid: 'f1', policja: 'turbo4', sedan: 'czworka', hatchback: 'trojka', suv: 'diesel', kombi: 'diesel', taxi: 'diesel', karetka: 'dostawczy', straz: 'ciezarowka', traktor: 'traktor', dron: 'dron' };
+const AUTO = { szybkie: 'v12', robot: 'turbo4', sport: 'bokser', muscle: 'v8', monster: 'potwor', pickup: 'v6', dostawczak: 'dostawczy', rc: 'zabawka', bolid: 'f1', policja: 'turbo4', sedan: 'czworka', hatchback: 'trojka', suv: 'diesel', kombi: 'diesel', taxi: 'diesel', karetka: 'dostawczy', straz: 'ciezarowka', traktor: 'traktor', maluch: 'dwojka', terenowka: 'diesel', rajdowka: 'rajdowy', dron: 'dron' };
 export const brzmienie = (auto, robot = false) => (robot ? 'serwo' : AUTO[auto] ?? 'czworka');
 /** Zapłony na sekundę przy podanych obrotach. */
 export const zaplony = (b, rpm) => rpm * b.cyl / 120;

@@ -78,14 +78,14 @@ test('ściana na granicy kafli zatrzymuje auto', async () => { // ratusz leży w
 /* ---------- nowe: drift, skocznia, latanie, ulice, płoty ---------- */
 const solo = async (la, lo, spec) => { const [x, z] = place(la, lo); await around(x, z); const s = street(x, z), w = createWorld(FREE, Infinity, seeded(5)); w.cars.push(createCar(FREE, 0, null, s)); w.cars[0].spec = spec; return w; };
 test('drift: przycisk na telefonie sam trzyma gaz i zrywa tył przy lekkim skręcie', async () => {
-  const { AUTA } = await import('../js/auta.js'), w = createWorld(FREE, Infinity, seeded(1)); w.cars.push(createCar(FREE, 0, null, { x: 0.5, z: 0.5, a: 0 })); const c = w.cars[0]; c.spec = AUTA[0].spec; c.vx = 45; const v = 45; let slip = 0, dl = 0;
+  const { AUTA } = await import('../js/auta.js'), w = createWorld(FREE, Infinity, seeded(1)); w.cars.push(createCar(FREE, 0, null, { x: 0.5, z: 0.5, a: 0 })); const c = w.cars[0]; c.spec = AUTA.find(a => a.id === 'szybkie').spec; c.vx = 45; const v = 45; let slip = 0, dl = 0;
   drive(w, { drift: true }, 0.3); assert.ok(c.speed > v * 0.9 && !c.drift, 'na wprost przycisk nie hamuje');
   drive(w, { drift: true, steer: 0.35 }, 0.9, q => { slip = Math.max(slip, q.slip); dl = Math.max(dl, q.drift); });
   assert.ok(dl > 0.4, `drift trwał ${dl}`); assert.ok(slip > 3, `poślizg ${slip}`); assert.ok(c.speed > v * 0.5, `prędkość ${c.speed} z ${v}`);
 });
 
 test('drift: skręt z gazem i hamulcem ustawia auto bokiem i nie zatrzymuje go', async () => {
-  const { AUTA } = await import('../js/auta.js'), w = createWorld(FREE, Infinity, seeded(1)); w.cars.push(createCar(FREE, 0, null, { x: 0.5, z: 0.5, a: 0 })); const c = w.cars[0]; c.spec = AUTA[0].spec; c.vx = 55;
+  const { AUTA } = await import('../js/auta.js'), w = createWorld(FREE, Infinity, seeded(1)); w.cars.push(createCar(FREE, 0, null, { x: 0.5, z: 0.5, a: 0 })); const c = w.cars[0]; c.spec = AUTA.find(a => a.id === 'szybkie').spec; c.vx = 55;
   let slip = 0; drive(w, { gas: true, brake: true, steer: 0.8 }, 0.4, q => { slip = Math.max(slip, q.slip); }); drive(w, { gas: true, steer: 0.8 }, 0.8, q => { slip = Math.max(slip, q.slip); });
   assert.ok(slip > 12, `poślizg ${slip}`); assert.ok(Math.hypot(c.vx, c.vz) > 28, `prędkość ${Math.hypot(c.vx, c.vz)}`);
 });
@@ -111,7 +111,7 @@ test('podwórka i cmentarze: przedmioty i groby stoją poza budynkami i jezdnią
 });
 test('ściany: rozpędzone auto nigdy nie kończy w budynku', async () => {
   const { AUTA } = await import('../js/auta.js'), { inBuilding, roof } = await import('../js/miasto.js'), [x, z] = place(53.1219, 18.0002); await around(x, z); const r = seeded(9); let runs = 0;
-  for (let k = 0; k < 60; k++) { const s = street(x + (r() - 0.5) * 500, z + (r() - 0.5) * 500); if (!s || inBuilding(s.x, s.z)) continue; runs++; const w = createWorld(FREE, Infinity, seeded(k)); w.cars.push(createCar(FREE, 0, null, { ...s, a: r() * 6.28 })); const c = w.cars[0]; c.spec = AUTA[0].spec; c.vx = Math.cos(c.a) * 130; c.vz = Math.sin(c.a) * 130;
+  for (let k = 0; k < 60; k++) { const s = street(x + (r() - 0.5) * 500, z + (r() - 0.5) * 500); if (!s || inBuilding(s.x, s.z)) continue; runs++; const w = createWorld(FREE, Infinity, seeded(k)); w.cars.push(createCar(FREE, 0, null, { ...s, a: r() * 6.28 })); const c = w.cars[0]; c.spec = AUTA.find(a => a.id === 'szybkie').spec; c.vx = Math.cos(c.a) * 130; c.vz = Math.sin(c.a) * 130;
     drive(w, { gas: true, steer: r() - 0.5 }, 2.5, q => { if (inBuilding(q.x, q.z)) assert.ok(q.y > roof(q.x, q.z) - 1.7, `w ścianie ${q.x},${q.z}`); }); }
   assert.ok(runs > 30);
 });
