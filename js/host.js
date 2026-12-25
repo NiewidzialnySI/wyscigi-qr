@@ -1022,6 +1022,7 @@ function frame(now) {
   const cams = views.length && !debugCam ? views.map(p => chase(p, p.racer.pos, dt)) : [cinematic(clock)];
   view.render(stage.scene, cams, stage.world.theme.exposure, (i, h) => {
     stage.world.focus(cams[i]); const pod = stage.world.zanurz(cams[i]); if (!i) audio.podWoda(pod); stage.parts.mat.uniforms.h.value = h;
+    if (TELEFON) for (const m of [...racers.map(r => r.model), ...[...modele.values()].map(q => q.model)]) if (cams[i].position.distanceTo(m.root.position) > stage.scene.fog.far) m.root.visible = false; // całe we mgle
     racers.forEach(r => { r.model.label.visible = (r.player !== views[i] || !views.length) && cams[i].position.distanceTo(r.model.root.position) > 13 && !r.car.kamuf && !(!pod && schowane(r.car)) && !chow.ukryty(views[i], r.car); }); for (const [id, m] of modele) { const g = ekipa.goscie.get(id); if (g) m.model.label.visible = !g.car.kamuf && (pod || !schowane(g.car)) && !chow.ukryty(views[i], g.car); } // własnego imienia nad autem nie potrzeba
   });
   if (views.length) { drawHud(list); if (!sim.track.free) drawMap(); }
