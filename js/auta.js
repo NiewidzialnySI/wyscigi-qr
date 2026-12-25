@@ -10,7 +10,6 @@ export const AUTA = [
   { id: 'pickup', name: 'Pickup', kmh: 160, body: 'pickup', spec: s(160, 36, 50), mass: 1.7 },
   { id: 'dostawczak', name: 'Dostawczak', kmh: 140, body: 'van', spec: s(140, 28, 44), mass: 1.9 },
   { id: 'rc', name: 'RC', kmh: 100, spec: null },
-  { id: 'futuro', name: 'Futuro', kmh: 230, file: 'race-future', spec: s(230, 56, 70) },
   { id: 'bolid', name: 'Bolid', kmh: 210, file: 'race', spec: s(210, 54, 72) },
   { id: 'policja', name: 'Policja', kmh: 170, body: 'kombi', spec: s(170, 40, 56) },
   { id: 'sedan', name: 'Sedan', kmh: 160, body: 'sedan', spec: s(160, 38, 54) },

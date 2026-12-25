@@ -21,13 +21,12 @@ export const BRZMIENIA = {
   turbo4: { cyl: 4, sila: [1, 0.9, 1.05, 0.93], rura: 0.94, max: 6600, turbo: 1, strzal: 0.5 },
   ciezarowka: { cyl: 6, sila: [1, 0.92, 1.05], rura: 0.44, stuk: 1.7, jalowe: 560, max: 2500, turbo: 1.2, glos: 1.15 },
   traktor: { cyl: 3, sila: [1, 0.75, 0.9], rura: 0.38, szorst: 1.9, stuk: 2.2, jalowe: 480, max: 2100, glos: 1.15 },
-  elektryk: { typ: 'prad', ton: 420, max: 12000, jalowe: 0, glos: 0.55 },
   zabawka: { typ: 'prad', ton: 760, max: 16000, jalowe: 0, chrop: 1, glos: 0.5 },
   smiglo: { typ: 'smiglo', ton: 118, jalowe: 1100, max: 2700 },
   dron: { typ: 'dron', ton: 205, jalowe: 3800, max: 8200, glos: 0.6 },
   serwo: { typ: 'prad', ton: 150, jalowe: 900, max: 7000, chrop: 1.6, glos: 0.6 },
 };
-const AUTO = { szybkie: 'v12', robot: 'turbo4', sport: 'bokser', muscle: 'v8', monster: 'potwor', pickup: 'v6', dostawczak: 'dostawczy', rc: 'zabawka', futuro: 'elektryk', bolid: 'f1', policja: 'turbo4', sedan: 'czworka', hatchback: 'trojka', suv: 'diesel', kombi: 'diesel', taxi: 'diesel', karetka: 'dostawczy', straz: 'ciezarowka', traktor: 'traktor', dron: 'dron' };
+const AUTO = { szybkie: 'v12', robot: 'turbo4', sport: 'bokser', muscle: 'v8', monster: 'potwor', pickup: 'v6', dostawczak: 'dostawczy', rc: 'zabawka', bolid: 'f1', policja: 'turbo4', sedan: 'czworka', hatchback: 'trojka', suv: 'diesel', kombi: 'diesel', taxi: 'diesel', karetka: 'dostawczy', straz: 'ciezarowka', traktor: 'traktor', dron: 'dron' };
 export const brzmienie = (auto, robot = false) => (robot ? 'serwo' : AUTO[auto] ?? 'czworka');
 /** Zapłony na sekundę przy podanych obrotach. */
 export const zaplony = (b, rpm) => rpm * b.cyl / 120;
