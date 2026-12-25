@@ -165,5 +165,5 @@ Układ korytarzy i dziesięć zejść pochodzi z OpenStreetMap (`js/tunele.js`),
 
 ## Galerie, bary i detale budynków
 
-- `js/galerie.js`: Focus Mall, Zielone Arkady, Galeria Pomorska, CH Rondo, Galeria Fordon, Auchan, Rywal, Jedynak oraz wolno stojące McDonald's i KFC. Obrysy z OpenStreetMap, elewacje i wejścia narysowane w kodzie według zdjęć z Wikimedia Commons (zdjęcia nie są częścią gry). Nazwy i znaki należą do właścicieli.
+- `js/galerie.js`: Focus Mall, Zielone Arkady, Galeria Pomorska, CH Rondo, Galeria Fordon, Auchan, Rywal, Jedynak oraz wolno stojące McDonald's i KFC. Obrysy z OpenStreetMap, elewacje i wejścia narysowane w kodzie według zdjęć z Wikimedia Commons (zdjęcia nie są częścią gry). Galeria Drukarnia jest w `js/bloki.js`. Galeria Pomorska stoi na obrysie z mapy, bo pomiar lotniczy jest sprzed rozbudowy. Nazwy i znaki należą do właścicieli.
 - `js/detale.js`: balkony, rynny, wejścia do klatek, bramy hal i urządzenia na dachach. Rozmieszczenie jest umowne.
