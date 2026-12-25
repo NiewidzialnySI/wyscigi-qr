@@ -23,6 +23,7 @@ import { migacz } from './migacz.js';
 import { PORY, POGODY } from './warunki.js';
 import { licz, nowePunkty } from './punkty.js';
 import { grupa, nasluchuj } from './lacze.js';
+import { createGlos } from './glos.js';
 import { DROGOWE, MIJANIA, SWIATLA, nastepne } from './swiatla.js';
 import { createWspolny } from './wspolny.js';
 import { CHOWAJACY, RUNDY, STREFA, czytajDane, losuj } from './chowany.js';
@@ -567,7 +568,7 @@ function trail(r) {
 
 const ekipa = createEkipa(), modele = new Map(); // modele cudzych aut
 let wspolny = null, trzymaj = false, naStart = null, moje = [], nrMocy = 0; const moceInnych = new Map(), r2 = v => Math.round(v * 100) / 100; // wspólny wyścig oraz moce wysłane i odebrane
-let pokoj = null, pokojKod = '', pokojStan = '', wyslane = 0, doKogo = 0;
+let pokoj = null, pokojKod = '', pokojStan = '', wyslane = 0, doKogo = 0, rozmowa = null;
 const imieMoje = () => czysc($('imie').value, DL_NAZWY);
 const imieGracza = p => (p.local ? imieMoje() : '') || p.name;
 const teraz = () => performance.now() / 1000;
@@ -589,12 +590,12 @@ function zdejmijGosci() { for (const m of modele.values()) { m.model.root.remove
 let ludzieKlucz = '';
 function rysujPokoj() {
   $('pokojbez').hidden = !!pokojKod; $('pokojw').hidden = !pokojKod; $('pokojkod').textContent = serwer?.nazwa ?? pokojKod.toUpperCase(); $('pokojkod').classList.toggle('nazwa', !!serwer); $('pokojstan').textContent = pokojStan;
-  czatUi.stan(!!pokojKod, playing()); szybkie.czat.hidden = !pokojKod;
+  czatUi.stan(!!pokojKod, playing()); szybkie.czat.hidden = !pokojKod; szybkie.glos.hidden = !pokojKod;
   const osoby = pokojKod ? [[null, `${imieMoje() || 'Ty'} (ty)`], ...[...ekipa.ludzie].map(([id, p]) => [id, p.imie, czat.wyciszeni.has(id)])] : [], k = JSON.stringify(osoby); if (k === ludzieKlucz) return; ludzieKlucz = k;
   $('pokojludzie').replaceChildren(...osoby.map(([id, imie, cicho]) => { const li = el('li', '', imie); if (id) { const b = el('button', '', cicho ? 'Włącz czat' : 'Wycisz'); b.type = 'button'; b.setAttribute('aria-label', `${b.textContent}: ${imie}`); b.addEventListener('click', () => przelaczCisze(id)); li.append(b); } return li; }));
 }
 const doWszystkich = text => views.forEach(p => say(p, text, 3));
-const wchodzi = kto => { doWszystkich(`${kto} dołącza`); czatUi.system(`${kto} dołącza`); }, wychodzi = kto => { doWszystkich(`${kto} wychodzi`); czatUi.system(`${kto} wychodzi`); };
+const wchodzi = kto => { doWszystkich(`${kto} dołącza`); czatUi.system(`${kto} dołącza`); }, wychodzi = (kto, id) => { doWszystkich(`${kto} wychodzi`); czatUi.system(`${kto} wychodzi`); if (id) rozmowa?.rozlacz(id); };
 /** Adres strony wskazuje, gdzie gramy: odświeżenie i link wracają w to samo miejsce. */
 function adresGry(kod, srv) { const url = new URL(location.href); url.searchParams.delete('pokoj'); url.searchParams.delete('serwer'); if (srv) url.searchParams.set('serwer', srv.id); else if (kod) url.searchParams.set('pokoj', kod); history.replaceState(null, '', url); }
 /** Wchodzi do pokoju na kod albo na serwer `srv`: { id, nazwa, v, nowy }. */
@@ -604,12 +605,12 @@ async function wejdz(kod, srv = null) {
   if (srv && !playing() && (trackIx !== FREE_IX || wybranyChowany())) document.querySelector('[name=tryb][value=swobodna]').click(); // na serwerze zaczynamy od wspólnego miasta
   try {
     const g = await grupa(kod, m => { if (pokojKod !== kod) return; const kto = odebrane(m); if (kto) { wchodzi(kto); wyslane = 0; } }, ok => { if (pokojKod === kod) { pokojStan = !ok ? 'Brak połączenia, próbuję dalej…' : srv ? 'Jesteś na serwerze. Możesz ruszać.' : 'Wyślij znajomym link albo kod.'; rysujPokoj(); } });
-    if (pokojKod !== kod) { g.wyjdz(); return; } wspolny = createWspolny(g.id); pokoj = g; drawPanel();
+    if (pokojKod !== kod) { g.wyjdz(); return; } wspolny = createWspolny(g.id); pokoj = g; rozmowa = createGlos(g.id, (dokogo, sygnal) => pokoj?.wyslij({ rtc: { do: dokogo, ...sygnal } }), czat.wyciszeni); drawPanel();
   } catch (e) { console.warn(e); pokojKod = ''; serwer = null; pokojStan = ''; adresGry(); rysujPokoj(); $('pokojblad').textContent = 'Nie udało się połączyć w tej przeglądarce.'; }
 }
 async function wyjdzZPokoju() {
   const g = pokoj; if (serwer && g) oglos(ekipa.ludzie.size); try { delete sessionStorage.serwer; } catch { /* bez zapisu */ }
-  pokoj = wspolny = serwer = null; moceInnych.clear(); moje = []; czat = createCzat(); pokojKod = pokojStan = ''; ekipa.ludzie.clear(); ekipa.goscie.clear(); zdejmijGosci(); adresGry(); rysujPokoj(); await g?.wyjdz();
+  rozmowa?.zniszcz(); rozmowa = null; pokoj = wspolny = serwer = null; moceInnych.clear(); moje = []; czat = createCzat(); pokojKod = pokojStan = ''; ekipa.ludzie.clear(); ekipa.goscie.clear(); zdejmijGosci(); adresGry(); rysujPokoj(); await g?.wyjdz();
 }
 
 /* ---------- serwery i czat ---------- */
@@ -642,11 +643,18 @@ const serweryUi = makeSerwery({
   async sprawdz(s, haslo) { const { kod, v } = await kodSerwera(s.id, haslo); if (v !== s.v) return 'Złe hasło.'; await wejdz(kod, { id: s.id, nazwa: s.nazwa, v }); return ''; },
 });
 function przelaczCisze(id) {
-  const imie = ekipa.ludzie.get(id)?.imie ?? 'Gracz'; if (czat.wyciszeni.delete(id)) czatUi.system(`Znowu widać: ${imie}`); else { czat.wyciszeni.add(id); czatUi.wyciszono(id, imie); } rysujPokoj();
+  const imie = ekipa.ludzie.get(id)?.imie ?? 'Gracz'; let cicho;
+  if (czat.wyciszeni.delete(id)) { czatUi.system(`Znowu widać: ${imie}`); cicho = false; } else { czat.wyciszeni.add(id); czatUi.wyciszono(id, imie); cicho = true; }
+  rozmowa?.wycisz(id, cicho); rysujPokoj();
 }
 const czatUi = makeCzat({ wycisz: przelaczCisze, napisz(tekst) { if (!pokoj) return 'Jeszcze się łączę.'; const [t, why] = czat.napisz(tekst, teraz()); if (t) { czatUi.wiadomosc(imieMoje() || 'Ty', t); wyslane = 0; } return why; } });
 const otworzCzat = () => { if (!pokojKod) return; down.clear(); wiecej(false); czatUi.pokaz(true); };
 addEventListener('keydown', e => { if (e.code === 'KeyZ' && playing() && !typing(e) && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); otworzCzat(); } });
+addEventListener('keydown', e => { if (e.code === 'ControlLeft' && pokoj && playing() && !typing(e) && !e.repeat) { e.preventDefault(); gadaj(true); } });
+addEventListener('keyup', e => { if (e.code === 'ControlLeft') gadaj(false); });
+addEventListener('blur', () => gadaj(false));
+/** Naciśnij i mów: mikrofon gra tylko, gdy przycisk jest trzymany. */
+async function gadaj(wlacz) { if (!pokoj || !rozmowa) return; const ok = await rozmowa.mikrofon(wlacz); szybkie.glos?.classList.toggle('on', rozmowa.mowie); if (wlacz && !ok) $('pokojblad').textContent = 'Brak dostępu do mikrofonu.'; }
 /** Po wczytaniu gry: wraca na serwer sprzed odświeżenia albo wchodzi tam, dokąd prowadzi link. */
 async function wejdzZLinku() {
   const kod = czytajKod(zLinku.get('pokoj')), id = czytajId(zLinku.get('serwer')); if (kod) return wejdz(kod); if (!id) return;
@@ -657,9 +665,10 @@ async function wejdzZLinku() {
 /** Wiadomość z pokoju: kto gdzie jedzie, zaproszenie do wyścigu i użyte moce. */
 function odebrane(m) {
   if (!m || typeof m !== 'object') return null;
+  if (m.rtc && typeof m.id === 'string' && pokoj && m.rtc.do === pokoj.id) { rozmowa?.odbierz(m.id, m.rtc); return null; } // sygnalizacja czatu głosowego, bez znaczenia dla ekipy
   if (pokoj && teraz() - wszedl < 4 && !m.pa && Array.isArray(m.g) && ekipa.ludzie.size >= MAX_GOSCI && !ekipa.ludzie.has(m.id)) { wyjdzZPokoju(); $('pokojblad').textContent = 'Nie ma już miejsca, gra tu 9 osób.'; return null; } // lista bywa spóźniona o kilka sekund
-  { const byl = m.pa && ekipa.ludzie.get(m.id)?.imie; if (byl) wychodzi(byl); }
-  const tu = m.tor === undefined || m.tor === mojTor(); const kto = ekipa.przyjmij(tu ? m : { ...m, g: Array.isArray(m.g) ? [] : null }, teraz()), p = ekipa.ludzie.get(m.id); if (!p || !wspolny) { if (m.pa && !p) czat.zapomnij(m.id); return kto; }
+  { const byl = m.pa && ekipa.ludzie.get(m.id)?.imie; if (byl) wychodzi(byl, m.id); }
+  const tu = m.tor === undefined || m.tor === mojTor(); const kto = ekipa.przyjmij(tu ? m : { ...m, g: Array.isArray(m.g) ? [] : null }, teraz()), p = ekipa.ludzie.get(m.id); if (kto) rozmowa?.polacz(m.id); if (!p || !wspolny) { if (m.pa && !p) czat.zapomnij(m.id); return kto; }
   for (const t of czat.odbierz(m.id, m.cz, teraz())) { czatUi.wiadomosc(p.imie, t, m.id); audio.sfx.klik(); }
   if (wspolny.odbierz(m.id, m, teraz(), !playing()) === 'nowy') przyjmijWyscig(wspolny.stan(), p.imie).catch(e => console.warn(e)); else if (Array.isArray(m.w) && m.w[3] === -1 && playing() && sim.track.free && p.wola !== m.w[0]) { p.wola = m.w[0]; doWszystkich(`${p.imie} zaczyna ${m.w[1] === 'chowany' ? 'Chowanego' : 'wyścig'}. Zakończ jazdę, żeby dołączyć`); }
   if (tu && phase === 'race' && m.h) chow.odbierz(m.id, m);
@@ -670,7 +679,7 @@ function pokojWyslij(t) {
   const jade = playing() || (phase === 'results' && (!!wspolny?.stan() || !!chow.stan())), jadacy = jade ? jadacyTu() : []; wyslane = t; moje = moje.filter(q => q.do > t);
   pokoj.wyslij({ imie: imieMoje(), tor: mojTor(), ...(playing() && sim.track.free ? { zaj: 1 } : {}), g: jadacy.map(r => spakuj(r.player ? imieGracza(r.player) : r.name, r.player?.auto ?? r.auto, r.car, !!r.player?.input.brake)), ...chow.wiadomosc(), ...(sim.track.free ? {} : { p: jadacy.map(r => [r2(r.car.progress), r.car.finish === null ? -1 : r2(r.car.finish)]) }), ...(moje.length ? { u: moje.map(q => q.t) } : {}), ...wspolny.wiadomosc(t), ...czat.wiadomosc(t) });
 }
-setInterval(() => { const t = teraz(); if (pokoj && (document.hidden || !ready) && t - wyslane > 1) { pokojWyslij(t); ekipa.sprzataj(t).forEach(wychodzi); } }, 1000); // karta w tle i wczytująca trasę dalej jest w pokoju
+setInterval(() => { const t = teraz(); if (pokoj && (document.hidden || !ready) && t - wyslane > 1) { pokojWyslij(t); ekipa.sprzataj(t).forEach(([id, imie]) => wychodzi(imie, id)); } }, 1000); // karta w tle i wczytująca trasę dalej jest w pokoju
 /** Silniki dwóch najbliższych cudzych aut: słychać je tym ciszej, im dalej jadą. */
 function slychac() {
   const ja = views[0]?.racer?.car, gra = ja && playing(), L = !gra ? [] : [...racers.filter(r => !r.player).map(r => [r.car, r.auto]), ...(pokoj ? [...ekipa.goscie.values()].filter(g => g.color).map(g => [g.car, g.auto]) : [])].map(([c, a]) => [Math.hypot(c.x - ja.x, c.z - ja.z), c, a]).filter(q => q[0] < 90 && !(chow.trwa() && chow.ukryty(views[0], q[1]))).sort((a, b) => a[0] - b[0]);
@@ -681,7 +690,7 @@ function pokojKlatka(dt) {
   if (!pokoj) return; const t = teraz(), w = wspolny.stan(), wolni = [...ekipa.ludzie].filter(([, p]) => !p.zajety).map(([id]) => id), jade = sim.track.free ? phase === 'race' : !!w?.ruszyl;
   { const k = wspolny.krok(t, wolni); if (typeof k === 'number') { naStart = { od: t, za: k, okr: w.okr, tor: w.tor, dane: w.dane, nr: w.nr }; pokojStan = 'Gra trwa.'; } else if (k === 'koniec') { pokojStan = 'Start odwołany.'; drawPanel(); } else if (w && !w.ruszyl) { const cz = wspolny.czekamyNa(wolni).map(id => ekipa.ludzie.get(id)?.imie); pokojStan = cz.length && w.kto === pokoj.id ? `Czekam, aż wczytają trasę: ${cz.join(', ')}` : 'Zaraz ruszamy…'; } }
   if (t - wyslane > (jade ? 0.1 : w ? 0.3 : 1)) pokojWyslij(t);
-  ekipa.sprzataj(t).forEach(wychodzi);
+  ekipa.sprzataj(t).forEach(([id, imie]) => wychodzi(imie, id));
   ekipa.krok(dt, t);
   for (const [k, m] of modele) if (!jade || !ekipa.goscie.has(k)) { m.model.root.removeFromParent(); m.model.dispose(); modele.delete(k); }
   if (!jade) return;
@@ -812,7 +821,7 @@ let hintEnd = 0;
 /** Pasek z klawiszami: sam znika po kilkunastu sekundach; H albo przycisk pokazuje go na stałe. */
 function hint(on, stay = false) {
   const b = $('hint'), keys = views.filter(p => p.keys !== undefined); clearTimeout(hintEnd); b.hidden = !on || (!keys.length && !stay); if (b.hidden) return;
-  const two = keys.length > 1, free = sim.track.free, list = chow.trwa() ? [['WASD', 'jazda'], ['Spacja', 'moc'], ['F', 'strzał szukającego'], ['C', 'zmień pojazd'], ['R', 'robot albo auto'], ['mysz', 'celowanie robota'], ['M', 'mapa ze śladami'], ['V', 'kabina'], ...(pokojKod ? [['Z', 'czat']] : []), ['U', 'menu']] : [[two ? 'WASD / strzałki' : 'WASD', 'jazda'], ...(free ? [['1–6', 'biegi'], ['0', 'automat'], ['J', 'trasa'], ['K', 'auto jedzie samo'], ['B', 'garaż']] : []), [two ? 'Spacja / Enter' : 'Spacja', free ? 'turbo, drugi raz: skok, w locie: skrzydła' : 'moc'], ['skręt + gaz + hamulec', free ? 'drift, na postoju: palenie gumy' : 'drift'], ...(free ? [['C', 'auto'], ['Q / E', 'kierunkowskazy'], ['X', 'awaryjne'], ['L', 'światła'], ['I', 'LED-y'], ['Y', 'klakson'], ['O', 'drzwi'], ['V', 'kabina'], ['R', 'robot albo auto'], ['F / G', 'cios i laser, w aucie Robota pięść i kamuflaż'], ['P', 'pogoda'], ['N', 'pora dnia'], ['T', 'adres'], ['M', 'mapa'], ...(pokojKod ? [['Z', 'czat']] : []), ['U', 'menu']] : [['V', 'kabina'], ['L', 'światła'], ['Q / E', 'kierunkowskazy'], ['Y', 'klakson'], ['P', 'pogoda']])];
+  const two = keys.length > 1, free = sim.track.free, list = chow.trwa() ? [['WASD', 'jazda'], ['Spacja', 'moc'], ['F', 'strzał szukającego'], ['C', 'zmień pojazd'], ['R', 'robot albo auto'], ['mysz', 'celowanie robota'], ['M', 'mapa ze śladami'], ['V', 'kabina'], ...(pokojKod ? [['Z', 'czat'], ['Ctrl (trzymaj)', 'mów na głos']] : []), ['U', 'menu']] : [[two ? 'WASD / strzałki' : 'WASD', 'jazda'], ...(free ? [['1–6', 'biegi'], ['0', 'automat'], ['J', 'trasa'], ['K', 'auto jedzie samo'], ['B', 'garaż']] : []), [two ? 'Spacja / Enter' : 'Spacja', free ? 'turbo, drugi raz: skok, w locie: skrzydła' : 'moc'], ['skręt + gaz + hamulec', free ? 'drift, na postoju: palenie gumy' : 'drift'], ...(free ? [['C', 'auto'], ['Q / E', 'kierunkowskazy'], ['X', 'awaryjne'], ['L', 'światła'], ['I', 'LED-y'], ['Y', 'klakson'], ['O', 'drzwi'], ['V', 'kabina'], ['R', 'robot albo auto'], ['F / G', 'cios i laser, w aucie Robota pięść i kamuflaż'], ['P', 'pogoda'], ['N', 'pora dnia'], ['T', 'adres'], ['M', 'mapa'], ...(pokojKod ? [['Z', 'czat'], ['Ctrl (trzymaj)', 'mów na głos']] : []), ['U', 'menu']] : [['V', 'kabina'], ['L', 'światła'], ['Q / E', 'kierunkowskazy'], ['Y', 'klakson'], ['P', 'pogoda']])];
   const KROTKO = new Set(['jazda', 'biegi', 'trasa', 'auto jedzie samo', 'garaż', 'kabina', 'mapa', 'czat', 'menu', 'moc', 'drift', 'turbo, drugi raz: skok, w locie: skrzydła']); if (!stay && !chow.trwa()) { list.splice(0, list.length, ...list.filter(q => KROTKO.has(q[1])), ['H', 'wszystkie']); }
   b.replaceChildren(...list.map(([k, t]) => { const s = el('span', ''); s.append(el('kbd', '', k), t); return s; })); if (!stay) hintEnd = setTimeout(() => { b.hidden = true; }, 14000);
 }
@@ -908,9 +917,9 @@ for (const [min, nazwa] of Object.entries(RUNDY)) { const l = el('label', ''), i
 for (const [k, lista] of [['pogoda', POGODY], ['pora', PORY]]) for (const [id, v] of Object.entries(lista)) { const l = el('label', ''), inp = document.createElement('input'); Object.assign(inp, { type: 'radio', name: k, value: id }); inp.addEventListener('change', () => ustawAure({ [k]: id })); l.append(inp, el('span', '', v.name ?? v)); $(k).append(l); }
 // Panel wszystkich funkcji: na komputerze pod „Menu”, na telefonie razem z szybkimi przyciskami
 const wykonaj = k => {
-  const p = ja() ?? views[0]; if (k === 'garaz') garaz.pokaz(true); else if (k === 'trasa') otworzTrase(); else if (k === 'ulica') openUlica(); else if (k === 'mapa') showPlan(); else if (k === 'menu') wiecej(true); else if (k === 'czat') otworzCzat(); else if (k === 'dzwiek') $('sound').click(); else if (k === 'koniec') { wiecej(false); $('quit').click(); } else sprzet(p, k);
+  const p = ja() ?? views[0]; if (k === 'garaz') garaz.pokaz(true); else if (k === 'trasa') otworzTrase(); else if (k === 'ulica') openUlica(); else if (k === 'mapa') showPlan(); else if (k === 'menu') wiecej(true); else if (k === 'czat') otworzCzat(); else if (k === 'glosStart') gadaj(true); else if (k === 'glosStop') gadaj(false); else if (k === 'dzwiek') $('sound').click(); else if (k === 'koniec') { wiecej(false); $('quit').click(); } else sprzet(p, k);
 };
-const panel = makePanel($('panel'), () => ({ ...stanPanelu(ja() ?? views[0]), nav: (ja() ?? views[0])?.nav ? { a: (ja() ?? views[0]).nav.auto } : null, cisza: audio.muted }), k => wykonaj(k), { klawisze: !TELEFON, dol: [['koniec', 'Zakończ jazdę']] }), szybkie = makeSzybkie($('szybkie'), k => wykonaj(k), ['menu', 'mapa', 'czat', 'lewy', 'awaryjne', 'prawy', 'swiatla', 'klakson']);
+const panel = makePanel($('panel'), () => ({ ...stanPanelu(ja() ?? views[0]), nav: (ja() ?? views[0])?.nav ? { a: (ja() ?? views[0]).nav.auto } : null, cisza: audio.muted }), k => wykonaj(k), { klawisze: !TELEFON, dol: [['koniec', 'Zakończ jazdę']] }), szybkie = makeSzybkie($('szybkie'), k => wykonaj(k), ['menu', 'mapa', 'czat', 'glos', 'lewy', 'awaryjne', 'prawy', 'swiatla', 'klakson']);
 setInterval(() => { if (!playing()) return; panel.rysuj(); if (TELEFON) szybkie(stanPanelu(ja() ?? views[0])); }, 180);
 const wiecej = on => { panel.pokaz(on); $('wiecej').setAttribute('aria-expanded', String(on)); };
 $('wiecej').addEventListener('click', () => { wiecej(!panel.otwarty()); $('wiecej').blur(); }); addEventListener('pointerdown', e => { if (!e.target.closest?.('#panel, #wiecej, #szybkie')) wiecej(false); });
