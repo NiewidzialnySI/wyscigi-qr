@@ -5,6 +5,7 @@ import { TILE, height } from './miasto.js';
 import { DOMY_BLANKI, blankiTile } from './blanki.js';
 import { PLAC_KROLA, PRZEJSCIE } from './blanki-dane.js';
 import { DOMY_RONDA } from './rondo-domy.js';
+import { DOMY_CIESZK, KAFLE_CIESZK } from './cieszkowskiego.js';
 import { KAMIEN, PLYTA, POMNIK, SRODEK, STUDZIENKA } from './rynek-dane.js';
 
 const D = 0.45 /* pomnik i studzienka stoją bez odsunięcia */, C = new THREE.Color(), kolory = new Map(), kol = c => { if (!kolory.has(c)) { C.set(c); kolory.set(c, [C.r, C.g, C.b]); } return kolory.get(c); };
@@ -160,12 +161,12 @@ const DOMY = {
   z1(m, L, H) { const w = '#fbf4dc', U = os(4, 0.7, L - 0.7); m.mur(0, 8.6, '#d3b970'); m.mur(8.6, H, '#ecd68e'); m.witryna([U[0], U[2], U[3]], 1, 3, 5.4); m.okno(U[1], 0.05, 2.6, 6.4, { drzwi: '#4a2f20', opK: w }); m.szyld('katarynka', U[3] - 1.4, 7.1, 6, 1); m.gzyms(8.5, 0.6, w); m.rzad(U, 10.4, 2.2, 5, { opK: w, nad: 1 }); m.rzad(U, 18.4, 2.2, 4.4, { opK: w }); m.gzyms(H - 1.4, 1.2, w, { h: 1.4, kons: 1.2 }); },
   z1bok(m, L, H) { const w = '#fbf4dc', U = os(10, 0.7, L - 0.7); m.mur(0, 8.6, '#d3b970'); m.mur(8.6, H, '#ecd68e'); m.rzad(U, 1.6, 2.4, 5, i => i % 4 === 1 ? { typ: 4, parapet: 0 } : { opK: w }); m.gzyms(8.5, 0.6, w); m.rzad(U, 10.4, 2.2, 5, { opK: w, nad: 1 }); m.rzad(U, 18.4, 2.2, 4.4, { opK: w }); m.gzyms(H - 1.4, 1.2, w, { h: 1.4, kons: 1.2 }); },
 };
-DOMY.n9bok = DOMY.n9; Object.assign(DOMY, DOMY_BLANKI, DOMY_RONDA);
+DOMY.n9bok = DOMY.n9; Object.assign(DOMY, DOMY_BLANKI, DOMY_RONDA, DOMY_CIESZK);
 export const NAZWY_DOMOW = Object.keys(DOMY);
 
 /** Dokłada do kafla elewacje znalezione przy budowie domów (fronty: Map front → [poziom gruntu, znak domu]), latarnie, studzienkę i pomnik. */
 export function* rynekTile(t, root, cx, cz, wsp, fronty, { many, mat4, clear, props }) {
-  if (!/^((-1|0)_(-1|0)|1_-1)$/.test(t.key)) return;
+  if (!/^((-1|0)_(-1|0)|1_-1)$/.test(t.key) && !KAFLE_CIESZK.has(t.key)) return;
   const kit = wsp.rynek, krata = wsp.det.krata, m = new Murarz(cx, cz);
   const domy = {}; for (const [f, [base, dom]] of fronty) { const od = Object.fromEntries(Object.entries(m.k).map(([k, q]) => [k, q.v.length / 9])); DOMY[f.s](m.stan(f, base), f.L, f.h); m.koniec(); for (const [k, q] of Object.entries(m.k)) (domy[k] ??= []).push([dom, od[k] ?? 0, q.v.length / 9]); // które trójkąty runą razem z domem
     yield; }
