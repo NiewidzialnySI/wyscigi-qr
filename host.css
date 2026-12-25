@@ -246,3 +246,9 @@ body > #czat.otwarty { pointer-events: auto; padding: 10px; border-radius: 12px;
 
 /* Dron: przeciąganie po obrazie, między kierownicą a przyciskami, obraca kamerę */
 .dron:not(.robot) #dotyk > #dpatrz { display: block; border: 0; left: calc(24px + min(38vw, 300px)); right: 0; top: calc(60px + env(safe-area-inset-top)); bottom: 0; } @media (orientation: portrait) { .dron:not(.robot) #dotyk > #dpatrz { left: 0; top: calc(180px + env(safe-area-inset-top)); bottom: calc(26px + min(46vh, 190px)); } }
+
+/* Punkty i mecze rankingowe */
+#board li { flex-wrap: wrap; } #board .pkt { color: var(--go); font-weight: 700; white-space: nowrap; } #rankwynik { font-weight: 700; line-height: 1.35; font-size: clamp(16px, 1.15vw, 21px); }
+#ranking { display: grid; gap: 9px; font-size: clamp(15px, 1.05vw, 20px); } #rankopis { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; } #rankpkt { color: var(--go); font-variant-numeric: tabular-nums; }
+#rankszukaj { padding: 12px; font-weight: 700; background: var(--go); color: var(--ink); } #rankszukaj:hover { background: #ffd668; } #rankszukaj.szuka { background: #383b48; color: var(--paper); } #rankinfo { line-height: 1.35; } #rankinfo:empty { display: none; }
+#ranking summary { cursor: pointer; padding: 4px 0; } #ranktabela { list-style: none; padding: 4px 0; } #ranktabela li { display: flex; gap: 10px; padding: 4px 0; font-variant-numeric: tabular-nums; } #ranktabela .pos { min-width: 1.4em; } #ranktabela .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #ranktabela .ja { color: var(--go); font-weight: 700; } #ranking details p { font-size: .85em; color: #c3c0b6; line-height: 1.35; }

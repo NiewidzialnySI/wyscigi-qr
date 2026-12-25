@@ -83,9 +83,9 @@ export async function polacz(kod, powitanie, naOtwarcie, naDane) {
 }
 /** Pokój wspólnej jazdy: każdy wysyła do wszystkich, na obu serwerach naraz. `stan` mówi, czy jest połączenie. */
 export async function grupa(kod, dane, stan) {
-  if (!crypto.subtle) throw new Error('brak szyfrowania'); const S = await szyfr('ekipa ' + kod), id = losowe(), temat = `${S.pokoj}/ekipa`, kanaly = [], zywe = new Set(); let stop = false, n = 0;
-  const otworz = (url, i) => { if (stop) return; const k = kanaly[i] = mqtt(url, temat, { gotowe() { zywe.add(k); stan(true); }, koniec() { zywe.delete(k); if (stop) return; stan(zywe.size > 0); setTimeout(() => otworz(url, i), 5000); }, async wiadomosc(_, b) { const m = await S.otworz(b); if (m && m.id !== id && !stop) dane(m); } }); };
+  if (!crypto.subtle) throw new Error('brak szyfrowania'); const S = await szyfr('ekipa ' + kod), id = losowe(), temat = `${S.pokoj}/ekipa`, kanaly = [], zywe = new Set(); let stop = false, n = 0, echo = performance.now(); // echo: kiedy ostatnio wróciła do nas własna wiadomość
+  const otworz = (url, i) => { if (stop) return; const k = kanaly[i] = mqtt(url, temat, { gotowe() { zywe.add(k); stan(true); }, koniec() { zywe.delete(k); if (stop) return; stan(zywe.size > 0); setTimeout(() => otworz(url, i), 5000); }, async wiadomosc(_, b) { const m = await S.otworz(b); if (m?.id === id) echo = performance.now(); else if (m && !stop) dane(m); } }); };
   SERWERY.forEach(otworz);
   const wyslij = async o => { if (!zywe.size) return; const b = await S.pakuj({ ...o, id, n: ++n }); zywe.forEach(k => k.wyslij(temat, b)); };
-  return { id, wyslij, async wyjdz() { await wyslij({ g: [], pa: 1 }); stop = true; kanaly.forEach(k => k?.stop()); } };
+  return { id, wyslij, /** Od ilu sekund sieć nas nie słyszy. */ cisza: () => (performance.now() - echo) / 1000, async wyjdz() { await wyslij({ g: [], pa: 1 }); stop = true; kanaly.forEach(k => k?.stop()); } };
 }
