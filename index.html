@@ -125,7 +125,16 @@
 <section id="czat" aria-label="Czat" hidden><ol id="czatlog" role="log"></ol><form id="czatform"><input id="czatpole" type="text" autocomplete="off" placeholder="Napisz do wszystkich" aria-label="Wiadomość na czat"><button>Wyślij</button><button id="czatzamknij" type="button">Zamknij</button></form><p id="czatblad" role="status"></p></section>
 <form id="nowyserwer" class="okno" role="dialog" aria-labelledby="nowytyt" hidden><h2 id="nowytyt">Własny serwer</h2><label for="sernazwa">Nazwa</label><input id="sernazwa" type="text" maxlength="24" autocomplete="off" placeholder="np. Ekipa z Fordonu"><label for="serhaslo">Hasło (puste: każdy może wejść)</label><input id="serhaslo" type="password" maxlength="40" autocomplete="new-password"><p role="status"></p><button class="glowny">Załóż serwer</button><button type="button">Anuluj</button><p class="opis">Serwer działa, dopóki ktoś na nim jest.</p></form>
 <form id="haslobox" class="okno" role="dialog" aria-labelledby="haslotyt" hidden><h2 id="haslotyt"></h2><label for="haslo">Hasło serwera</label><input id="haslo" type="password" maxlength="40" autocomplete="off"><p role="status"></p><button class="glowny">Wejdź</button><button type="button">Anuluj</button></form>
-<div id="loading" role="status">Wczytuję Bydgoszcz…</div>
+<div id="loading" role="status">
+  <div id="intro" hidden>
+    <div id="intro-niebo"></div>
+    <div id="intro-sylwetka"></div>
+    <div id="intro-auto" aria-hidden="true">🚗</div>
+    <div id="intro-logo">Wyścigi QR</div>
+    <button id="intro-pomin" type="button">Pomiń ▶</button>
+  </div>
+  <span id="loading-tekst">Wczytuję Bydgoszcz…</span>
+</div>
 <form id="powitanie" role="dialog" aria-modal="true" aria-labelledby="powtyt" hidden><div><h1 id="powtyt">Wyścigi QR</h1><label for="powimie">Jak masz się nazywać w grze?</label><input id="powimie" type="text" maxlength="14" autocomplete="nickname" placeholder="np. Ola"><button>Dalej</button><p>Tę nazwę zobaczą inni gracze. Zmienisz ją w menu.</p></div></form>
 <script src="vendor/peerjs.min.js"></script>
 <script src="vendor/qrcode.js"></script>
