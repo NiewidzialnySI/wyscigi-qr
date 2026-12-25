@@ -2,6 +2,7 @@
 import { naRynku } from './rynek-dane.js';
 import { KROL } from './blanki-dane.js';
 import * as THREE from 'three';
+import { KOMIN } from './muzea-dane.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { here } from './meble-dane.js';
 import { height } from './miasto.js';
@@ -79,7 +80,7 @@ export function* mebleTile(key, t, root, cx, cz, k, { many, mat4, clear, props }
   const at = (p, s = 1, up = 0) => mat4(p[0], height(p[0], p[1]) + up, p[1], -p[2], s);
   { // wysokie rzeczy widać z daleka
     const g = new THREE.Group(); g.position.set(-cx, 0, -cz); root.add(g);
-    TALL.forEach((n, i) => many(G[n], k.solid, (d.tall ?? []).filter(p => p[2] === i).map(p => mat4(p[0], height(p[0], p[1]) - 0.3, p[1], 0, i === 4 || i === 5 ? [1, p[3], 1] : [p[4], p[3], p[4]])), { parent: g }));
+    TALL.forEach((n, i) => many(G[n], k.solid, (d.tall ?? []).filter(p => p[2] === i && p[0] !== KOMIN.x).map(p => mat4(p[0], height(p[0], p[1]) - 0.3, p[1], 0, i === 4 || i === 5 ? [1, p[3], 1] : [p[4], p[3], p[4]])), { parent: g }));
   }
   for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
     const x0 = t.ox + a * S / 2, z0 = t.oz + b * S / 2, inn = p => p[0] >= x0 && p[0] < x0 + S / 2 && p[1] >= z0 && p[1] < z0 + S / 2 && clear(p[0], p[1]), here2 = n => (d[n] ?? []).filter(inn);

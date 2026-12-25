@@ -5,6 +5,7 @@ import { FONT, canvasTex, rng } from './models.js';
 import { height } from './miasto.js';
 import { skoraBudynku, pasySciany } from './galerie-dane.js';
 import { comfyPark } from './comfy.js';
+import { SKORY_MUZEOW, muzeum } from './muzea.js';
 import { batory, miedzyn } from './batory-miedzyn.js';
 export { skoraBudynku, pasySciany };
 
@@ -55,6 +56,7 @@ const SKORY = {
   ulszara: [48, 20, '#8b8e8f', '#7c8385', (g, w, h, n) => { arkusz(g, w, h, n, '#bcc2c3'); fill(g, '#7f8789', 0, 0, w, 8, n); for (let i = 0; i < 3; i++) okna(g, 40 + i * 256, h - 140, 130, 34, n, 5); }],
   ulnaczepa: [27, 8, '#2a2c2e', '#e8ebec', (g, w, h, n) => { fill(g, '#eef0f1', 0, 0, w, h, n); fill(g, '#1f4fa8', 0, 96, w, 14, n); fill(g, '#33373a', 0, h - 14, w, 14, n); }]
 };
+Object.assign(SKORY, SKORY_MUZEOW);
 export const skoraDane = s => SKORY[s];
 /** Materiały ścian, wspólne dla kafli; okna świecą po zmroku. */
 export const galerieMats = (std, noca, z) => Object.fromEntries(Object.entries(SKORY).map(([k, [w, h, , , f]]) => { const map = (n, q) => canvasTex(w * 16 * q, h * 16 * q, g => { g.scale(q, q); f(g, w * 16, h * 16, n); }, { repeat: [1, 1] }); return ['g_' + k, noca(std({ map: map(false, z), vertexColors: true, emissiveMap: map(true, z / 2), emissive: '#fff', emissiveIntensity: 0, roughness: 0.6 }), 0.8)]; }));
@@ -103,6 +105,7 @@ const WEJSCIA = {
 export function* galerieTile(t, root, cx, cz, std, mats, lekko) {
   for (const { b, base, at } of galerie(t)) {
     kit ??= { szyba: std({ color: '#6d8b9a', roughness: 0.07, metalness: 0.55 }), cegla: std({ map: canvasTex(384, 384, g => cegla(g, 0, 0, 384, 384, false), { repeat: [1, 1] }), roughness: 0.9 }), miedz: std({ map: canvasTex(512, 512, g => { const R = rng(3); for (let x = 0; x < 512; x += 11) for (let y = -R() * 90; y < 512;) { const h = 50 + R() * 110, c = ['#a4532c', '#7c3a21', '#c46f3a', '#5b2a1b', '#b5622f'][R() * 5 | 0]; g.fillStyle = c; g.fillRect(x, y, 10, h - 2); g.fillStyle = '#2b1510'; g.fillRect(x + 10, y, 1, h); y += h; } }, { repeat: [6, 1] }), roughness: 0.5, metalness: 0.35 }) };
+    if (b.skora[0] === 'm' && SKORY_MUZEOW[b.skora]) { muzeum(b, base, root, cx, cz, std, kit.szyba, { ...mats, cegla: kit.cegla }); yield; continue; }
     if (b.skora === 'comfy') { comfyPark(b, base, root, cx, cz, std, kit.szyba, mats.gladki); yield; continue; }
     if (b.skora === 'batory' || b.skora === 'miedzyn') { (b.skora === 'batory' ? batory : miedzyn)(b, base, root, cx, cz, std, kit.szyba, mats.gladki); yield; continue; }
     const list = WEJSCIA[b.skora].slice();
