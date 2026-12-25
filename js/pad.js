@@ -145,7 +145,7 @@ function sendInput() {
   if (!conn?.open || !state || state.full) return;
   // Poza wyścigiem wystarczy podtrzymywać obecność.
   if (state.phase !== 'race' && state.phase !== 'count' && seq++ % 10) return;
-  conn.send({ t: 'in', n: seq++, s: Math.round(input.steer * 100) / 100, g: input.gas ? 1 : 0, b: input.brake ? 1 : 0, u: input.use ? 1 : 0, d: input.drift ? 1 : 0, ...(state.maRob ? { x: r2(input.mx), y: r2(input.my), a: r3(input.ra), p: r3(input.rp) } : {}) });
+  conn.send({ t: 'in', n: seq++, s: Math.round(input.steer * 100) / 100, g: input.gas ? 1 : 0, b: input.brake ? 1 : 0, u: input.use ? 1 : 0, d: input.drift ? 1 : 0, ...(state.maRob || state.fly ? { x: r2(input.mx), y: r2(input.my), a: r3(input.ra), p: r3(input.rp) } : {}) });
 }
 
 /* ---------- widok ---------- */
@@ -241,7 +241,7 @@ for (const key of ['gas', 'brake', 'use', 'drift']) {
 
 // Robot: gałka, rozglądanie i przyciski; przesuwając palec z przycisku lasera też się celuje
 const puscGalke = makeGalka($('rgalka'), (x, y) => { input.mx = x; input.my = y; $('rgalka').firstElementChild.style.transform = `translate(${x * 58}px, ${-y * 58}px)`; });
-makePatrz($('rpatrz'), input); makePatrz($('rlaser'), input);
+makePatrz($('rpatrz'), input); makePatrz($('rlaser'), input); makePatrz($('dronpatrz'), input); makePatrz($('pstrzal'), input);
 for (const [id, k] of [['rcios', 'cios'], ['rlaser', 'laser'], ['rauto', 'robot'], ['mrobot', 'robot'], ['mpiesc', 'cios'], ['mkamuf', 'kamuflaz'], ['pstrzal', 'strzal'], ['ppojazd', 'nastepne']]) $(id).addEventListener('pointerdown', e => { e.preventDefault(); $(id).classList.add('on'); wyslij({ t: 'sprzet', k }); navigator.vibrate?.(20); });
 for (const id of ['rcios', 'rlaser', 'rauto', 'mrobot', 'mpiesc', 'mkamuf', 'pstrzal', 'ppojazd']) for (const ev of ['pointerup', 'pointercancel']) $(id).addEventListener(ev, () => $(id).classList.remove('on'));
 for (const [ev, on] of [['pointerdown', true], ['pointerup', false], ['pointercancel', false]]) $('rskok').addEventListener(ev, e => { e.preventDefault(); if (on) $('rskok').setPointerCapture(e.pointerId); input.use = on; $('rskok').classList.toggle('on', on); });

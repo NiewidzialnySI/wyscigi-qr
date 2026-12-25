@@ -243,3 +243,6 @@ body > #czat.otwarty { pointer-events: auto; padding: 10px; border-radius: 12px;
 .telefon.wybor .speed { bottom: calc(74px + min(46vh, 190px) + env(safe-area-inset-bottom)); } .telefon.liczy #dotyk { visibility: hidden; }
 @media (orientation: portrait) { .telefon.wybor .speed { bottom: calc(160px + min(46vh, 190px) + env(safe-area-inset-bottom)); } #dpojazd { bottom: calc(110px + min(46vh, 190px) + env(safe-area-inset-bottom)) !important; } #dstrzal { bottom: calc(110px + min(46vh, 190px) + env(safe-area-inset-bottom)) !important; width: calc(12px + 36vw); } }
 @media (orientation: portrait) { .telefon .chow { left: calc(12px + env(safe-area-inset-left)); top: calc(108px + env(safe-area-inset-top)); transform: none; max-width: calc(100vw - 150px); } }
+
+/* Dron: przeciąganie po obrazie, między kierownicą a przyciskami, obraca kamerę */
+.dron:not(.robot) #dotyk > #dpatrz { display: block; border: 0; left: calc(24px + min(38vw, 300px)); right: 0; top: calc(60px + env(safe-area-inset-top)); bottom: 0; } @media (orientation: portrait) { .dron:not(.robot) #dotyk > #dpatrz { left: 0; top: calc(180px + env(safe-area-inset-top)); bottom: calc(26px + min(46vh, 190px)); } }

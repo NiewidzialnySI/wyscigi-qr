@@ -42,7 +42,7 @@ header #ustbtn { flex: none; width: 40px; height: 40px; border-radius: 50%; bord
 #steer i { position: absolute; width: 84px; height: 84px; border-radius: 50%; left: calc(50% - 42px); top: calc(50% - 42px); background: var(--me); }
 .pedal { display: grid; place-items: center; border-radius: 14px; font-size: 26px; font-weight: 700; touch-action: none; }
 #brake { grid-area: brake; background: #a83328; }
-#drift { grid-area: drift; background: #6b4fc0; } .lata #drift { display: none; } .lata #brake { grid-row-end: -1; }
+#drift { grid-area: drift; background: #6b4fc0; } .lata #drift, #pad:not(.lata) #dronpatrz { display: none; } #dronpatrz { grid-area: drift; border-radius: 16px; border: 2px dashed #5b5d6d; display: grid; place-items: center; text-align: center; font-size: 17px; color: #c3c0b6; touch-action: none; }
 #instaluj { background: #3b3d49; color: var(--paper); }
 #gas { grid-area: gas; background: #2e7d59; }
 #use { grid-area: use; background: var(--p, #ffc531); color: var(--ink); }

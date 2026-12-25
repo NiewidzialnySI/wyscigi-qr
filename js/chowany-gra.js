@@ -1,6 +1,6 @@
 // Przebieg Chowanego na tym urządzeniu: role, pojazdy, łapanie, podpowiedzi i napisy. Zasady są w chowany.js, a gospodarz (host.js) podaje dostęp do gry w `h`.
 // W pokoju każde urządzenie liczy własne auta: szukający zgłasza trafienia, a chowający się sam uznaje, że został złapany.
-import { BRON, CHOWAJACY, ETAPY, FINAL, SLAD, STREFA, UKRYJ, coOdzew, dotyka, etap, faza, granica, doEtapu, kryjowki, lufa, mozeTrafic, nowyStan, postep, rozpakujStan, slad, spakujStan, strzel, stygnie, szuka, trafiony, trzymaj, wCelu, wDal, widac } from './chowany.js';
+import { BRON, CHOWAJACY, ETAPY, FINAL, SLAD, STREFA, UKRYJ, coOdzew, dotyka, etap, faza, granica, doEtapu, kryjowki, lufa, mozeTrafic, radar, nowyStan, postep, rozpakujStan, slad, spakujStan, strzel, stygnie, szuka, trafiony, trzymaj, wCelu, wDal, widac } from './chowany.js';
 import { makeStrefa, smuga, struga } from './chowany3d.js';
 import { autopilot, sledz, trasaOdAuta } from './nawigacja.js';
 import { street, tafla } from './miasto.js';
@@ -121,6 +121,8 @@ export function makeChowany(h) {
     ukryty(p, car) { if (!R || R.wynik) return false; const q = R.lista.find(k => k.car === car); return !!q && q.stan.rola === 'c' && q.r?.player !== p && szuka(p?.racer?.chow); },
     /** Podpowiedzi na mapie szukającego: [{ x, z, r }]. */
     slady(p) { if (koniec() || !szuka(p?.racer?.chow)) return []; return chowajacy().map(q => { const o = slad(R.nr, q.klucz, q.car.x, q.car.z, R.t, R.min), b = q.stan.slad; if (!o) return null; return b?.k === o.k ? b : q.stan.slad = o; }).filter(Boolean); },
+    /** Radar drona: { a, punkty, nowe } albo null, gdy szukający jedzie czym innym. */
+    radar(p) { const s = p?.racer?.chow; if (koniec() || !szuka(s) || ETAPY[s.etap]?.id !== 'dron') return null; const o = radar(p.racer.car, chowajacy(), R.t, s.radar ??= new Map()); if (o.nowe.length) h.sfx.pik(); return o; },
     /** Napisy na ekranie i na pilocie. */
     napisy(p) {
       const s = p?.racer?.chow; if (!s || koniec()) return null; const c = p.racer.car, wszyscyCh = R.lista.filter(q => q.stan.rola !== 's').length, wolni = chowajacy().length, zostalo = `zostało ${wolni} z ${wszyscyCh}`, doKonca = UKRYJ + R.min * 60 - R.t;

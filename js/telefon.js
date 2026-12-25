@@ -23,7 +23,7 @@ export function makeDotyk() {
     for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(ev, e => { on.delete(e.pointerId); set(); });
   }
   // Robot: lewa strona to gałka, prawa rozglądanie; przesuwając palec z przycisku lasera też się celuje
-  let robot = false; const puscGalke = makeGalka(zone, (x, y) => { if (!robot) return; input.mx = x; input.my = y; knob.style.transform = `translate(${x * 90}%, ${-y * 90}%)`; }, () => robot); makePatrz($('dpatrz'), input); makePatrz($('dakcja2'), input);
+  let robot = false; const puscGalke = makeGalka(zone, (x, y) => { if (!robot) return; input.mx = x; input.my = y; knob.style.transform = `translate(${x * 90}%, ${-y * 90}%)`; }, () => robot); makePatrz($('dpatrz'), input); makePatrz($('dakcja2'), input); makePatrz($('dstrzal'), input);
   // Kierownica zaczyna się tam, gdzie położysz kciuk
   zone.addEventListener('pointerdown', e => { if (finger !== null || tilt || robot) return; e.preventDefault(); finger = e.pointerId; from = e.clientX; zone.setPointerCapture(finger); });
   zone.addEventListener('pointermove', e => { if (e.pointerId !== finger) return; const v = (e.clientX - from) / 70; steer(Math.abs(v) < 0.08 ? 0 : Math.max(-1, Math.min(1, v))); });

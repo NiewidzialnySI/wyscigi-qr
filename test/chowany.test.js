@@ -7,7 +7,7 @@ import { grunt, height, inBuilding, inWater, loadBrzegi, loadTerrain, loadThings
 import { STEP, createCar, createWorld, step } from '../js/sim.js';
 import { createWspolny } from '../js/wspolny.js';
 import { createTraffic, loadDrogi } from '../js/ulica.js';
-import { CHOWAJACY, ETAPY, FINAL, STREFA, UKRYJ, czytajDane, dotyka, etap, faza, granica, kryjowki, losuj, nowyStan, rozpakujStan, slad, spakujStan, strzel, stygnie, trafiony, trzymaj, wCelu, widac, BRON } from '../js/chowany.js';
+import { CHOWAJACY, ETAPY, FINAL, STREFA, UKRYJ, czytajDane, dotyka, etap, faza, granica, kryjowki, losuj, nowyStan, radar, RADAR, rozpakujStan, slad, spakujStan, strzel, stygnie, trafiony, trzymaj, wCelu, widac, BRON } from '../js/chowany.js';
 
 const read = k => JSON.parse(readFileSync(new URL(`../miasto/${k}.json`, import.meta.url)));
 { const b = readFileSync(new URL('../miasto/teren-lekki.bin', import.meta.url)); await loadTerrain(async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); await loadThings(async () => read('obiekty')); await loadBrzegi(async () => read('brzegi')); for (let i = -2; i < 2; i++) for (let j = -2; j < 2; j++) await loadTile(i, j, async k => read(k)); }
@@ -55,4 +55,15 @@ test('start w pokoju przekazuje ustawienia Chowanego', () => {
 test('auta z miasta zjeżdżają radiowozowi na sygnale', async () => {
   await loadDrogi(async () => read('drogi')); let z = 11; const rng = () => (z = (z * 16807) % 2147483647) / 2147483647, T = createTraffic(rng, 40), daleko = { x: 0, y: height(0, 0), z: 0, a: 0, vx: 0, vz: 0, speed: 0, skala: 1 }; for (let i = 0; i < 900; i++) T.step(STEP, i * STEP, [daleko]);
   const c = T.cars.find(q => !q.wreck && !q.kind.skuter && q.v > 8 && q.shift < 0.5 && q.path.length > 20); assert.ok(c); const P = { ...daleko, sygnal: true }; for (let i = 0; i < 180; i++) { Object.assign(P, { x: c.x - Math.cos(c.a) * 30, z: c.z - Math.sin(c.a) * 30, y: c.y, a: c.a }); T.step(STEP, 15 + i * STEP, [P]); } assert.ok(c.shift > 2, `odsunięcie ${c.shift}`); assert.ok(c.v < 10.5, `prędkość ${c.v}`);
+});
+
+test('radar pokazuje auto dopiero po przejściu promienia, tylko w zasięgu, i punkt gaśnie', () => {
+  const c = { x: 0, z: 0 }, blisko = { klucz: 'a', car: { x: 0, y: 500, z: 100 } }, daleko = { klucz: 'b', car: { x: 0, y: 500, z: RADAR.zasieg + 20 } }, pam = new Map(); let razy = 0, ile = 0; // auto na południe, czyli ćwierć obrotu
+  assert.equal(radar(c, [blisko, daleko], 0, pam).punkty.length, 0);
+  for (let t = 0.05; t < RADAR.obieg * 2; t += 0.05) { const o = radar(c, [blisko, daleko], t, pam); razy += o.nowe.length; ile = Math.max(ile, o.punkty.length); if (t < RADAR.obieg * 0.24) assert.equal(o.punkty.length, 0); assert.ok(!o.nowe.includes('b')); }
+  assert.equal(razy, 2); assert.equal(ile, 1);
+});
+test('działko drona strzela tam, gdzie patrzy gracz', () => {
+  const c = { x: 0, y: 500, z: 0, a: 0, oko: Math.PI / 2, okoP: 0, hop: 20 }, przed = { car: { x: 60, y: 500, z: 0 } }, bok = { car: { x: 0, y: 500, z: 60 } };
+  assert.equal(wCelu(c, [przed, bok], BRON.dzialko, 0.4, true), bok); assert.equal(wCelu({ ...c, oko: 0 }, [przed, bok], BRON.dzialko, 0.4, true), przed);
 });

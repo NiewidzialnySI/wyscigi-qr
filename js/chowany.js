@@ -20,13 +20,15 @@ export const ETAPY = [
   { id: 'straz', od: 0.2, nazwa: 'Straż', bron: 'woda', opis: 'łapiesz armatką wodną' },
   { id: 'policja', od: 0.42, nazwa: 'Policja', bron: 'siatka', opis: 'sygnały i siatka' },
   { id: 'robot', od: 0.62, nazwa: 'Robot', opis: 'wysoki skok i laser' },
-  { id: 'dron', od: 0.79, nazwa: 'Dron', bron: 'dzialko', opis: 'działko i widok z góry' },
+  { id: 'dron', od: 0.79, nazwa: 'Dron', bron: 'dzialko', opis: 'działko i radar' },
 ];
 export const FINAL = ETAPY.at(-1).od, TRZYMA = 8; // tyle sekund ma szukający na drugie trafienie
 /** Podpowiedzi. duzy i maly: promień koła na początku i na końcu, do: przy jakiej części szukania jest już najmniejsze. goraco: od ilu jednostek podaje prawdziwą odległość, znak: z jak daleka widać znacznik nad autem. */
-export const SLAD = { duzy: 240, maly: 30, do: 0.8, goraco: 100, znak: 120 };
+export const SLAD = { duzy: 240, maly: 50, do: 0.8, goraco: 100, znak: 120 };
 /** Co ile sekund ukryte auto się odzywa: na początku, od połowy i w finale. */
 export const coOdzew = p => (p >= FINAL ? 5 : p >= 0.4 ? 9 : 14);
+/** Radar drona. zasieg w jednostkach, obieg: ile sekund trwa pełny obrót, gasnie: po ilu sekundach punkt znika. */
+export const RADAR = { zasieg: 220, obieg: 5, gasnie: 3 };
 const kat = d => Math.atan2(Math.sin(d), Math.cos(d));
 
 /** Która to część rundy po t sekundach od startu. */
@@ -70,11 +72,19 @@ export function mozeTrafic(s, klucz, t, co) { if (t - (s.ciosy.get(klucz) ?? -99
 
 /** Czy szukający dotyka chowającego się. */
 export function dotyka(c, o) { const r = c.robot ? 7.5 : 4.4; return Math.abs(c.x - o.x) < r && Math.abs(c.z - o.z) < r && Math.hypot(c.x - o.x, c.z - o.z) < r && Math.abs(o.y - c.y) < (c.robot ? 7 : 3.2) && podZiemia(c.x, c.z, c.y) === podZiemia(o.x, o.z, o.y); }
+/** Radar: promień obraca się wokół c i zapala punkt tam, gdzie auto było, gdy przez nie przeszedł. Pod wodą nic nie widzi. pam pamięta punkty między wywołaniami. */
+export function radar(c, cele, t, pam) {
+  const a = t / RADAR.obieg * 6.2832 % 6.2832, nowe = []; for (const { klucz, car: o } of cele) {
+    const dx = o.x - c.x, dz = o.z - c.z, nr = Math.floor((t / RADAR.obieg * 6.2832 - Math.atan2(dz, dx)) / 6.2832), q = pam.get(klucz); if (q?.nr === nr) continue;
+    if (!q || Math.hypot(dx, dz) > RADAR.zasieg || podWoda(o)) { pam.set(klucz, { nr, t: -99 }); continue; } pam.set(klucz, { nr, t, x: o.x, z: o.z }); nowe.push(klucz);
+  }
+  return { a, nowe, punkty: cele.map(q => pam.get(q.klucz)).filter(q => t - q.t < RADAR.gasnie).map(q => ({ x: q.x, z: q.z, sila: 1 - (t - q.t) / RADAR.gasnie })) };
+}
 const LUFA = { straz: 2.8, policja: 1.8, dron: 0.4 };
 export const lufa = id => LUFA[id] ?? 1.6;
 /** Najbliższy widoczny cel przy celowniku. Dron celuje też prosto w dół. */
 export function wCelu(c, cele, b, h, dron = false) {
-  let best = null, far = b.zasieg; for (const q of cele) { const o = q.car, dx = o.x - c.x, dz = o.z - c.z, d = Math.hypot(dx, dz); if (Math.hypot(d, o.y - c.y) >= far || !(dron && d < 16) && Math.abs(kat(Math.atan2(dz, dx) - c.a)) > b.stozek + Math.min(0.5, 2 / Math.max(d, 1)) || !widac(c, o, h)) continue; far = Math.hypot(d, o.y - c.y); best = q; } return best;
+  let best = null, far = b.zasieg; for (const q of cele) { const o = q.car, dx = o.x - c.x, dz = o.z - c.z, d = Math.hypot(dx, dz); if (Math.hypot(d, o.y - c.y) >= far || !(dron && d < 16) && Math.abs(kat(Math.atan2(dz, dx) - c.a - (dron ? c.oko ?? 0 : 0))) > b.stozek + Math.min(0.5, 2 / Math.max(d, 1)) || !widac(c, o, h)) continue; far = Math.hypot(d, o.y - c.y); best = q; } return best;
 }
 /** Stygnięcie i przerwy między strzałami. */
 export function stygnie(s, dt) { s.czeka = Math.max(0, s.czeka - dt); s.cieplo = Math.max(0, s.cieplo - dt * (s.zar ? 0.36 : 0.2)); if (!s.cieplo) s.zar = false; }
@@ -86,7 +96,7 @@ export function strzel(s, c, cele, id, bron) {
 }
 /** Dokąd leci strzał bez celu: do pierwszej ściany, ziemi albo wody. */
 export function wDal(c, b, h, dron) {
-  const cs = Math.cos(c.a), sn = Math.sin(c.a), L = b.zasieg * (dron ? 0.7 : 0.95), spad = dron ? Math.max(4, c.hop ?? 0) / L : 0.02; let d = 2, y = c.y + h; for (; d < L; d += 2) { y = c.y + h - spad * d; const x = c.x + cs * d, z = c.z + sn * d; if (y < height(x, z) || y < (roof(x, z) ?? -1e9)) break; } return { x: c.x + cs * d, y, z: c.z + sn * d };
+  const A = c.a + (dron ? c.oko ?? 0 : 0), P = dron && c.okoP !== undefined ? c.okoP : null, cs = Math.cos(A), sn = Math.sin(A), L = b.zasieg * (dron ? 0.7 : 0.95) * Math.cos(P ?? 0), spad = P !== null ? -Math.tan(P) : dron ? Math.max(4, c.hop ?? 0) / L : 0.02, krok = 2 * Math.cos(P ?? 0); let d = krok, y = c.y + h; for (; d < L; d += krok) { y = c.y + h - spad * d; const x = c.x + cs * d, z = c.z + sn * d; if (y < height(x, z) || y < (roof(x, z) ?? -1e9)) break; } return { x: c.x + cs * d, y, z: c.z + sn * d };
 }
 
 /** Trzyma auto w miejscu: zanim ktoś ruszy albo gdy nie wolno zmieniać kryjówki. Najpierw pozwala wylądować i wyhamować. */
