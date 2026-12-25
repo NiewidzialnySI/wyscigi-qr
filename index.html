@@ -87,8 +87,9 @@
         <dt><kbd>I</kbd></dt><dd>następny efekt LED</dd>
         <dt><kbd>O</kbd></dt><dd>otwórz lub zamknij drzwi</dd>
         <dt><kbd>V</kbd></dt><dd>widok z kabiny</dd>
-        <dt><kbd>R</kbd></dt><dd>auto „Robot” zmienia się w robota; <kbd>Spacja</kbd> skok, przytrzymana: lot</dd>
-        <dt><kbd>F</kbd> <kbd>G</kbd></dt><dd>robot: cios i laser, burzą nawet bloki</dd>
+        <dt><kbd>R</kbd></dt><dd>auto „Robot” zmienia się w robota i z powrotem, także w biegu; rozpędzone wyskakuje i ląduje z falą</dd>
+        <dt><kbd>F</kbd> <kbd>G</kbd></dt><dd>robot: cios i laser, burzą nawet bloki; jego auto: pięść z maski i kamuflaż</dd>
+        <dt>robot</dt><dd><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> chodzenie, mysz: rozglądanie i celowanie (kliknij obraz), lewy przycisk cios, prawy laser, <kbd>Spacja</kbd> skok: im dłużej trzymasz, tym wyżej</dd>
         <dt><kbd>P</kbd></dt><dd>pogoda: sucho, deszcz, śnieg, gołoledź</dd>
         <dt><kbd>N</kbd></dt><dd>pora dnia</dd>
         <dt><kbd>T</kbd></dt><dd>przenieś pod adres, np. Długa 41</dd>
@@ -112,7 +113,7 @@
 <nav id="szybkie" aria-label="Szybkie przyciski"></nav>
 <div id="panel" hidden></div>
 <div id="hint" hidden></div>
-<div id="dotyk"><div id="dkier" aria-label="Kierownica"><i></i></div><div id="dakcja1">Bieg −</div><div id="dakcja2">Bieg +</div><div id="ddrift">Drift</div><div id="dhamulec">Hamulec</div><div id="dmoc">Moc</div><div id="dgaz">Gaz</div></div>
+<div id="dotyk"><div id="dpatrz" aria-label="Rozglądanie i celowanie"></div><div id="dkier" aria-label="Kierownica"><i></i></div><div id="dpiesc" hidden>Pięść</div><div id="dkamuf" hidden>Kamuflaż</div><div id="dzmiana" hidden>Robot</div><div id="dakcja1">Bieg −</div><div id="dakcja2">Bieg +</div><div id="ddrift">Drift</div><div id="dhamulec">Hamulec</div><div id="dmoc">Moc</div><div id="dgaz">Gaz</div></div>
 <section id="czat" aria-label="Czat" hidden><ol id="czatlog" role="log"></ol><form id="czatform"><input id="czatpole" type="text" autocomplete="off" placeholder="Napisz do wszystkich" aria-label="Wiadomość na czat"><button>Wyślij</button><button id="czatzamknij" type="button">Zamknij</button></form><p id="czatblad" role="status"></p></section>
 <form id="nowyserwer" class="okno" role="dialog" aria-labelledby="nowytyt" hidden><h2 id="nowytyt">Własny serwer</h2><label for="sernazwa">Nazwa</label><input id="sernazwa" type="text" maxlength="24" autocomplete="off" placeholder="np. Ekipa z Fordonu"><label for="serhaslo">Hasło (puste: każdy może wejść)</label><input id="serhaslo" type="password" maxlength="40" autocomplete="new-password"><p role="status"></p><button class="glowny">Załóż serwer</button><button type="button">Anuluj</button><p class="opis">Serwer działa, dopóki ktoś na nim jest.</p></form>
 <form id="haslobox" class="okno" role="dialog" aria-labelledby="haslotyt" hidden><h2 id="haslotyt"></h2><label for="haslo">Hasło serwera</label><input id="haslo" type="password" maxlength="40" autocomplete="off"><p role="status"></p><button class="glowny">Wejdź</button><button type="button">Anuluj</button></form>

@@ -17,7 +17,7 @@ W jeździe swobodnej można rozbić latarnie, znaki, światła i inne auta. Uszk
 - Samolot i dron są na liście pojazdów w jeździe swobodnej.
 - Biegi `1`–`6` ograniczają prędkość, `0` to automat bez ograniczenia. Zaczyna się na trójce (do 80 km/h).
 - Trasa (`J`): skąd, dokąd i kto prowadzi. Domyślnie auto jedzie samo; dotknięcie gazu lub kierownicy oddaje je graczowi, a `K` włącza autopilota znowu. Cel można też kliknąć na mapie. Trasy liczy `js/nawigacja.js` po ulicach z OpenStreetMap.
-- Budynki da się zburzyć: robotem (cios `F`, laser `G`), wybuchem albo mocnym uderzeniem autem (`js/burzenie.js`, `js/zawal.js`). Wracają po ponownym wczytaniu gry.
+- Budynki da się zburzyć: robotem (cios i laser), wybuchem albo mocnym uderzeniem autem (`js/burzenie.js`, `js/zawal.js`). Wracają po ponownym wczytaniu gry.
 - T albo przycisk „Przenieś na ulicę” (na telefonie „Ulica”) przenosi na wpisaną ulicę.
 
 ## Jak to działa
@@ -120,7 +120,13 @@ Szerokość i nawierzchnię jezdni przelicza `tools/jezdnie.py` z pomiarów BDOT
 
 ## Auta: LED-y, drzwi, kabina i robot
 
-`B` otwiera garaż: auto, lakier, efekt i kolor LED-ów, kolor nitro. `L` przełącza światła (mijania, drogowe, zgaszone, postojowe), `Q` `E` `X` włączają kierunkowskazy i awaryjne, `Y` to klakson, `I` zmienia sam efekt LED, `O` otwiera drzwi, `V` przełącza widok z kabiny. Na telefonie są te same przyciski pod „Więcej”. Wnętrza i drzwi powstają w kodzie (`js/wnetrze.js`): karoseria jest cięta wzdłuż szczelin drzwi, a okna rysowane osobno jako przezroczyste. Auto „Robot” (`js/robot.js`) po wciśnięciu `R` składa się z blach auta w robota: biega, skacze, lata, bije i strzela laserem.
+`B` otwiera garaż: auto, lakier, efekt i kolor LED-ów, kolor nitro. `L` przełącza światła (mijania, drogowe, zgaszone, postojowe), `Q` `E` `X` włączają kierunkowskazy i awaryjne, `Y` to klakson, `I` zmienia sam efekt LED, `O` otwiera drzwi, `V` przełącza widok z kabiny. Na telefonie są te same przyciski pod „Więcej”. Wnętrza i drzwi powstają w kodzie (`js/wnetrze.js`): karoseria jest cięta wzdłuż szczelin drzwi, a okna rysowane osobno jako przezroczyste.
+
+Auto „Robot” (`js/robot.js`, zasady w `js/burzenie.js`) działa w jeździe swobodnej. `R` zmienia je w robota i z powrotem, kiedy gracz chce; rozpędzone auto wyskakuje i ląduje już jako robot, a fala uderzeniowa odrzuca auta wokół.
+
+- Moce auta: `F` pięść z maski, `G` kamuflaż (na 20 s wygląda i ma wielkość zwykłego auta z ulicy, znika z mapy innych graczy).
+- Robot na komputerze: `WSAD` chodzenie, mysz celowanie, lewy przycisk cios, prawy laser, spacja skok (dłużej = wyżej). Robot nie lata.
+- Robot na telefonie i pilocie: lewa gałka to kierunek chodzenia, prawa strona to rozglądanie się i celowanie (`js/galka.js`), przyciski Skok, Cios, Laser i Auto.
 
 ## Pogoda, pora dnia i trasy
 

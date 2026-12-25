@@ -6,7 +6,7 @@ import { USKOK, bridge, dach, dno, domyPrzy, grunt, height, inBuilding, inWater,
 import { strike } from './ruch.js';
 import { parkedKind } from './ulica.js';
 import { BIEGI } from './auta.js';
-import { rozwal, stepRobot } from './burzenie.js';
+import { chod, odkryj, przemien, rozwal, stepRobot } from './burzenie.js';
 
 export const STEP = 1 / 60;
 export const POWERS = {
@@ -59,7 +59,7 @@ export function smash(w, o, c) {
   w.events.push({ type: 'smash', slot: c.slot, kind: o.kind, p: o.p, x: o.at?.[0] ?? o[0], y: height(o[0], o[1]), z: o.at?.[1] ?? o[1], vx: c.vx, vz: c.vz, power: v }); return true;
 }
 /** Wgniecenie: im mocniej, tym więcej uszkodzeń. (nx, nz) wskazuje od przeszkody do auta. */
-export function hurt(w, c, nx, nz, power) { if (power < 12) return; c.dmg = Math.min(1, c.dmg + (power - 8) * 0.004); emit(w, 'dent', c, { power, nx, nz }); }
+export function hurt(w, c, nx, nz, power) { if (power < 12) return; odkryj(w, c); c.dmg = Math.min(1, c.dmg + (power - 8) * 0.004); emit(w, 'dent', c, { power, nx, nz }); }
 
 /** Najwyższe prędkości pod wodą. */
 const WODA = { v: 27, bv: 40 };
@@ -144,12 +144,12 @@ function stepShots(w, dt) {
 
 /** Przenosi auto w inne miejsce miasta. */
 export function moveTo(c, p) {
-  Object.assign(c, { x: p.x, z: p.z, y: height(p.x, p.z), a: p.a, vx: 0, vy: 0, vz: 0, yaw: 0, speed: 0, slip: 0, hop: 0, air: false, wings: false, airTime: 0, nose: 0, pitch: 0, roll: 0, drift: 0, fuse: 0, spin: 0, boost: 0, stuck: 0, safe: 2, homeWait: 2, nad: false, naDachu: false, woda: 0 });
+  Object.assign(c, { x: p.x, z: p.z, y: height(p.x, p.z), a: p.a, vx: 0, vy: 0, vz: 0, yaw: 0, speed: 0, slip: 0, hop: 0, air: false, wings: false, airTime: 0, nose: 0, pitch: 0, roll: 0, drift: 0, fuse: 0, spin: 0, boost: 0, stuck: 0, safe: 2, homeWait: 2, nad: false, naDachu: false, woda: 0, slam: false, zamach: 0 });
   c.home = [{ x: p.x, y: c.y, z: p.z, a: p.a }, { x: p.x, y: c.y, z: p.z, a: p.a }];
 }
 function respawn(w, c) {
   const s = c.progress + 2, p = w.track.free ? c.home[0] : pointAt(w.track, s, 0);
-  Object.assign(c, { x: p.x, y: Math.max(p.y ?? -1e9, height(p.x, p.z)), hop: 0, z: p.z, a: p.a, vx: 0, vy: 0, vz: 0, yaw: 0, speed: 0, slip: 0, air: false, wings: false, airTime: 0, lat: 0, nose: 0, pitch: 0, drift: 0, fuse: 0, safe: 2, spin: 0, boost: 0, stuck: 0, homeWait: 2, nad: false, naDachu: false, woda: 0 });
+  Object.assign(c, { x: p.x, y: Math.max(p.y ?? -1e9, height(p.x, p.z)), hop: 0, z: p.z, a: p.a, vx: 0, vy: 0, vz: 0, yaw: 0, speed: 0, slip: 0, air: false, wings: false, airTime: 0, lat: 0, nose: 0, pitch: 0, drift: 0, fuse: 0, safe: 2, spin: 0, boost: 0, stuck: 0, homeWait: 2, nad: false, naDachu: false, woda: 0, slam: false, zamach: 0 });
   if (!w.track.free) c.progress = c.best = s;
   emit(w, 'respawn', c);
 }
@@ -217,7 +217,7 @@ const przyDomu = (c, R0, KOLA) => KOLA.some(e => { const x = c.x + Math.cos(c.a)
 
 function stepCar(w, c, input, dt) {
   if (w.track.free && c.spec?.fly) return stepFly(w, c, input, dt);
-  const { track } = w, sk = track.free ? c.skala ?? 1 : 1, R0 = sk > 1 ? 1.72 : 0.95, E0 = sk > 1 ? 2.8 : 0.95, KOLA = sk > 1 ? [E0, -E0, 1.4, -1.4, 0] : [E0, 0, -E0];
+  const { track } = w, sk = track.free ? c.skala ?? 1 : 1, R0 = sk > 1 ? 1.72 : 0.95, E0 = sk > 1 ? 2.8 : 0.95, KOLA = c.robot ? [1.2, 0, -1.2] : sk > 1 ? [E0, -E0, 1.4, -1.4, 0] : [E0, 0, -E0];
   let base = (track.free && c.spec) || SLOW; if (track.free && c.bieg !== undefined && !c.robot) base = { ...base, a: base.a * 0.46, b: base.b * 0.68, g: base.g * 0.82, ba: base.ba * 0.62 }; // spokojniej, jak prawdziwe auto
   const bieg = track.free && c.bieg && !c.robot ? BIEGI[c.bieg] / 1.8 : Infinity, W = w.warunki?.grip ?? 1, S = W < 1 ? { ...base, g: base.g * W, a: base.a * (0.35 + 0.65 * W), b: base.b * W ** 0.85, ba: base.ba * (0.5 + 0.5 * W) } : { ...base }; // na mokrym, śniegu i lodzie opony trzymają słabiej
   for (const k of ['boost', 'shield', 'jam', 'spin', 'safe']) c[k] = Math.max(0, c[k] - dt);
@@ -238,7 +238,8 @@ function stepCar(w, c, input, dt) {
   if (zan) { S.v += (WODA.v - S.v) * zan; S.bv += (WODA.bv - S.bv) * zan; S.a *= 1 - 0.35 * zan; S.ba *= 1 - 0.45 * zan; S.g *= 1 - 0.45 * zan; S.b *= 1 - 0.3 * zan; } // woda stawia opór
   const climb = D ? D.climb : Math.atan((soil(c.x + cx, c.z + cz) - soil(c.x - cx, c.z - cz)) / (2.8 * sk)), bank = D ? D.bank : Math.atan((soil(c.x - cz, c.z + cx) - soil(c.x + cz, c.z - cx)) / (2.8 * sk));
   const vmax = maks(); if (c.air && zan) { const k = Math.max(0, 1 - 1.6 * zan * dt); c.vx *= k; c.vz *= k; }
-  if (!c.air) {
+  if (c.robot) { chod(c, input, { ...S, v: S.v * (1 - c.dmg * 0.35) }, W, dt); u = before; c.steer = c.celP ?? 0; c.drift = c.burn = 0; }
+  else if (!c.air) {
     // Hamulec w ciasnym skręcie przy prędkości zrywa tył, jak ręczny
     const me = !c.bot && c.finish === null && free, angle = Math.atan2(Math.abs(s), Math.max(1, u));
     if (me && !c.drift && gas && brake && (reczny ? Math.abs(c.steer) > 0.12 && u > 11 : Math.abs(c.steer) > 0.3 && u > 16)) { c.drift = 0.01; c.yaw += Math.sign(c.steer) * 1.1; }
@@ -356,7 +357,7 @@ function stepCar(w, c, input, dt) {
   c.speed = c.vx * Math.cos(c.a) + c.vz * Math.sin(c.a);
   c.slip = Math.abs(-c.vx * Math.sin(c.a) + c.vz * Math.cos(c.a));
   // Nadwozie: nurkuje przy hamowaniu, przysiada przy gazie, przechyla się w zakręcie
-  const pitch = c.wings ? clamp(c.vy * 0.018, -0.2, 0.34) : c.air ? clamp(c.vy * 0.025, -0.16, 0.16) : climb + clamp(lift * 0.018, 0, 0.18) + push * 0.05, roll = c.wings ? c.steer * 0.6 : clamp(-c.yaw * c.speed * 0.0011, -0.06, 0.06) - (c.air ? 0 : bank);
+  const pitch = c.robot ? 0 : c.wings ? clamp(c.vy * 0.018, -0.2, 0.34) : c.air ? clamp(c.vy * 0.025, -0.16, 0.16) : climb + clamp(lift * 0.018, 0, 0.18) + push * 0.05, roll = c.robot ? 0 : c.wings ? c.steer * 0.6 : clamp(-c.yaw * c.speed * 0.0011, -0.06, 0.06) - (c.air ? 0 : bank);
   c.pitch += (pitch - c.pitch) * Math.min(1, dt * 9); c.roll += (roll - c.roll) * Math.min(1, dt * 9);
 
   for (const b of track.boosts) {
@@ -369,7 +370,9 @@ function stepCar(w, c, input, dt) {
   if (track.free && c.dmg >= 0.98 && !c.fuse && !(c.woda > 0.6)) c.fuse = 4; // rozbite auto płonie i wybucha, potem gracz dostaje nowe
   if (c.fuse > 0 && (c.fuse -= dt) <= 0) { c.fuse = 0; c.dmg = 0; blast(w, c.x, c.y, c.z, c); emit(w, 'nowe', c); respawn(w, c); return; }
   if (track.free && !c.power && (c.charge -= dt * (c.wings ? 1.5 : 1)) <= 0) c.power = 'turbo';
-  if (c.robot) { stepRobot(w, c, input, dt); if (input.use && !c.usePrev && free && !c.air) { c.vy = 25; c.y += 0.5; c.air = true; c.airTime = 0; c.from = [c.x, c.z]; emit(w, 'jump', c, { power: c.vy }); } }
+  if (c.robot || c.moce) stepRobot(w, c, input, dt);
+  if (c.robot) { if (input.use && !c.usePrev && free && !c.air) { c.vy = 42; c.skok = true; c.y += 0.5; c.air = true; c.airTime = 0; c.from = [c.x, c.z]; emit(w, 'jump', c, { power: c.vy }); } }
+  else if (track.free && c.moce && input.use && !c.usePrev && free && c.air) przemien(w, c); // auto Robota w skoku zamiast skrzydeł ma przemianę
   else if (track.free && !c.bot && input.use && !c.usePrev && free && c.air && !c.wings) { c.wings = true; c.safe = 0; if (!brake) emit(w, 'wings', c, { power: 1 }); } // w powietrzu: najpierw skrzydła, potem turbo
   else if (track.free && !c.bot && input.use && !c.usePrev && free && !c.air && c.boost > 0 && c.speed > 14) { c.vy = clamp(14 + c.speed * 0.16, 15, 32); c.y += 0.5; c.air = true; c.airTime = 0; c.from = [c.x, c.z]; emit(w, 'jump', c, { power: c.vy }); } // drugie wciśnięcie w trakcie turbo: skok z miejsca
   else if (input.use && !c.usePrev && c.finish === null) { usePower(w, c); if (!c.power) c.charge = CHARGE; }

@@ -69,3 +69,13 @@ body[data-mode=touch] #pad { grid-template: "head head head head" auto "szyb szy
 .gwlasny { display: flex !important; align-items: center; gap: 8px; } #garaz .gwlasny input { position: static; opacity: 1; width: 52px; height: 46px; padding: 2px; border: 2px solid #5b5d6d; border-radius: 8px; background: none; }
 @media (max-width: 480px) { .pedal { font-size: 21px; } }
 #ust form p { grid-column: 1 / -1; color: var(--go); } #ust form p:empty { display: none; }
+
+/* Robot i moce jego auta */
+#moce { grid-column: 1 / -1; display: flex; gap: 6px; } #moce button { flex: 1; min-width: 0; height: 44px; padding: 0 6px; font-size: 17px; background: #1c5fa8; color: #fff; } #moce #mrobot { flex: 1.5; background: #2f8fe6; } #moce .laduje, #robot .laduje { opacity: .45; }
+#pad.moce { grid-template: "head head" auto "szyb szyb" auto "moce moce" auto "gauge gauge" 14px "brake use" minmax(0, 2fr) "drift gas" minmax(0, 3fr) / 1fr 1fr; } #moce { grid-area: moce; }
+body[data-mode=touch] #pad.moce { grid-template: "head head head head" auto "szyb szyb szyb szyb" auto "moce moce moce moce" auto "steer steer brake use" minmax(0, 2fr) "steer steer drift gas" minmax(0, 3fr) / 1fr 1fr 1fr 1fr; }
+#pad.robot, body[data-mode] #pad.robot { grid-template: "head" auto "szyb" auto "robot" minmax(0, 1fr) / 1fr; } #pad.robot > :is(#gauge, #steer, .pedal, #moce) { display: none; }
+#robot { grid-area: robot; min-height: 0; display: grid; gap: 8px; grid-template: "galka patrz patrz patrz" minmax(0, 1.5fr) "galka cios laser skok" minmax(0, 1fr) "galka zmien zmien zmien" 46px / 3fr 1fr 1fr 1fr; }
+#rgalka { grid-area: galka; border-radius: 16px; background: #3b3d49; display: grid; place-items: center; touch-action: none; } #rgalka i { width: 84px; height: 84px; border-radius: 50%; background: var(--me); pointer-events: none; }
+#rpatrz { grid-area: patrz; border-radius: 16px; border: 2px dashed #5b5d6d; display: grid; place-items: center; padding: 8px; text-align: center; font-size: 17px; color: #c3c0b6; touch-action: none; } #rcios { grid-area: cios; background: #a83328; } #rlaser { grid-area: laser; background: #6b4fc0; } #rskok { grid-area: skok; background: #48c8ff; color: var(--ink); } #robot .pedal { font-size: 20px; touch-action: none; } #rauto { grid-area: zmien; font-size: 17px; padding: 0; background: #2f8fe6; color: #fff; }
+@media (orientation: portrait) { #robot { grid-template: "patrz patrz patrz" minmax(0, 1.2fr) "cios laser skok" minmax(0, .7fr) "zmien zmien zmien" 46px "galka galka galka" minmax(0, 1.4fr) / 1fr 1fr 1fr; } }

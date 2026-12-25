@@ -16,7 +16,7 @@ export const AUTA = [
   { id: 'sedan', name: 'Sedan', kmh: 160, body: 'sedan', spec: s(160, 38, 54) },
   { id: 'pickup', name: 'Pickup', kmh: 160, body: 'pickup', spec: s(160, 36, 50), mass: 1.7 },
   { id: 'policja', name: 'Policja', kmh: 170, body: 'kombi', spec: s(170, 40, 56) },
-  { id: 'robot', name: 'Robot', kmh: 190, robot: true, body: 'sport', spec: s(190, 50, 66), mass: 1.5 },
+  { id: 'robot', name: 'Robot', kmh: 190, robot: true, body: 'robot', spec: s(190, 50, 66), mass: 1.5 },
   { id: 'rajdowka', name: 'Rajdówka', kmh: 200, body: 'rajdowka', spec: s(200, 54, 68) },
   { id: 'szybkie', name: 'Szybkie', kmh: 200, file: 'concept', spec: { v: 111, a: 52, bv: 139, ba: 78, b: 88, g: 66 } },
   { id: 'bolid', name: 'Bolid', kmh: 210, wzor: 'bolid', spec: s(210, 54, 72) },
@@ -26,9 +26,11 @@ export const AUTA = [
 ];
 /** Osiągi na nogach: biegnie do 80 km/h, za to skręca prawie w miejscu. */
 export const PIESZO = { ...s(80, 46, 90), b: 90 };
+/** Kamuflaż auta „Robot”: nadwozia i lakiery z ruchu ulicznego. c.kamuf = 1 + nadwozie + 4 × lakier, 0 to brak kamuflażu. */
+export const KAMUFLAZ = ['sedan', 'hatchback', 'kombi', 'suv'], KAMUFLAZ_LAKIER = ['#c9ced2', '#2b2f35', '#7d868e', '#1d3557', '#8c1f24', '#eceef0'];
 /** Skrzynia: bieg ogranicza prędkość (km/h). 0 to automat bez ograniczenia, na starcie jest trójka. */
 export const BIEGI = [Infinity, 30, 50, 80, 120, 170, Infinity], NA_START = 3;
-/** Skala aut graczy: małe auta RC, w wyścigach i w jeździe swobodnej. Transformer po przemianie rośnie, żeby dalej mógł burzyć bloki. */
+/** Skala aut graczy: małe auta RC, w wyścigach i w jeździe swobodnej. Robot po przemianie rośnie, żeby mógł burzyć bloki, a auto w kamuflażu ma dokładnie wielkość aut z ulicy. */
 export const SKALA = 1, SKALA_ROBOTA = 2.36;
 export const rozmiar = robot => (robot ? SKALA_ROBOTA : SKALA);
 export const auto = id => AUTA.find(a => a.id === id) ?? AUTA.find(a => a.id === 'rc');
