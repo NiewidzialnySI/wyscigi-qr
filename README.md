@@ -133,6 +133,7 @@ Szerokość i nawierzchnię jezdni przelicza `tools/jezdnie.py` z pomiarów BDOT
 Auto „Robot” (`js/robot.js`, zasady w `js/burzenie.js`) działa w jeździe swobodnej. `R` zmienia je w robota i z powrotem, kiedy gracz chce; rozpędzone auto wyskakuje i ląduje już jako robot, a fala uderzeniowa odrzuca auta wokół.
 
 - Moce auta: `F` pięść z maski, `G` kamuflaż (na 20 s wygląda i ma wielkość zwykłego auta z ulicy, znika z mapy innych graczy).
+- Woda: przycisk mocy zmienia się w „Wyskok” i wynosi auto łukiem na najbliższy wolny brzeg, spod mostu najpierw wypływa (`js/wyskok.js`).
 - Robot na komputerze: `WSAD` chodzenie, mysz celowanie, lewy przycisk cios, prawy laser, spacja skok (dłużej = wyżej). Robot nie lata.
 - Robot na telefonie i pilocie: lewa gałka to kierunek chodzenia, prawa strona to rozglądanie się i celowanie (`js/galka.js`), przyciski Skok, Cios, Laser i Auto.
 
