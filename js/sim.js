@@ -2,6 +2,7 @@
 import { SPACING, clamp, groundAt, pointAt, project } from './tracks.js';
 import { krokParkingu, naParkingu } from './parking-pb.js';
 import { podZiemia, sciana, tunele, wSrodku, wlaczTunele } from './tunele.js';
+import { PLYWA, lec, wyskocz } from './wyskok.js';
 import { USKOK, bridge, dach, dno, domyPrzy, grunt, height, inBuilding, inWater, lustro, podBrzegiem, ramp, roof, outside, scianaDachu, scianaWody, tafla, touch, wObrysie, wallOn, wayOut } from './miasto.js';
 import { strike } from './ruch.js';
 import { parkedKind } from './ulica.js';
@@ -144,12 +145,12 @@ function stepShots(w, dt) {
 
 /** Przenosi auto w inne miejsce miasta. */
 export function moveTo(c, p) {
-  Object.assign(c, { x: p.x, z: p.z, y: height(p.x, p.z), a: p.a, vx: 0, vy: 0, vz: 0, yaw: 0, speed: 0, slip: 0, hop: 0, air: false, wings: false, airTime: 0, nose: 0, pitch: 0, roll: 0, drift: 0, fuse: 0, spin: 0, boost: 0, stuck: 0, safe: 2, homeWait: 2, nad: false, naDachu: false, woda: 0, slam: false, zamach: 0 });
+  Object.assign(c, { x: p.x, z: p.z, y: height(p.x, p.z), a: p.a, vx: 0, vy: 0, vz: 0, yaw: 0, speed: 0, slip: 0, hop: 0, air: false, wings: false, airTime: 0, nose: 0, pitch: 0, roll: 0, drift: 0, fuse: 0, spin: 0, boost: 0, stuck: 0, safe: 2, homeWait: 2, nad: false, naDachu: false, woda: 0, wyskok: null, slam: false, zamach: 0 });
   c.home = [{ x: p.x, y: c.y, z: p.z, a: p.a }, { x: p.x, y: c.y, z: p.z, a: p.a }];
 }
 function respawn(w, c) {
   const s = c.progress + 2, p = w.track.free ? c.home[0] : pointAt(w.track, s, 0);
-  Object.assign(c, { x: p.x, y: Math.max(p.y ?? -1e9, height(p.x, p.z)), hop: 0, z: p.z, a: p.a, vx: 0, vy: 0, vz: 0, yaw: 0, speed: 0, slip: 0, air: false, wings: false, airTime: 0, lat: 0, nose: 0, pitch: 0, drift: 0, fuse: 0, safe: 2, spin: 0, boost: 0, stuck: 0, homeWait: 2, nad: false, naDachu: false, woda: 0, slam: false, zamach: 0 });
+  Object.assign(c, { x: p.x, y: Math.max(p.y ?? -1e9, height(p.x, p.z)), hop: 0, z: p.z, a: p.a, vx: 0, vy: 0, vz: 0, yaw: 0, speed: 0, slip: 0, air: false, wings: false, airTime: 0, lat: 0, nose: 0, pitch: 0, drift: 0, fuse: 0, safe: 2, spin: 0, boost: 0, stuck: 0, homeWait: 2, nad: false, naDachu: false, woda: 0, wyskok: null, slam: false, zamach: 0 });
   if (!w.track.free) c.progress = c.best = s;
   emit(w, 'respawn', c);
 }
@@ -232,10 +233,15 @@ function stepCar(w, c, input, dt) {
   let u = c.vx * Math.cos(c.a) + c.vz * Math.sin(c.a), s = -c.vx * Math.sin(c.a) + c.vz * Math.cos(c.a);
   const before = u, cx = Math.cos(c.a) * 1.4 * sk, cz = Math.sin(c.a) * 1.4 * sk;
   const T = track.free ? tafla(c.x, c.z, c.y) : null, zan = T === null ? 0 : clamp((T - c.y) / (1.5 * sk), 0, 1); woda(w, c, T, zan);
+  if (c.wyskok) { const y = c.y; if (lec(c, dt, R0)) { if (T !== null && y < T && c.y >= T) emit(w, 'plusk', c, { y: T, power: 22 }); c.usePrev = !!input.use; c.hop = Math.max(0, c.y - grunt(c.x, c.z, c.y)); return; } }
+  else if (T !== null && !c.bot && zan > PLYWA) { // przycisk mocy wynosi auto na brzeg; kto dłużej pcha w mur, wyskakuje sam
+    c.utkWoda = gas && Math.hypot(c.vx, c.vz) < 3 ? (c.utkWoda ?? 0) + dt : 0; const klik = input.use && !c.usePrev;
+    if (klik || c.utkWoda > 1.5) { c.utkWoda = 0; c.usePrev = !!input.use; if (wyskocz(c)) { emit(w, 'jump', c, { power: c.vy }); return; } if (klik) c.boost = Math.max(c.boost, 1.2); } // gdy naprawdę nie ma jak wyskoczyć, zostaje turbo
+  }
   // Pochylenie ulicy: wzdłuż auta i w poprzek
   const soil = (x, z) => { let t = track.free ? grunt(x, z, c.y) : height(x, z); if (T !== null || c.woda > 0) t = t > c.y + 3.5 ? c.y : Math.max(t, c.y - 2.5); return (track.free && bridge(x, z, Math.max(t, c.y))?.y) || t; };
   const D = c.naDachu && !c.air ? polacPod(c, sk) : null, strome = D ? clamp((D.t - 0.35) / 0.65, 0, 1) : 0; if (strome) { S.a *= 1 - 0.75 * strome; S.ba *= 1 - 0.6 * strome; S.b *= 1 - 0.6 * strome; S.g = S.g * (1 - strome) ** 2 + 2; } // na stromej połaci opony trzymają i ciągną słabiej
-  if (zan) { S.v += (WODA.v - S.v) * zan; S.bv += (WODA.bv - S.bv) * zan; S.a *= 1 - 0.35 * zan; S.ba *= 1 - 0.45 * zan; S.g *= 1 - 0.45 * zan; S.b *= 1 - 0.3 * zan; } // woda stawia opór
+  if (zan) { S.v += (WODA.v - S.v) * zan; S.bv += (WODA.bv - S.bv) * zan; S.a *= 1 - 0.35 * zan; S.ba *= 1 - 0.45 * zan; S.g *= 1 - 0.45 * zan; S.b *= 1 - 0.3 * zan; S.a = Math.max(S.a, 14 * zan); } // woda stawia opór
   const climb = D ? D.climb : Math.atan((soil(c.x + cx, c.z + cz) - soil(c.x - cx, c.z - cz)) / (2.8 * sk)), bank = D ? D.bank : Math.atan((soil(c.x - cz, c.z + cx) - soil(c.x + cz, c.z - cx)) / (2.8 * sk));
   const vmax = maks(); if (c.air && zan) { const k = Math.max(0, 1 - 1.6 * zan * dt); c.vx *= k; c.vz *= k; }
   if (c.robot) { chod(c, input, { ...S, v: S.v * (1 - c.dmg * 0.35) }, W, dt); u = before; c.steer = c.celP ?? 0; c.drift = c.burn = 0; }

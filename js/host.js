@@ -11,6 +11,7 @@ import { podworkaWalls } from './podworka-dane.js';
 import { ZNAKI, drawPin } from './znaki.js';
 import { naParkingu } from './parking-pb.js';
 import { podZiemia, wSrodku, wolne } from './tunele.js';
+import { PLYWA } from './wyskok.js';
 import { MIEJSCA, dno, grunt, height, inBuilding, loadTerrain, loadThings, place, roof, street, setExtra, tafla, tileAt } from './miasto.js';
 import { AUTA, BIEGI, NA_START, PIESZO, auto, nextAuto, rozmiar } from './auta.js';
 import { DOMYSLNY, EFEKTY, czytajGaraz } from './garaz.js';
@@ -189,7 +190,7 @@ function ustawGaraz(p, g) {
 }
 const flying = p => (sim?.track.free && auto(p.auto).fly) || null;
 /** Napis na przycisku mocy: w jeździe swobodnej zależy od tego, co teraz zrobi. */
-const moc = c => !c ? null : c.robot ? 'Skok' : c.spec?.fly ? 'W górę' : sim.track.free && c.air && !c.wings ? (c.moce ? 'Przemiana' : c.bezSkrzydel ? null : 'Skrzydła') : sim.track.free && !c.air && c.boost > 0 && c.speed > 14 ? 'Skok' : POWERS[c.power] ?? null;
+const moc = c => !c ? null : sim.track.free && !c.spec?.fly && (c.wyskok || c.woda > PLYWA) ? 'Wyskok' : c.robot ? 'Skok' : c.spec?.fly ? 'W górę' : sim.track.free && c.air && !c.wings ? (c.moce ? 'Przemiana' : c.bezSkrzydel ? null : 'Skrzydła') : sim.track.free && !c.air && c.boost > 0 && c.speed > 14 ? 'Skok' : POWERS[c.power] ?? null;
 const say = (p, text, time = 2.4) => { if (p) p.say = { text, until: clock + time }; };
 const isAway = p => performance.now() - p.seen > AWAY_MS;
 const present = () => [...players.values()].filter(p => !isAway(p));
@@ -522,7 +523,7 @@ function handleEvents() {
       if (cam) cam.shake = 1.4;
     } else if (e.type === 'land' && !(r?.car.woda > 0)) { P.burst(e.x, e.y + 0.2, e.z, Math.min(18, e.power), { color: dust, jitter: 6, vy: 2, life: 0.8, size: 0.7, grow: 2.6, alpha: 0.35, drag: 2.5 }); if (cam) cam.shake = Math.min(0.7, e.power * 0.025); }
     else if (e.type === 'wall' || e.type === 'bump') { P.burst(e.x, e.y + 0.6, e.z, 12, { color: '#ffd27a', power: 5, add: 1, jitter: 12, vy: 4, g: 30, life: 0.45, size: 0.16, grow: 0.04 }); if (cam) cam.shake = 0.35; }
-    else if (e.type === 'plusk') { const n = Math.min(70, 14 + e.power * 2); P.burst(e.x, e.y + 0.3, e.z, n, { color: kropla(), jitter: 4 + e.power * 0.25, vx: (r?.car.vx ?? 0) * 0.35, vz: (r?.car.vz ?? 0) * 0.35, vy: 6 + e.power * 0.35, g: 32, life: 1, size: 0.55, grow: 1.5, alpha: 0.6, drag: 0.8 }); if (cam) cam.shake = Math.min(0.6, e.power * 0.02); }
+    else if (e.type === 'plusk') { if (r?.player && !r.car.wyskok && !r.car.spec?.fly && (r.player.pluski = (r.player.pluski ?? 0) + 1) < 4) say(r.player, '„Wyskok” wyniesie cię na brzeg', 3); const n = Math.min(70, 14 + e.power * 2); P.burst(e.x, e.y + 0.3, e.z, n, { color: kropla(), jitter: 4 + e.power * 0.25, vx: (r?.car.vx ?? 0) * 0.35, vz: (r?.car.vz ?? 0) * 0.35, vy: 6 + e.power * 0.35, g: 32, life: 1, size: 0.55, grow: 1.5, alpha: 0.6, drag: 0.8 }); if (cam) cam.shake = Math.min(0.6, e.power * 0.02); }
     else if (e.type === 'fall') P.burst(e.x, e.y - 2.5, e.z, 60, { color: '#d8ecf2', jitter: 9, vy: 17, g: 32, life: 1.1, size: 0.8, grow: 1.8, alpha: 0.6, drag: 0.8 });
     else if (e.type === 'pickup') P.burst(e.x, e.y + 1.6, e.z, 22, { color: '#6ff0ff', power: 3, add: 1, jitter: 10, life: 0.5, size: 0.3, grow: 0.05, drag: 2 });
     else if (e.type === 'use' && e.power === 'emp') { for (let i = 0; i < 70; i++) { const a = (i / 70) * 6.283; P.spawn(e.x, e.y + 0.8, e.z, { color: '#b58cff', power: 4, add: 1, vx: Math.cos(a) * 60, vz: Math.sin(a) * 60, life: 0.7, size: 0.9, grow: 0.3, drag: 1.5 }); } }
