@@ -27,7 +27,7 @@ import { grupa, nasluchuj } from './lacze.js';
 import { createGlos } from './glos.js';
 import { DROGOWE, MIJANIA, SWIATLA, nastepne } from './swiatla.js';
 import { createWspolny } from './wspolny.js';
-import { CHOWAJACY, RUNDY, STREFA, czytajDane, losuj } from './chowany.js';
+import { RADAR, CHOWAJACY, RUNDY, STREFA, czytajDane, losuj } from './chowany.js';
 import { makeChowany } from './chowany-gra.js';
 import { LISTA, OGLOS, createCzat, createLista, czysc, czytajId, kodSerwera, noweId } from './serwery.js';
 import { DL_NAZWY, makeCzat, makeSerwery, pytajONazwe } from './serwery-ui.js';
@@ -170,7 +170,8 @@ function readLocal(dt) {
       const g = pads[p.pad]; if (!g) { kick(p.id); continue; }
       const b = i => g.buttons[i]?.value > 0.15; if (b(3) && !p.swap) swapCar(p); p.swap = b(3); const x = g.axes[0] ?? 0, os = i => { const v = g.axes[i] ?? 0; return Math.abs(v) < 0.14 ? 0 : v; }; { const nowe = { robot: b(4), cios: b(1) && !!p.racer?.car.robot || b(5) && !!p.racer?.car.moce, laser: b(7) && !!p.racer?.car.robot, kamuflaz: b(12), strzal: b(5) && chow.szuka(p) }, stare = p.wcis ?? {}; p.wcis = nowe; for (const k in nowe) if (nowe[k] && !stare[k] && (p.racer?.car.moce || k === 'strzal')) sprzet(p, k); }
       if (p.racer?.car.robot) { p.pra = (p.pra ?? 0) + os(2) * 2.9 * dt; p.prp = (p.prp ?? 0) - os(3) * 1.7 * dt; p.input = { use: b(0) || b(2), mx: b(14) ? -1 : b(15) ? 1 : os(0), my: b(12) ? 1 : b(13) ? -1 : -os(1), ra: p.pra, rp: p.prp }; continue; }
-      p.input = { steer: b(14) ? -1 : b(15) ? 1 : Math.abs(x) < 0.12 ? 0 : x * Math.abs(x) ** 0.4, gas: b(7) || b(0), brake: b(6) || b(1), use: b(2) || b(5) && !p.racer?.car.moce && !chow.szuka(p) };
+      if (p.racer?.car.spec?.fly) { p.pra = (p.pra ?? 0) + os(2) * 2.4 * dt; p.prp = (p.prp ?? 0) - os(3) * 1.6 * dt; }
+      p.input = { ra: p.pra ?? 0, rp: p.prp ?? 0, steer: b(14) ? -1 : b(15) ? 1 : Math.abs(x) < 0.12 ? 0 : x * Math.abs(x) ** 0.4, gas: b(7) || b(0), brake: b(6) || b(1), use: b(2) || b(5) && !p.racer?.car.moce && !chow.szuka(p) };
     } else if (p.touch) p.input = { ...dotyk.input };
     else if (p.keys !== undefined) {
       const sets = players.has('klawisze-1') ? [KEYS[p.keys]] : KEYS, on = k => sets.some(s => down.has(s[k])), to = on('right') - on('left');
@@ -310,7 +311,7 @@ function joinRide(player) {
 }
 /** Nowy model auta gracza, od razu bez wgnieceń. */
 function remodel(r) {
-  const kind = auto(r.player.auto); stage.scene.remove(r.model.root); r.model.dispose(); r.car.spec = kind.spec; r.car.mass = kind.mass; r.car.moce = !!kind.robot && !!sim.track.free; r.car.kamuf = 0; r.car.slam = false; if (sim.track.free) r.car.skala = rozmiar(false); r.car.laser = 0; r.car.promien = null; r.car.dmg = 0; r.model = makeCar(r.color, r.name, r.player.slot + 1, kind); r.model.beam.visible = false; stage.scene.add(r.model.root); r.car.pitch = r.car.roll = 0; r.car.fuse = 0; r.car.robot = r.car.drzwi = false;
+  const kind = auto(r.player.auto); stage.scene.remove(r.model.root); r.model.dispose(); r.car.spec = kind.spec; r.car.mass = kind.mass; r.car.moce = !!kind.robot && !!sim.track.free; r.car.kamuf = 0; r.car.slam = false; if (sim.track.free) r.car.skala = rozmiar(false); r.car.laser = 0; r.car.promien = null; r.car.dmg = 0; r.model = makeCar(r.color, r.name, r.player.slot + 1, kind); r.model.beam.visible = false; stage.scene.add(r.model.root); r.car.pitch = r.car.roll = 0; r.car.fuse = 0; r.car.robot = r.car.drzwi = false; r.player.oko = null;
 }
 /** Wyposażenie auta: LED-y, drzwi, widok z kabiny i przemiana w robota. */
 function sprzet(p, co) {
@@ -339,7 +340,7 @@ function sprzet(p, co) {
 function swapCar(p, id = null) {
   if (playing() && chow.zmien(p, id)) return; id ??= nextAuto(p.auto);
   if (sim.track.free || !playing()) p.auto = auto(id).id; const r = p.racer; if (p.keys === 0 || p.touch) document.querySelector(`[name=auto][value="${p.auto}"]`).checked = true;
-  if (r && sim.track.free && playing()) { remodel(r); if (p.cam) p.cam.back = 14; say(p, r.car.spec?.fly ? 'Gaz: do przodu, moc: w górę, hamulec: w dół' : auto(p.auto).name, r.car.spec?.fly ? 5 : 1.5); }
+  if (r && sim.track.free && playing()) { remodel(r); if (p.cam) p.cam.back = 14; say(p, r.car.spec?.fly ? p.keys !== undefined ? 'Kliknij obraz, a myszą się rozejrzysz' : 'Gaz: do przodu. Prawy kciuk: rozglądanie' : auto(p.auto).name, r.car.spec?.fly ? 5 : 1.5); }
 }
 const demo = () => { setGrid([], 5, Infinity); audio.deszcz(false); };
 
@@ -405,7 +406,7 @@ function tick(dt) {
     return;
   }
   inputs.clear(); readLocal(dt);
-  for (const r of racers) if (r.player) { const i = isAway(r.player) ? {} : prowadz(r, dt) ?? (r.car.robot ? wejscieRobota(r, dt) : r.player.input); inputs.set(r.car.slot, chow.stan() ? chow.wejscie(r, i) : i); } else if (r.bot) inputs.set(r.car.slot, chow.wejscieBota(r, dt));
+  for (const r of racers) if (r.player) { const i = isAway(r.player) ? {} : prowadz(r, dt) ?? (r.car.robot ? wejscieRobota(r, dt) : r.car.spec?.fly ? wejscieDrona(r, dt) : r.player.input); inputs.set(r.car.slot, chow.stan() ? chow.wejscie(r, i) : i); } else if (r.bot) inputs.set(r.car.slot, chow.wejscieBota(r, dt));
   sim.now = clock; step(sim, inputs, dt); for (const r of racers) if (r.player) { migacz(r.car, dt, r.player.mig); r.player.mig = null; if (sim.track.free && !chow.stan()) punktuj(r, dt); }
   if (pokoj) sim.goscie = rywale().map(g => g.car); if (pokoj && (sim.track.free || wspolny.stan()?.ruszyl)) for (const g of ekipa.goscie.values()) for (const r of racers) if (r.player) zderz(sim, r.car, g.car);
   if (phase === 'race') chow.krok(dt);
@@ -428,14 +429,23 @@ function wejscieRobota(r, dt) {
   if (k.cisza > 1.2 && v > 8 && Math.hypot(x, y) > 0.2 && !(c.laser > 0)) { const o = wrap(Math.atan2(c.vz, c.vx) - k.a); if (Math.abs(o) < 2.3) k.a = wrap(k.a + o * alpha(1.3, dt)); k.p += (-0.1 - k.p) * alpha(0.8, dt); } // kto się nie rozgląda, temu kamera sama wraca za plecy
   return { use: !!i.use, ruch: [cs * y - sn * x, sn * y + cs * x], patrz: k.a, cel: c.laser > 0 ? podCelownikiem(p) : undefined };
 }
+/** Dron: mysz, prawy kciuk albo prawa gałka obraca kamerę wokół niego, p.oko = { a: w bok od dziobu, p: w górę }. Działko strzela tam, gdzie się patrzy (c.oko, c.okoP). */
+function wejscieDrona(r, dt) {
+  const p = r.player, i = p.input, c = r.car, k = p.oko ??= { a: 0, p: DRON_P, ra: i.ra ?? 0, rp: i.rp ?? 0, cisza: 9, gaz: true }, da = (i.ra ?? 0) - k.ra, dp = (i.rp ?? 0) - k.rp; k.ra = i.ra ?? 0; k.rp = i.rp ?? 0;
+  if (da || dp) { k.a = wrap(k.a + Math.max(-1.5, Math.min(1.5, da))); k.p = Math.max(-1.35, Math.min(0.5, k.p + dp)); k.cisza = 0; k.zwrot = false; } else k.cisza += dt;
+  if (i.gas && !k.gaz && Math.abs(c.speed) < 8 && Math.abs(k.a) > 0.3) k.zwrot = true; k.gaz = !!i.gas; if (!i.gas || Math.abs(i.steer) > 0.3) k.zwrot = false; // z zawisu rusza tam, gdzie gracz patrzy
+  if (k.zwrot) { const o = Math.max(-5 * dt, Math.min(5 * dt, k.a)); c.a = wrap(c.a + o); k.a -= o; if (p.cam) p.cam.a = wrap(p.cam.a + o); if (Math.abs(k.a) < 0.02) k.zwrot = false; }
+  else if (k.cisza > 1.6 && (i.gas || Math.abs(i.steer) > 0.3)) { k.a -= k.a * alpha(1.8, dt); k.p += (DRON_P - k.p) * alpha(1, dt); } // w locie, gdy nikt się nie rozgląda, kamera wraca za drona
+  c.oko = wrap((p.cam?.a ?? c.a) + k.a - c.a); c.okoP = k.p; return i;
+}
 /** Punkt miasta pod środkiem ekranu gracza. */
 function podCelownikiem(p) {
   const { a, p: g } = p.patrz, c = p.racer.car, o = p.cam?.cam.position ?? c, dx = Math.cos(a) * Math.cos(g), dy = Math.sin(g), dz = Math.sin(a) * Math.cos(g); let d = Math.hypot(o.x - c.x, o.z - c.z) + 6;
   for (; d < 190; d += 2.5) { const x = o.x + dx * d, y = o.y + dy * d, z = o.z + dz * d; if (y < height(x, z) || y < (roof(x, z) ?? -1e9)) break; } return [o.x + dx * d, o.y + dy * d, o.z + dz * d];
 }
 // Mysz: po kliknięciu obrazu rozgląda się i celuje, lewy przycisk to cios, prawy laser
-const mysz = () => { const p = players.get('klawisze-0'); return playing() && p?.racer?.car.robot ? p : null; }, chwyc = () => { try { $('view').requestPointerLock?.()?.catch?.(() => {}); } catch { /* bez myszy: kamera chodzi sama */ } }, chwycona = () => document.pointerLockElement === $('view');
-$('view').addEventListener('mousedown', e => { const p = mysz(); if (!p) return; e.preventDefault(); if (!chwycona()) return chwyc(); if (e.button === 0) sprzet(p, 'cios'); else if (e.button === 2) sprzet(p, 'laser'); });
+const mysz = () => { const p = players.get('klawisze-0'), c = p?.racer?.car; return playing() && (c?.robot || c?.spec?.fly) ? p : null; }, chwyc = () => { try { $('view').requestPointerLock?.()?.catch?.(() => {}); } catch { /* bez myszy: kamera chodzi sama */ } }, chwycona = () => document.pointerLockElement === $('view');
+$('view').addEventListener('mousedown', e => { const p = mysz(); if (!p) return; e.preventDefault(); if (!chwycona()) return chwyc(); if (!p.racer.car.robot) { if (e.button === 0) sprzet(p, 'strzal'); return; } if (e.button === 0) sprzet(p, 'cios'); else if (e.button === 2) sprzet(p, 'laser'); });
 $('view').addEventListener('contextmenu', e => { if (mysz()) e.preventDefault(); });
 addEventListener('mousemove', e => { if (!chwycona()) return; const p = mysz(); if (!p) return; p.mra = (p.mra ?? 0) + e.movementX * 0.0024; p.mrp = (p.mrp ?? 0) - e.movementY * 0.0019; });
 /** Oddaje kursor, gdy robot znów jest autem albo otworzyło się jakieś okno. */
@@ -735,6 +745,7 @@ function schowane(c) { const l = sim.track.free ? tafla(c.x, c.z, c.y) : null; r
 /* ---------- kamery ---------- */
 
 let views = [];
+const DRON_P = -0.124; // zwykłe pochylenie kamery drona
 const demoCam = new THREE.PerspectiveCamera(48, 1, 0.4, 5200);
 const alpha = (rate, dt) => 1 - Math.exp(-rate * dt);
 const wrap = d => Math.atan2(Math.sin(d), Math.cos(d));
@@ -749,10 +760,10 @@ function chase(p, pos, dt) {
   k.y += (pos.y - k.y) * alpha(c.air ? 7 : 16, dt);
   const mokro = c.woda > 0, ahead = mokro ? 0 : height(pos.x + Math.cos(k.a) * 14, pos.z + Math.sin(k.a) * 14) - height(pos.x, pos.z); k.tilt = (k.tilt ?? 0) + ((c.deck || c.air ? 0 : ahead) * 0.38 - (k.tilt ?? 0)) * alpha(5, dt);
   const fly = c.spec?.fly, K = c.skala > 1 && !fly ? 1.78 : 1, CD = [0.72, 1, 1.42][p.camD ?? 1];
-  if (c.robot) return kameraRobota(p, k, pos, dt);
+  if (c.robot) return kameraRobota(p, k, pos, dt); k.wid = null; if (fly && !(p.kabina && !c.kamuf)) return kameraDrona(p, k, pos, dt);
   if (p.kabina && !c.kamuf && c.spin <= 0) { // oczy kierowcy: kamera sztywno w aucie
     const o = p.racer.model.oko, m = p.racer.model.root; o.updateWorldMatrix(true, false); const V = new THREE.Vector3(); o.getWorldPosition(k.cam.position); if (k.cam.near !== 0.12) { k.cam.near = 0.12; k.cam.updateProjectionMatrix(); }
-    k.fov += (72 - k.fov) * alpha(5, dt); k.cam.fov = k.fov; k.cam.up.set(0, 1, 0).applyQuaternion(m.quaternion); V.set(10, -1.1, c.steer * 0.9).applyQuaternion(m.quaternion).add(k.cam.position); k.cam.lookAt(V); k.back = 9; p.racer.model.kokpit(c, clock, p.nav?.wsk ? `${metry(p.nav.wsk.za)}: ${p.nav.wsk.tekst}` : c.street); return k.cam;
+    k.fov += (72 - k.fov) * alpha(5, dt); k.cam.fov = k.fov; k.cam.up.set(0, 1, 0).applyQuaternion(m.quaternion); V.set(10, -1.1, c.steer * 0.9).applyQuaternion(m.quaternion).add(k.cam.position); if (fly && p.oko) { const w = p.oko, y = k.wid = k.a + w.a; k.cam.up.set(0, 1, 0); V.copy(k.cam.position).add(new THREE.Vector3(Math.cos(y) * Math.cos(w.p), Math.sin(w.p), Math.sin(y) * Math.cos(w.p))); } k.cam.lookAt(V); k.back = 9; p.racer.model.kokpit(c, clock, p.nav?.wsk ? `${metry(p.nav.wsk.za)}: ${p.nav.wsk.tekst}` : c.street); return k.cam;
   }
   if (k.cam.near !== 0.4) { k.cam.near = 0.4; k.cam.up.set(0, 1, 0); }
   k.back += (CD * (c.wings ? 11 * K + v * 0.02 : fly ? 8.5 + v * 0.02 : phase === 'count' ? 6.6 * K + countdown * 1.6 : 7.4 * K + v * 0.018 + (c.boost > 0 ? 1.4 : 0) + Math.min(5, (c.hop ?? 0) * 0.35)) - k.back) * alpha(4, dt);
@@ -766,6 +777,14 @@ function chase(p, pos, dt) {
   k.cam.position.set(x + j(), Math.max(k.y + (dol ? 3 : 3.1 * K), dol && wSrodku(x, z) ? -1e9 : (dol ? grunt(x, z, k.y) : sim.track.free ? dno(x, z, k.y) ?? (mokro && dno(pos.x, pos.z, k.y) !== null && height(x, z) > k.y + 5 ? k.y : stage.world.terrain(x, z)) : stage.world.terrain(x, z)) + 2.3) + j(), z + j()); wodnaKamera(k, pos, c, x, z); if (dol && naParkingu(pos.x, pos.z, pos.y)) k.cam.position.y = Math.min(k.cam.position.y, grunt(x, z, k.y) + 6.6);
   k.cam.fov = k.fov; k.cam.lookAt(pos.x + Math.cos(k.a) * 6, k.y + 1.3 * K + k.tilt, pos.z + Math.sin(k.a) * 6);
   return k.cam;
+}
+
+/** Kamera drona: krąży wokół niego w stronę, w którą patrzy gracz. Dron zostaje pod środkiem ekranu, także przy patrzeniu prosto w dół. */
+function kameraDrona(p, k, pos, dt) {
+  const c = p.racer.car, v = Math.hypot(c.vx, c.vz), w = p.oko ?? { a: 0, p: DRON_P }, a = k.wid = k.a + w.a; if (k.cam.near !== 0.4) { k.cam.near = 0.4; k.cam.up.set(0, 1, 0); } k.shake = Math.max(0, k.shake - dt * 2.2);
+  const cs = Math.cos(a), sn = Math.sin(a), cp = Math.cos(w.p), sp = Math.sin(w.p), H = 2.05 + 2.4 * Math.max(0, -sp - 0.15), X = pos.x - cs * sp * H, Z = pos.z - sn * sp * H, Y = k.y + cp * H; k.back += ([0.72, 1, 1.42][p.camD ?? 1] * (8.5 + v * 0.02) - k.back) * alpha(4, dt); k.fov += (62 + Math.min(1, v / 80) * 16 - k.fov) * alpha(5, dt);
+  const wolno = (x, y, z) => y > stage.world.terrain(x, z) + 1 && y > (roof(x, z) ?? -1e9) + 0.6; let d = 2; for (; d < k.back; d += 1) if (!wolno(X - cs * cp * d, Y - sp * d, Z - sn * cp * d)) break; const b = Math.min(k.back, Math.max(2, d - 0.5)); // kamera nie wchodzi w ściany ani w ziemię
+  const s = k.shake * k.shake * 0.7, j = () => (Math.random() - 0.5) * s, P = k.cam.position; P.set(X - cs * cp * b + j(), Math.max(Y - sp * b, stage.world.terrain(X - cs * cp * b, Z - sn * cp * b) + 0.6) + j(), Z - sn * cp * b + j()); k.cam.fov = k.fov; k.cam.lookAt(P.x + cs * cp * 50, P.y + sp * 50, P.z + sn * cp * 50); return k.cam;
 }
 
 /** Kamera robota: zza prawego barku, w stronę, w którą patrzy gracz; środek ekranu to celownik. */
@@ -824,7 +843,7 @@ let hintEnd = 0;
 /** Pasek z klawiszami: sam znika po kilkunastu sekundach; H albo przycisk pokazuje go na stałe. */
 function hint(on, stay = false) {
   const b = $('hint'), keys = views.filter(p => p.keys !== undefined); clearTimeout(hintEnd); b.hidden = !on || (!keys.length && !stay); if (b.hidden) return;
-  const two = keys.length > 1, free = sim.track.free, list = chow.trwa() ? [['WASD', 'jazda'], ['Spacja', 'moc'], ['F', 'strzał szukającego'], ['C', 'zmień pojazd'], ['R', 'robot albo auto'], ['mysz', 'celowanie robota'], ['M', 'mapa ze śladami'], ['V', 'kabina'], ...(pokojKod ? [['Z', 'czat'], ['Ctrl (trzymaj)', 'mów na głos']] : []), ['U', 'menu']] : [[two ? 'WASD / strzałki' : 'WASD', 'jazda'], ...(free ? [['1–6', 'biegi'], ['0', 'automat'], ['J', 'trasa'], ['K', 'auto jedzie samo'], ['B', 'garaż']] : []), [two ? 'Spacja / Enter' : 'Spacja', free ? 'turbo, drugi raz: skok, w locie: skrzydła' : 'moc'], ['skręt + gaz + hamulec', free ? 'drift, na postoju: palenie gumy' : 'drift'], ...(free ? [['C', 'auto'], ['Q / E', 'kierunkowskazy'], ['X', 'awaryjne'], ['L', 'światła'], ['I', 'LED-y'], ['Y', 'klakson'], ['O', 'drzwi'], ['V', 'kabina'], ['R', 'robot albo auto'], ['F / G', 'cios i laser, w aucie Robota pięść i kamuflaż'], ['P', 'pogoda'], ['N', 'pora dnia'], ['T', 'adres'], ['M', 'mapa'], ...(pokojKod ? [['Z', 'czat'], ['Ctrl (trzymaj)', 'mów na głos']] : []), ['U', 'menu']] : [['V', 'kabina'], ['L', 'światła'], ['Q / E', 'kierunkowskazy'], ['Y', 'klakson'], ['P', 'pogoda']])];
+  const two = keys.length > 1, free = sim.track.free, list = chow.trwa() ? [['WASD', 'jazda'], ['Spacja', 'moc'], ['F', 'strzał szukającego'], ['C', 'zmień pojazd'], ['R', 'robot albo auto'], ['mysz', 'celowanie robota i drona'], ['M', 'mapa ze śladami'], ['V', 'kabina'], ...(pokojKod ? [['Z', 'czat'], ['Ctrl (trzymaj)', 'mów na głos']] : []), ['U', 'menu']] : [[two ? 'WASD / strzałki' : 'WASD', 'jazda'], ...(free ? [['1–6', 'biegi'], ['0', 'automat'], ['J', 'trasa'], ['K', 'auto jedzie samo'], ['B', 'garaż']] : []), [two ? 'Spacja / Enter' : 'Spacja', free ? 'turbo, drugi raz: skok, w locie: skrzydła' : 'moc'], ['skręt + gaz + hamulec', free ? 'drift, na postoju: palenie gumy' : 'drift'], ...(free ? [['C', 'auto'], ['Q / E', 'kierunkowskazy'], ['X', 'awaryjne'], ['L', 'światła'], ['I', 'LED-y'], ['Y', 'klakson'], ['O', 'drzwi'], ['V', 'kabina'], ['R', 'robot albo auto'], ['F / G', 'cios i laser, w aucie Robota pięść i kamuflaż'], ['P', 'pogoda'], ['N', 'pora dnia'], ['T', 'adres'], ['M', 'mapa'], ...(pokojKod ? [['Z', 'czat'], ['Ctrl (trzymaj)', 'mów na głos']] : []), ['U', 'menu']] : [['V', 'kabina'], ['L', 'światła'], ['Q / E', 'kierunkowskazy'], ['Y', 'klakson'], ['P', 'pogoda']])];
   const KROTKO = new Set(['jazda', 'biegi', 'trasa', 'auto jedzie samo', 'garaż', 'kabina', 'mapa', 'czat', 'menu', 'moc', 'drift', 'turbo, drugi raz: skok, w locie: skrzydła']); if (!stay && !chow.trwa()) { list.splice(0, list.length, ...list.filter(q => KROTKO.has(q[1])), ['H', 'wszystkie']); }
   b.replaceChildren(...list.map(([k, t]) => { const s = el('span', ''); s.append(el('kbd', '', k), t); return s; })); if (!stay) hintEnd = setTimeout(() => { b.hidden = true; }, 14000);
 }
@@ -836,8 +855,8 @@ function drawHud(list) {
     else { set(h.pos, list.indexOf(p.racer) + 1); set(h.of, `/${list.length}`); set(h.lap, `Okrążenie ${lapOf(sim, c)}/${sim.laps}`); }
     set(h.power, moc(c) ? moc(c) + (p.keys === undefined ? '' : p.keys ? ' · Enter' : ' · Spacja') : ''); h.power.dataset.p = c.power ?? (moc(c) ? 'turbo' : '');
     if (h.chow) rysujChowany(p, c);
-    h.celownik.hidden = !c.robot; h.celownik.classList.toggle('laduje', c.czekaL > 0 && !(c.laser > 0));
-    if (p.touch) { dotyk.robot(!!c.robot); document.body.classList.toggle('moce', !!c.moce); $('dpiesc').hidden = $('dkamuf').hidden = !c.moce || !!c.robot; $('dzmiana').hidden = !c.moce; set($('dzmiana'), c.robot ? 'Auto' : 'Robot'); set($('dkamuf'), c.kamuf ? 'Pokaż się' : 'Kamuflaż'); $('dkamuf').classList.toggle('laduje', c.czekaK > 0); for (const k of ['dpiesc', 'dakcja1']) $(k).classList.toggle('laduje', !!c.moce && c.czekaC > 0); $('dakcja2').classList.toggle('laduje', !!c.robot && c.czekaL > 0); }
+    { const dzialko = !!c.spec?.fly && chow.szuka(p) && chow.trwa(); h.celownik.hidden = !c.robot && !dzialko; h.celownik.classList.toggle('laduje', dzialko ? r2(p.racer.chow.czeka) > 0 || p.racer.chow.zar : c.czekaL > 0 && !(c.laser > 0)); }
+    if (p.touch) { document.body.classList.toggle('dron', !!c.spec?.fly); dotyk.robot(!!c.robot); document.body.classList.toggle('moce', !!c.moce); $('dpiesc').hidden = $('dkamuf').hidden = !c.moce || !!c.robot; $('dzmiana').hidden = !c.moce; set($('dzmiana'), c.robot ? 'Auto' : 'Robot'); set($('dkamuf'), c.kamuf ? 'Pokaż się' : 'Kamuflaż'); $('dkamuf').classList.toggle('laduje', c.czekaK > 0); for (const k of ['dpiesc', 'dakcja1']) $(k).classList.toggle('laduje', !!c.moce && c.czekaC > 0); $('dakcja2').classList.toggle('laduje', !!c.robot && c.czekaL > 0); }
     if (p.touch) dotyk.label(moc(c) ?? 'Moc', c.spec?.fly ? 'W dół' : c.wings ? 'Złóż' : 'Hamulec'), $('dmoc').classList.toggle('pusta', !moc(c)), $('ddrift').hidden = !!c.spec?.fly, $('dakcja1').hidden = $('dakcja2').hidden = !sim.track.free || !!c.spec?.fly || chow.trwa() && !c.robot, set($('dakcja1'), c.robot ? 'Cios' : 'Bieg −'), set($('dakcja2'), c.robot ? 'Laser' : 'Bieg +'), $('dmoc').dataset.p = c.power ?? (moc(c) ? 'turbo' : '');
     { const b = sim.track.free && !c.spec?.fly && !c.robot; h.bieg.hidden = !b; if (b) { set(h.bieg, c.speed < -2 ? 'R' : c.bieg || 'A'); h.bieg.dataset.max = c.bieg && c.speed * 1.8 > BIEGI[c.bieg] - 3 ? 1 : ''; } const mig = c.turn && clock % 0.74 < 0.4; h.lewy.classList.toggle('on', !!mig && c.turn !== 1); h.prawy.classList.toggle('on', !!mig && c.turn !== -1); h.lewy.hidden = h.prawy.hidden = !!(c.spec?.fly || c.robot); if (!!mig !== !!p.tik) { p.tik = !!mig; if (c.turn || !mig) audio.sfx.tik(p.tik); } }
     if (c.kamuf) set(h.of, `Kamuflaż ${Math.ceil(c.kamufCzas)} s`); set(h.kmh, Math.round(Math.abs(c.speed) * 1.8)); h.hp.style.setProperty('--hp', `${Math.round(100 - Math.min(1, c.dmg ?? 0) * 100)}%`); h.hp.hidden = !(c.dmg > 0.04);
@@ -849,7 +868,7 @@ function drawHud(list) {
 
 /** Pasek Chowanego, zasłona dla liczącego i przyciski broni na telefonie. */
 function rysujChowany(p, c) {
-  const q = p.hud.chow, n = chow.napisy(p); q.box.hidden = !n; if (!n) { q.kurtyna.hidden = true; if (p.touch) { $('dstrzal').hidden = $('dpojazd').hidden = true; document.body.classList.remove('wybor', 'liczy'); } return; } set(q.gora, n.gora); set(q.dol, n.dol + (n.bron && p.keys !== undefined ? `${n.dol ? ' · ' : ''}F: ${n.bron.nazwa.toLowerCase()}` : '')); q.dol.hidden = !q.dol.textContent; q.box.classList.toggle('alarm', !!n.alarm); q.kat.hidden = n.kat === null || n.kat === undefined; if (!q.kat.hidden) q.kat.style.setProperty('--kat', `${wrap(n.kat - (p.cam?.a ?? c.a)).toFixed(2)}rad`);
+  const q = p.hud.chow, n = chow.napisy(p); q.box.hidden = !n; if (!n) { q.kurtyna.hidden = true; if (p.touch) { $('dstrzal').hidden = $('dpojazd').hidden = true; document.body.classList.remove('wybor', 'liczy'); } return; } set(q.gora, n.gora); set(q.dol, n.dol + (n.bron && p.keys !== undefined ? `${n.dol ? ' · ' : ''}F: ${n.bron.nazwa.toLowerCase()}` : '')); q.dol.hidden = !q.dol.textContent; q.box.classList.toggle('alarm', !!n.alarm); q.kat.hidden = n.kat === null || n.kat === undefined; if (!q.kat.hidden) q.kat.style.setProperty('--kat', `${wrap(n.kat - (p.cam?.wid ?? p.cam?.a ?? c.a)).toFixed(2)}rad`);
   q.kurtyna.hidden = n.kurtyna === undefined; if (n.kurtyna !== undefined) { set(q.ile, n.kurtyna); set(q.opis, views.length > 1 ? 'Liczysz. Odwróć się od ekranu!' : 'Liczysz, a inni się chowają'); }
   if (p.touch) { $('dstrzal').hidden = !n.bron; if (n.bron) { set($('dstrzal'), n.bron.nazwa); $('dstrzal').classList.toggle('laduje', !n.bron.gotowa); } $('dpojazd').hidden = !n.wybor; document.body.classList.toggle('wybor', !!n.wybor); document.body.classList.toggle('liczy', n.kurtyna !== undefined); }
 }
@@ -865,23 +884,30 @@ function rysujNav(p, c) {
 
 /** Mapka okolicy w jeździe swobodnej: ulice i woda wokół auta, północ u góry. */
 const MINI = 420, SKALA = 0.27, ZASIEG = MINI / 2 / SKALA; // piksele, piksele na jednostkę, promień w jednostkach (ok. 390 m)
+/** Radar drona na minimapie: krąg zasięgu, obracający się promień i gasnące punkty. */
+function rysujRadar(g, c, o) {
+  const r = Math.min(RADAR.zasieg, ZASIEG); g.fillStyle = '#39ff8812'; g.strokeStyle = '#39ff8890'; g.lineWidth = 6; g.beginPath(); g.arc(c.x, c.z, r, 0, 7); g.fill(); g.stroke();
+  for (let i = 0; i < 6; i++) { g.fillStyle = `rgba(57,255,136,${0.34 - i * 0.055})`; g.beginPath(); g.moveTo(c.x, c.z); g.arc(c.x, c.z, r, o.a - (i + 1) * 0.12, o.a - i * 0.12); g.closePath(); g.fill(); }
+  for (const q of o.punkty) { g.globalAlpha = Math.min(1, q.sila * 1.6); g.fillStyle = '#39ff88'; g.strokeStyle = '#04270f'; g.lineWidth = 7; g.beginPath(); g.arc(q.x, q.z, 20, 0, 7); g.fill(); g.stroke(); g.beginPath(); g.arc(q.x, q.z, 20 + (1 - q.sila) * 46, 0, 7); g.strokeStyle = '#39ff88'; g.lineWidth = 5; g.stroke(); } g.globalAlpha = 1;
+}
+/** Minimapa; z radarem drona jest przybliżona i bez podpisów miejsc. */
 function drawMini(cv, c, T, p = null) {
   const now = performance.now(); if (now - (cv.at ?? 0) < 120) return; cv.at = now;
-  const g = cv.getContext('2d'), k = SKALA; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#20242ce0'; g.fillRect(0, 0, MINI, MINI); g.setTransform(k, 0, 0, k, MINI / 2 - c.x * k, MINI / 2 - c.z * k);
+  const rad = chow.radar(p), lupa = rad ? 1.9 : 1, g = cv.getContext('2d'), k = SKALA * lupa; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#20242ce0'; g.fillRect(0, 0, MINI, MINI); g.setTransform(k, 0, 0, k, MINI / 2 - c.x * k, MINI / 2 - c.z * k);
   const tiles = new Set(); for (const a of [-ZASIEG, 0, ZASIEG]) for (const b of [-ZASIEG, 0, ZASIEG]) { const t = tileAt(c.x + a, c.z + b); if (t) tiles.add(t); }
   const line = l => { for (let i = 0; i < l.length; i += 2) g[i ? 'lineTo' : 'moveTo'](l[i], l[i + 1]); };
   g.fillStyle = '#3f78a8'; for (const t of tiles) for (const p of t.water) { g.beginPath(); p.forEach(q => { line(q); g.closePath(); }); g.fill('evenodd'); }
   g.lineCap = 'round'; for (const wide of [false, true]) { g.strokeStyle = wide ? '#fff' : '#a9adb6'; g.lineWidth = wide ? 15 : 8; g.beginPath(); for (const t of tiles) for (const s of t.names) if (s.w > 14 === wide) line(s.l); g.stroke(); }
   if (T) { g.strokeStyle = '#1f9dff'; g.lineWidth = 24; g.lineJoin = 'round'; g.beginPath(); for (let i = Math.max(0, T.i); i < T.pts.length; i++) { const p = T.pts[i]; g[i === Math.max(0, T.i) ? 'moveTo' : 'lineTo'](p[0], p[1]); if (p[2] > T.s + ZASIEG * 4) break; } g.stroke(); }
-  if (chow.trwa()) { const R = chow.stan(); g.strokeStyle = '#ff6a1a'; g.lineWidth = 14; g.beginPath(); g.arc(R.x, R.z, STREFA, 0, 7); g.stroke(); for (const q of chow.slady(p)) { g.beginPath(); g.arc(q.x, q.z, q.r, 0, 7); g.fillStyle = '#ffd23a4d'; g.fill(); g.strokeStyle = '#ffd23a'; g.lineWidth = 9; g.stroke(); } }
+  if (chow.trwa()) { const R = chow.stan(); g.strokeStyle = '#ff6a1a'; g.lineWidth = 14; g.beginPath(); g.arc(R.x, R.z, STREFA, 0, 7); g.stroke(); for (const q of chow.slady(p)) { g.beginPath(); g.arc(q.x, q.z, q.r, 0, 7); g.fillStyle = '#ffd23a4d'; g.fill(); g.strokeStyle = '#ffd23a'; g.lineWidth = 9; g.stroke(); } if (rad) rysujRadar(g, c, rad); }
   // Prawdziwe miejsca: bliskie z podpisem, dalsze jako kropki na brzegu
   g.font = '600 70px Bahnschrift, "Segoe UI", sans-serif'; g.textAlign = 'center'; g.lineJoin = 'round'; let far = 0; const rows = [];
-  for (const [d, m] of ZNAKI.map(m => [Math.hypot(m.x - c.x, m.z - c.z), m]).sort((a, b) => a[0] - b[0])) {
+  for (const [d, m] of rad ? [] : ZNAKI.map(m => [Math.hypot(m.x - c.x, m.z - c.z), m]).sort((a, b) => a[0] - b[0])) {
     const R = ZASIEG - 48, out = d > R; if (out && ++far > 4) break; const q = out ? R / d : 1, x = c.x + (m.x - c.x) * q, z = c.z + (m.z - c.z) * q;
     if (out) { g.fillStyle = m.color; g.strokeStyle = '#fff'; g.lineWidth = 6; g.beginPath(); g.arc(x, z, 24, 0, 7); g.fill(); g.stroke(); } else drawPin(g, x, z, 48, m);
     if (d > R * 0.75 || rows.some(r => Math.abs(r - z) < 105) || rows.length > 4) continue; rows.push(z); g.strokeStyle = '#15161c'; g.lineWidth = 16; g.strokeText(m.name, x, z + 66); g.fillStyle = '#fff'; g.fillText(m.name, x, z + 66);
   }
-  for (const r of [...racers, ...(pokoj ? [...ekipa.goscie.values()].filter(q => q.color) : [])]) { if (r.car !== c && (niewidac(r.car) || chow.ukryty(p, r.car))) continue; g.fillStyle = r.color; g.strokeStyle = '#15161c'; g.lineWidth = 7; g.beginPath(); g.arc(r.car.x, r.car.z, r.car === c ? 32 : 26, 0, 7); g.fill(); g.stroke(); }
+  for (const r of [...racers, ...(pokoj ? [...ekipa.goscie.values()].filter(q => q.color) : [])]) { if (r.car !== c && (niewidac(r.car) || chow.ukryty(p, r.car))) continue; g.fillStyle = r.color; g.strokeStyle = '#15161c'; g.lineWidth = 7; g.beginPath(); g.arc(r.car.x, r.car.z, (r.car === c ? 32 : 26) / lupa, 0, 7); g.fill(); g.stroke(); }
 }
 
 const mapBase = document.createElement('canvas'); let mapT;

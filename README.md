@@ -106,7 +106,7 @@ Każde auto ma własny silnik (`js/silniki.js`): układ cylindrów, wydech i obr
 
 ## Chowany
 
-Mini gra w menu „Mini gry”. Losowy gracz szuka, reszta ma minutę na kryjówkę (także pod wodą) i nie rusza się aż do finału. Szukający jedzie kolejno Maluchem (łapie dotknięciem), Strażą (armatka wodna), Policją (siatka, ruch uliczny zjeżdża), Robotem (skok, laser) i dronem (działko). Koła na mapie widać od początku szukania; z czasem maleją, ale zawsze jest w nich ktoś ukryty. Ukryte auto co kilka–kilkanaście sekund się odzywa, z bliska pasek podaje odległość, a nad widocznym autem jest żółty znacznik. Pierwsze trafienie spowalnia, drugie w ciągu 8 sekund łapie, a złapany szuka razem z innymi.
+Mini gra w menu „Mini gry”. Losowy gracz szuka, reszta ma minutę na kryjówkę (także pod wodą) i nie rusza się aż do finału. Szukający jedzie kolejno Maluchem (łapie dotknięciem), Strażą (armatka wodna), Policją (siatka, ruch uliczny zjeżdża), Robotem (skok, laser) i dronem (działko). Koła na mapie widać od początku szukania; z czasem maleją, ale zawsze jest w nich ktoś ukryty. Ukryte auto co kilka–kilkanaście sekund się odzywa, z bliska pasek podaje odległość, a nad widocznym autem jest żółty znacznik. Dron ma radar na minimapie: promień obiega okolicę co 5 sekund i na chwilę pokazuje auta do 110 m, ale nie te pod wodą. Pierwsze trafienie spowalnia, drugie w ciągu 8 sekund łapie, a złapany szuka razem z innymi.
 
 - `js/chowany.js` – zasady bez DOM: etapy, broń, ślady, strefa, kryjówki botów. Liczby do strojenia są na początku pliku.
 - `js/chowany-gra.js` – przebieg rundy, napisy i wiadomości do pokoju; `js/chowany3d.js` – granica strefy, woda i strzały.
