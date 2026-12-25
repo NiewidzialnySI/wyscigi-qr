@@ -11,7 +11,7 @@ export const IKONY = {
   swiatla: rysunek('M13 5c5 0 8 3 8 7s-3 7-8 7c-1.5-4.5-1.5-9.5 0-14zM3 7l7 1M3 12h6.5M3 17l7-1'), czat: rysunek('M4 5h16v11h-8.5L7 20v-4H4zM8 9h8M8 12h5'), klakson: rysunek('M4 10v4h4l7 5V5l-7 5zM18 8.5c1.8 2 1.8 5 0 7'), mapa: rysunek('m9 4-6 2.5v13L9 17l6 3 6-2.5v-13L15 7zM9 4v13M15 7v13'), menu: rysunek('M4 6.5h16M4 12h16M4 17.5h16'),
 };
 /** [klucz, nazwa, klawisz, stan(s) → [opis, czy włączone], kiedy(s)]. `s` ma ten sam kształt u gospodarza i w pilocie. */
-const wolna = s => s.free, naKolach = s => !s.fly && !s.rob;
+const wolna = s => s.free && !s.chow, naKolach = s => !s.fly && !s.rob;
 export const KAMERY = ['blisko', 'normalnie', 'daleko'];
 export const FUNKCJE = [
   ['Światła i sygnały', [
@@ -20,10 +20,10 @@ export const FUNKCJE = [
     ['klakson', 'Klakson', 'Y', () => ['', false]], ['led', 'LED-y', 'I', s => [EFEKTY[s.efekt ?? 0].toLowerCase(), !!s.efekt], s => !s.fly],
   ]],
   ['Auto', [
-    ['nastepne', 'Zmień auto', 'C', s => [s.autoNazwa ?? '', false], wolna], ['garaz', 'Garaż', 'B', () => ['lakier, LED-y, nitro', false]], ['drzwi', 'Drzwi', 'O', s => [s.drzwi ? 'otwarte' : 'zamknięte', !!s.drzwi], s => naKolach(s) && s.maDrzwi !== false], ['widok', 'Widok', 'V', s => [s.kab ? 'z kabiny' : 'zza auta', !!s.kab]],
+    ['nastepne', 'Zmień auto', 'C', s => [s.autoNazwa ?? '', false], s => s.free], ['garaz', 'Garaż', 'B', () => ['lakier, LED-y, nitro', false]], ['drzwi', 'Drzwi', 'O', s => [s.drzwi ? 'otwarte' : 'zamknięte', !!s.drzwi], s => naKolach(s) && s.maDrzwi !== false], ['widok', 'Widok', 'V', s => [s.kab ? 'z kabiny' : 'zza auta', !!s.kab]],
     ['kamera', 'Odległość kamery', '', s => [KAMERY[s.camD ?? 1], false], s => !s.kab],
     ['biegminus', 'Bieg niżej', '−', s => [s.bieg ? `teraz ${s.bieg}` : 'teraz automat', false], s => wolna(s) && naKolach(s)], ['biegplus', 'Bieg wyżej', '+', s => [s.bieg ? `teraz ${s.bieg}` : 'teraz automat', false], s => wolna(s) && naKolach(s)], ['automat', 'Automat', '0', s => ['bez biegów', s.bieg === 0], s => wolna(s) && naKolach(s)],
-    ['robot', 'Robot', 'R', s => [s.rob ? 'zmień w auto' : 'zmień w robota', !!s.rob], s => s.maRob], ['cios', 'Cios', 'F', s => [s.rob ? 'pięść robota' : 'pięść z maski', false], s => s.maRob], ['laser', 'Laser', 'G', () => ['z działka na ręce', false], s => s.rob], ['kamuflaz', 'Kamuflaż', 'G', s => [s.kam ? 'włączony' : 'zwykłe auto z ulicy', !!s.kam], s => s.maRob && !s.rob],
+    ['robot', 'Robot', 'R', s => [s.rob ? 'zmień w auto' : 'zmień w robota', !!s.rob], s => s.maRob], ['cios', 'Cios', 'F', s => [s.rob ? 'pięść robota' : 'pięść z maski', false], s => s.maRob], ['strzal', 'Strzał', 'F', s => [s.bron ?? '', false], s => !!s.bron], ['laser', 'Laser', 'G', () => ['z działka na ręce', false], s => s.rob], ['kamuflaz', 'Kamuflaż', 'G', s => [s.kam ? 'włączony' : 'zwykłe auto z ulicy', !!s.kam], s => s.maRob && !s.rob],
   ]],
   ['Dokąd', [
     ['trasa', 'Trasa', 'J', s => [s.nav ? 'wyznaczona' : 'skąd i dokąd', !!s.nav], wolna], ['autopilot', 'Auto jedzie samo', 'K', s => [s.nav?.a ? 'tak' : 'nie', !!s.nav?.a], wolna], ['ulica', 'Pod adres', 'T', () => ['przenieś auto', false], wolna], ['mapa', 'Mapa', 'M', () => ['cała Bydgoszcz', false]], ['ekipa', 'Do ekipy', '', () => ['dojedź do znajomych', false], s => s.ekipa], ['czat', 'Czat', 'Z', () => ['napisz na serwerze', false], s => s.czat],

@@ -27,6 +27,7 @@
       <a id="qr" target="_blank" rel="noopener" aria-label="Otwórz pilota w nowej karcie"></a>
       <div><h2>Graj telefonem</h2><p id="status" role="status">Tworzę pokój…</p></div>
     </section>
+    <h2 id="wynik" role="status" hidden></h2>
     <ol id="board" aria-label="Gracze"></ol>
     <section id="pokoj"><h2>Graj z innymi</h2>
       <label for="imie">Twoja nazwa</label><input id="imie" type="text" maxlength="14" autocomplete="off" placeholder="np. Ola">
@@ -39,8 +40,14 @@
     </section>
     <fieldset id="tryb"><legend>Co robimy?</legend>
       <label><input type="radio" name="tryb" value="swobodna"><span><b>Gra swobodna</b><small>Cała Bydgoszcz bez limitu</small></span></label>
-      <label><input type="radio" name="tryb" value="wyscig"><span><b>Mini gry</b><small>Wyścig: okrążenia, moce i boty</small></span></label>
+      <label><input type="radio" name="tryb" value="wyscig"><span><b>Mini gry</b><small>Wyścig i Chowany</small></span></label>
     </fieldset>
+    <fieldset id="mini" hidden><legend>Która mini gra?</legend>
+      <label><input type="radio" name="mini" value="wyscig" checked><span><b>Wyścig</b><small>Okrążenia, moce i boty</small></span></label>
+      <label><input type="radio" name="mini" value="chowany"><span><b>Chowany</b><small>Jeden szuka, reszta się chowa</small></span></label>
+    </fieldset>
+    <p id="chowopis" hidden>Losujemy, kto szuka. Reszta ma minutę na kryjówkę, także pod wodą, i nie rusza się aż do finału. Szukający dostaje coraz lepsze pojazdy: Malucha, Straż, Policję, Robota i drona.</p>
+    <fieldset id="runda" class="chips" hidden><legend>Czas szukania</legend></fieldset>
     <fieldset id="tracks" class="race"><legend>Trasa</legend></fieldset>
     <fieldset id="places" hidden><legend>Skąd ruszamy?</legend>
       <form id="ulicaform"><label for="ulica">Albo spod adresu</label><input id="ulica" type="text" autocomplete="off" placeholder="np. Gdańska 10"><button>Ustaw</button><p id="ulicawynik" role="status"></p></form></fieldset>
@@ -56,7 +63,7 @@
       <label><input type="radio" name="keyboard" value="1"><span>1</span></label>
       <label><input type="radio" name="keyboard" value="2"><span>2</span></label>
     </fieldset>
-    <fieldset id="auta" class="chips"><legend>Auto</legend></fieldset>
+    <fieldset id="auta" class="chips"><legend id="autaopis">Auto</legend></fieldset>
     <button id="garazmenu" type="button">Garaż: lakier, LED-y i kolor nitro</button>
     <fieldset class="row race"><legend>Okrążenia</legend>
       <label><input type="radio" name="laps" value="1"><span>1</span></label>
@@ -64,7 +71,7 @@
       <label><input type="radio" name="laps" value="3"><span>3</span></label>
       <label><input type="radio" name="laps" value="5"><span>5</span></label>
     </fieldset>
-    <fieldset class="row race"><legend>Boty</legend>
+    <fieldset id="boty" class="row"><legend id="botyopis">Boty</legend>
       <label><input type="radio" name="bots" value="0"><span>0</span></label>
       <label><input type="radio" name="bots" value="2"><span>2</span></label>
       <label><input type="radio" name="bots" value="4" checked><span>4</span></label>
@@ -113,7 +120,7 @@
 <nav id="szybkie" aria-label="Szybkie przyciski"></nav>
 <div id="panel" hidden></div>
 <div id="hint" hidden></div>
-<div id="dotyk"><div id="dpatrz" aria-label="Rozglądanie i celowanie"></div><div id="dkier" aria-label="Kierownica"><i></i></div><div id="dpiesc" hidden>Pięść</div><div id="dkamuf" hidden>Kamuflaż</div><div id="dzmiana" hidden>Robot</div><div id="dakcja1">Bieg −</div><div id="dakcja2">Bieg +</div><div id="ddrift">Drift</div><div id="dhamulec">Hamulec</div><div id="dmoc">Moc</div><div id="dgaz">Gaz</div></div>
+<div id="dotyk"><div id="dpatrz" aria-label="Rozglądanie i celowanie"></div><div id="dkier" aria-label="Kierownica"><i></i></div><div id="dpiesc" hidden>Pięść</div><div id="dkamuf" hidden>Kamuflaż</div><div id="dzmiana" hidden>Robot</div><div id="dstrzal" hidden>Strzał</div><div id="dpojazd" hidden>Zmień pojazd</div><div id="dakcja1">Bieg −</div><div id="dakcja2">Bieg +</div><div id="ddrift">Drift</div><div id="dhamulec">Hamulec</div><div id="dmoc">Moc</div><div id="dgaz">Gaz</div></div>
 <section id="czat" aria-label="Czat" hidden><ol id="czatlog" role="log"></ol><form id="czatform"><input id="czatpole" type="text" autocomplete="off" placeholder="Napisz do wszystkich" aria-label="Wiadomość na czat"><button>Wyślij</button><button id="czatzamknij" type="button">Zamknij</button></form><p id="czatblad" role="status"></p></section>
 <form id="nowyserwer" class="okno" role="dialog" aria-labelledby="nowytyt" hidden><h2 id="nowytyt">Własny serwer</h2><label for="sernazwa">Nazwa</label><input id="sernazwa" type="text" maxlength="24" autocomplete="off" placeholder="np. Ekipa z Fordonu"><label for="serhaslo">Hasło (puste: każdy może wejść)</label><input id="serhaslo" type="password" maxlength="40" autocomplete="new-password"><p role="status"></p><button class="glowny">Załóż serwer</button><button type="button">Anuluj</button><p class="opis">Serwer działa, dopóki ktoś na nim jest.</p></form>
 <form id="haslobox" class="okno" role="dialog" aria-labelledby="haslotyt" hidden><h2 id="haslotyt"></h2><label for="haslo">Hasło serwera</label><input id="haslo" type="password" maxlength="40" autocomplete="off"><p role="status"></p><button class="glowny">Wejdź</button><button type="button">Anuluj</button></form>

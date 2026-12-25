@@ -373,7 +373,7 @@ function stepCar(w, c, input, dt) {
   if (c.robot || c.moce) stepRobot(w, c, input, dt);
   if (c.robot) { if (input.use && !c.usePrev && free && !c.air) { c.vy = 42; c.skok = true; c.y += 0.5; c.air = true; c.airTime = 0; c.from = [c.x, c.z]; emit(w, 'jump', c, { power: c.vy }); } }
   else if (track.free && c.moce && input.use && !c.usePrev && free && c.air) przemien(w, c); // auto Robota w skoku zamiast skrzydeł ma przemianę
-  else if (track.free && !c.bot && input.use && !c.usePrev && free && c.air && !c.wings) { c.wings = true; c.safe = 0; if (!brake) emit(w, 'wings', c, { power: 1 }); } // w powietrzu: najpierw skrzydła, potem turbo
+  else if (track.free && !c.bot && input.use && !c.usePrev && free && c.air && !c.wings && !c.bezSkrzydel) { c.wings = true; c.safe = 0; if (!brake) emit(w, 'wings', c, { power: 1 }); } // w powietrzu: najpierw skrzydła, potem turbo
   else if (track.free && !c.bot && input.use && !c.usePrev && free && !c.air && c.boost > 0 && c.speed > 14) { c.vy = clamp(14 + c.speed * 0.16, 15, 32); c.y += 0.5; c.air = true; c.airTime = 0; c.from = [c.x, c.z]; emit(w, 'jump', c, { power: c.vy }); } // drugie wciśnięcie w trakcie turbo: skok z miejsca
   else if (input.use && !c.usePrev && c.finish === null) { usePower(w, c); if (!c.power) c.charge = CHARGE; }
   c.usePrev = !!input.use;
