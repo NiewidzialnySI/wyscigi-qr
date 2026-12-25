@@ -250,10 +250,12 @@ async function teleport(p, text) {
   if (going === mine) going = null; if (p.racer !== r || !playing()) return '';
   const s = named(u) ?? street(u.x, u.z) ?? u; moveTo(r.car, s); r.prev = { x: r.car.x, y: r.car.y, z: r.car.z, a: r.car.a }; p.cam = null; say(p, u.blisko ? `Nie ma takiego numeru, najbliżej: ${u.name}` : u.name, 3); return '';
 }
-let loading = 0;
+let loading = 0, pierwszyStart = true;
 async function loadTrack(ix) {
   const mine = ++loading, track = TRACKS[ix]; ready = false;
-  trackIx = ix; sessionStorage.tor = track.id; $('loading').textContent = 'Wczytuję Bydgoszcz…'; $('loading').hidden = false;
+  trackIx = ix; sessionStorage.tor = track.id;
+  const pierwszy = pierwszyStart; pierwszyStart = false;
+  $('loading-tekst').textContent = 'Wczytuję Bydgoszcz…'; $('loading-tekst').hidden = pierwszy; $('intro').hidden = !pierwszy; $('loading').hidden = false;
   pokazPola();
   const beat = () => { if (mine === loading && !ready) { for (const p of players.values()) sendState(p, []); setTimeout(beat, 800); } }; if (sim) beat(); // telefony wiedzą, że gra żyje
   await new Promise(f => setTimeout(f, 30)); // najpierw napis, potem budowanie
@@ -953,6 +955,9 @@ addEventListener('keydown', e => { const co = { KeyL: 'swiatla', KeyI: 'led', Ke
 addEventListener('keydown', e => { if (typing(e) || e.repeat || e.ctrlKey || e.altKey || e.metaKey || !playing()) return; if (e.code === 'KeyP') nextPogoda(); else if (e.code === 'KeyN') nextPora(); });
 AUTA.forEach(a => { const l = el('label', ''), inp = document.createElement('input'); Object.assign(inp, { type: 'radio', name: 'auto', value: a.id, checked: a.id === 'szybkie' }); const s = el('span', '', a.name); s.append(el('small', '', `${a.kmh} km/h`)); l.append(inp, s); $('auta').append(l); });
 MIEJSCA.forEach(([name], i) => { const l = el('label', ''), inp = document.createElement('input'); Object.assign(inp, { type: 'radio', name: 'place', value: i, checked: !i }); l.append(inp, el('span', '', name)); $('places').append(l); inp.addEventListener('change', () => { startAt = null; $('ulica').value = ''; $('ulicawynik').textContent = ''; loadTrack(trackIx); }); });
+const pominIntro = () => { $('intro').hidden = true; $('loading-tekst').hidden = false; };
+$('intro-pomin').addEventListener('click', pominIntro);
+$('intro').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') pominIntro(); });
 $('quit').addEventListener('click', () => { if (ready) sim.track.free ? loadTrack(trackIx) : toLobby(); });
 $('go').addEventListener('click', () => { dotyk?.start(); start(); });
 try { $('imie').value = localStorage.getItem('imie') ?? ''; } catch { /* tryb prywatny */ }
