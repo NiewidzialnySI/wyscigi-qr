@@ -3,8 +3,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FONT, canvasTex, rng } from './models.js';
 import { height } from './miasto.js';
-import { skoraBudynku } from './galerie-dane.js';
-export { skoraBudynku };
+import { skoraBudynku, skoraSciany } from './galerie-dane.js';
+import { comfyPark } from './comfy.js';
+export { skoraBudynku, skoraSciany };
 
 const glass = (g, x, y, w, h, noc, nx = 2, ny = 2, a = '#8fb0bd', b = '#33505f') => { const q = g.createLinearGradient(x, y, x + w * 0.4, y + h); if (noc) { q.addColorStop(0, '#ffe2ab'); q.addColorStop(1, '#c08f4e'); } else { q.addColorStop(0, a); q.addColorStop(0.5, b); q.addColorStop(1, '#557886'); } g.fillStyle = q; g.fillRect(x, y, w, h); g.fillStyle = noc ? '#000' : '#2b3034'; for (let i = 0; i <= nx; i++) g.fillRect(x + i * w / nx - 1.5, y, 3, h); for (let i = 0; i <= ny; i++) g.fillRect(x, y + i * h / ny - 1.5, w, 3); };
 const fill = (g, c, x, y, w, h, noc) => { g.fillStyle = noc ? '#000' : c; g.fillRect(x, y, w, h); };
@@ -26,6 +27,8 @@ const SKORY = {
   auchan: [40, 20, '#9a8f82', '#b5b3ac', (g, w, h, n) => { fill(g, '#e2a270', 0, 0, w, h, n); for (let x = 0; x < w; x += 80) fill(g, '#c98757', x, 0, 3, h, n); for (let y = 0; y < h; y += 64) fill(g, '#cf8e5e', 0, y, w, 2, n); fill(g, '#b5392b', 0, 0, w, 26, n); fill(g, '#8f8a83', 0, h - 40, w, 40, n); }],
   rywal: [40, 22, '#6b6a66', '#8f9693', (g, w, h, n) => { fill(g, '#5fa394', 0, 0, w, h, n); if (!n) { const R = rng(8); for (let y = 0; y < 200; y += 25) for (let x = 0; x < w; x += 40) { const k = R() * 26 | 0; g.fillStyle = `rgb(${82 + k},${148 + k},${134 + k})`; g.fillRect(x + 1, y + 1, 38, 23); } } glass(g, 0, 105, w, 28, n, 16, 1); fill(g, '#e58a1f', 0, 200, w, 34, n); glass(g, 0, 234, w, h - 234, n, 10, 1); }],
   jedynak: [24, 40, '#6f6a62', '#7d7a74', (g, w, h, n) => { fill(g, '#ddd8cc', 0, 0, w, h, n); for (let i = 0; i < 4; i++) { const x = i * 96; fill(g, '#ece8dd', x, 26, 22, h - 150, n); fill(g, '#b7b1a3', x + 22, 26, 4, h - 150, n); for (let j = 0; j < 3; j++) { fill(g, '#c5bfb0', x + 30, 48 + j * 110, 60, 94, n); glass(g, x + 35, 52 + j * 110, 50, 84, n, 2, 3, '#8d9ca3', '#39444a'); } fill(g, '#5a3a31', x + 30, 405, 60, 80, n); g.save(); g.beginPath(); g.arc(x + 60, 415, 26, Math.PI, 0); g.rect(x + 34, 415, 52, 66); g.clip(); glass(g, x + 34, 388, 52, 94, n, 2, 2); g.restore(); fill(g, '#4b3a30', x + 14, 515, 78, 125, n); glass(g, x + 18, 520, 70, 108, n, 2, 1); } fill(g, '#c9c3b5', 0, 0, w, 24, n); fill(g, '#bdb6a7', 0, 495, w, 12, n); }],
+  comfy: [32, 16, '#3a3e42', '#b9bcbe', (g, w, h, n) => { fill(g, '#4b5055', 0, 0, w, h, n); if (!n) for (let x = 0; x < w; x += 32) { g.fillStyle = x % 64 ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.07)'; g.fillRect(x, 0, 32, h); g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(x, 0, 1.6, h); } fill(g, '#2e3235', 0, 0, w, 7, n); }],
+  comfytyl: [48, 16, '#8f9497', '#b9bcbe', (g, w, h, n) => { fill(g, '#c2c7ca', 0, 0, w, h, n); if (!n) for (let x = 0; x < w; x += 96) { g.fillStyle = 'rgba(60,68,74,.35)'; g.fillRect(x, 0, 1.6, h); for (let y = 20; y < h; y += 78) g.fillRect(x, y, 96, 1.4); } fill(g, '#8b9094', 0, 0, w, 7, n); }],
   mcdonalds: [24, 9, '#4a4744', '#55585a', (g, w, h, n) => { cegla(g, 0, 0, w, h, n, [150, 52, 40]); for (let y = 68; y < h; y += 26) fill(g, '#3a2320', 0, y, w, 3, n); fill(g, '#3a3c3f', 0, 0, w, 52, n); if (!n) for (let x = 0; x < w; x += 64) { g.fillStyle = '#2b2d30'; g.fillRect(x, 0, 2, 52); } fill(g, '#f2f2f0', 0, 52, w, 9, n); glass(g, 36, 66, 150, 74, n, 3, 1); fill(g, '#5c7684', 292, 72, 44, 72, n); }],
   kfc: [24, 10, '#5a5654', '#77797b', (g, w, h, n) => { fill(g, '#f1efea', 0, 0, w, h, n); for (let i = 0; i < 6; i++) fill(g, '#d5001f', 256 + i * 22, 0, 11, h, n); fill(g, '#d5001f', 0, 0, w, 24, n); glass(g, 16, 48, 224, 112, n, 4, 1); }],
   optimum: [40, 7, '#33363a', '#b9bdbf', (g, w, h, n) => { fill(g, '#eef0f0', 0, 0, w, h, n); if (!n) { g.fillStyle = '#c9ced1'; g.fillRect(0, h - 3, w, 3); for (let x = 0; x < w; x += 40) g.fillRect(x, 0, 1.5, h); } const R = rng(31); for (let i = 0; i < 16; i++) { const x = i * 40 + 4 + (R() * 3 | 0) * 6, q = R() < 0.3 ? 30 : 20; glass(g, x, 0, q, h - 14, n && R() < 0.45, q > 24 ? 2 : 1, 1, '#5d707c', '#131b22'); if (n && R() < 0.6) fill(g, '#000', x, 0, q, h, true); } }],
@@ -88,6 +91,7 @@ const WEJSCIA = {
 export function* galerieTile(t, root, cx, cz, std, mats, lekko) {
   for (const { b, base, at } of galerie(t)) {
     kit ??= { szyba: std({ color: '#6d8b9a', roughness: 0.07, metalness: 0.55 }), cegla: std({ map: canvasTex(384, 384, g => cegla(g, 0, 0, 384, 384, false), { repeat: [1, 1] }), roughness: 0.9 }), miedz: std({ map: canvasTex(512, 512, g => { const R = rng(3); for (let x = 0; x < 512; x += 11) for (let y = -R() * 90; y < 512;) { const h = 50 + R() * 110, c = ['#a4532c', '#7c3a21', '#c46f3a', '#5b2a1b', '#b5622f'][R() * 5 | 0]; g.fillStyle = c; g.fillRect(x, y, 10, h - 2); g.fillStyle = '#2b1510'; g.fillRect(x + 10, y, 1, h); y += h; } }, { repeat: [6, 1] }), roughness: 0.5, metalness: 0.35 }) };
+    if (b.skora === 'comfy') { comfyPark(b, base, root, cx, cz, std, kit.szyba, mats.gladki); yield; continue; }
     const list = WEJSCIA[b.skora].slice();
     if (b.skora === 'mcdonalds' || b.skora === 'kfc') { // wolno stojący bar: gzyms dookoła i znak na dachu nad najdłuższą ścianą
       const n = b.r.length / 2; let L = 0, m = 0; for (let i = 0; i < n; i++) { const j = (i + 1) % n, l = Math.hypot(b.r[j * 2] - b.r[i * 2], b.r[j * 2 + 1] - b.r[i * 2 + 1]); if (l > L) { L = l; m = i; } } const j = (m + 1) % n;
