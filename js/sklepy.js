@@ -1,5 +1,6 @@
 // Szyldy sklepów, paczkomaty i stacje paliw w prawdziwych miejscach (OpenStreetMap).
 import { zaSzklem } from './bloki.js';
+import { wGalerii } from './galerie-dane.js';
 import { przyRondzie, zRynku } from './rynek-dane.js';
 import { uvWitryny, wzorWitryny } from './witryny.js';
 import * as THREE from 'three';
@@ -106,7 +107,7 @@ export function* shopTile(key, root, cx, cz, k, std, t, front, { many, mat4, cle
   const under = p => { const x = p[0] - Math.cos(p[2]), z = p[1] - Math.sin(p[2]), b = t.builds.find(q => x > q.box[0] && x < q.box[1] && z > q.box[2] && z < q.box[3]); if (!b) return 6.4; const tu = [1, 2.5].map(e => roof(p[0] - Math.cos(p[2]) * e, p[1] - Math.sin(p[2]) * e)).filter(v => v !== null && Number.isFinite(v)), g = height(p[0], p[1]); /* niższe skrzydło: liczy się dach tuż za napisem */ return Math.max(6.4, Math.min(60, b.h * (b.parts ? 0.72 : 1) - 2.2, ...tu.map(v => v - g - 1.6))); }; // duży napis tuż pod dachem
   const by = new Map(); for (const p of d.lockers) if (clear(p[0], p[1])) (by.get(p[3]) ?? by.set(p[3], []).get(p[3])).push(mat4(p[0], height(p[0], p[1]), p[1], -p[2], [1, 1, p[4]]));
   for (const [b, l] of by) { many(k.locker, k.cabinet(b), l, o); many(k.top, k.dark, l, o); } yield;
-  const plates = d.signs.filter(p => clear(p[0], p[1]) && !zaSzklem(p[0], p[1]) && !/^(Focus Mall|Galeria Pomorska|CH Rondo|Galeria Fordon|Optimum Park)$/.test(p[4]) && !t.builds.some(b => (b.skora === 'comfy' || /^(mcdonald|kfc)/i.test(p[4]) && /mcd|kfc/.test(b.skora)) && p[0] > b.box[0] - 3 && p[0] < b.box[1] + 3 && p[1] > b.box[2] - 3 && p[1] < b.box[3] + 3)).map(p => ({ x: p[0], z: p[1], a: p[2], w: p[3], h: Math.min(1.7, p[3] * 0.2) + (p[5] ? 0.7 : 0), s: p[4], y: p[5] === 2 ? under(p) : p[5] ? 6.4 : 5.6, front: p[6], l: p[7] })), pu = [], po = [], ro = [], is = [], st = [];
+  const plates = d.signs.filter(p => clear(p[0], p[1]) && !zaSzklem(p[0], p[1]) && !wGalerii(t, p[0], p[1]) && !/^(Focus Mall|Galeria Pomorska|CH Rondo|Galeria Fordon|Optimum Park|Park Handlowy Batory|Galeria Miedzyń|Dom Handlowy Rywal|Społem|Jedynak)$/.test(p[4]) && !t.builds.some(b => /^(mcdonald|kfc)/i.test(p[4]) && /mcd|kfc/.test(b.skora) && p[0] > b.box[0] - 3 && p[0] < b.box[1] + 3 && p[1] > b.box[2] - 3 && p[1] < b.box[3] + 3)).map(p => ({ x: p[0], z: p[1], a: p[2], w: p[3], h: Math.min(1.7, p[3] * 0.2) + (p[5] ? 0.7 : 0), s: p[4], y: p[5] === 2 ? under(p) : p[5] ? 6.4 : 5.6, front: p[6], l: p[7] })), pu = [], po = [], ro = [], is = [], st = [];
   for (const f of d.fuel) {
     if (!clear(f[0], f[1])) continue; const [x, z, a, L, W, name, tx, tz, ta] = f, y = height(x, z), c = Math.cos(a), s = Math.sin(a);
     ro.push(mat4(x, y + 10, z, -a, [L, 1.7, W])); for (const [X, Z] of pumps(f)) { const h = height(X, Z); is.push(mat4(X, h, Z, -a)); for (const e of [-1.7, 1.7]) pu.push(mat4(X - s * e, h + 0.2, Z + c * e, -a)); po.push(mat4(X, h, Z, -a, [1, y + 10 - h, 1])); }
