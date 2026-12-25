@@ -29,6 +29,8 @@ import { DROGOWE, MIJANIA, SWIATLA, nastepne } from './swiatla.js';
 import { createWspolny } from './wspolny.js';
 import { RADAR, CHOWAJACY, RUNDY, STREFA, czytajDane, losuj } from './chowany.js';
 import { makeChowany } from './chowany-gra.js';
+import { punktyWyscigu } from './ranking.js';
+import { makeRanking } from './ranking-gra.js';
 import { LISTA, OGLOS, createCzat, createLista, czysc, czytajId, kodSerwera, noweId } from './serwery.js';
 import { DL_NAZWY, makeCzat, makeSerwery, pytajONazwe } from './serwery-ui.js';
 import { MAX_GOSCI, createEkipa, czytajKod, nowyKod, spakuj } from './ekipa.js';
@@ -113,6 +115,7 @@ function accept(conn) {
         player.inputSeq = msg.n;
         player.input = { steer: Number(msg.s) || 0, gas: !!msg.g, brake: !!msg.b, use: !!msg.u, drift: !!msg.d, ...(Number.isFinite(msg.x) && Number.isFinite(msg.y) ? { mx: msg.x, my: msg.y, ra: Number(msg.a) || 0, rp: Number(msg.p) || 0 } : {}) };
       } else if (msg.t === 'start') startMode(msg.m, player);
+      else if (msg.t === 'ranking') { if (msg.g === null) { ranking.przestan(); if (ranking.mecz()?.faza === 'zbiorka') wyjdzZPokoju(); } else if (ready) ranking.szukaj(msg.g); }
       else if (msg.t === 'koniec') { if (ready && playing()) sim.track.free ? loadTrack(trackIx) : toLobby(); }
       else if (msg.t === 'sprzet') sprzet(player, msg.k);
       else if (msg.t === 'auto') { swapCar(player, msg.k); sendState(player); }
@@ -205,7 +208,7 @@ function sendState(p, list = order()) {
   p.conn.send({
     t: 'st', n: ++seq, phase, color: p.color, name: p.name, laps: sim.laps, count: Math.ceil(countdown),
     waiting: phase !== 'lobby' && !c, pos: list.indexOf(p.racer) + 1, of: list.length, lap: c ? lapOf(sim, c) : 0,
-    time: c?.finish ?? null, power: flying(p) || (moc(c) && !c.power) ? 'turbo' : c?.power ?? null, powerName: moc(c), wings: !!c?.wings, fly: flying(p), msg: p.say?.until > clock ? p.say.text : '', hit: !!c && c.spin > 0, jam: !!c && c.jam > 0, free: !!sim.track.free, load: !ready, auto: auto(p.auto).id, rob: !!c?.robot, bieg: c?.bieg ?? null, garaz: p.garaz, nav: p.nav?.wsk ? { t: p.nav.wsk.tekst, za: Math.round(p.nav.wsk.za), u: p.nav.wsk.ulica, a: p.nav.auto } : null, street: c?.street ?? '', ...stanPanelu(p), ...(chow.stan() ? { chow: chowDlaPilota(p) } : {}), ...(playing() ? { poz: racers.filter(r => (r.player || r === p.racer) && !chow.ukryty(p, r.car)).map(r => [Math.round(r.car.x), Math.round(r.car.z), +r.car.a.toFixed(2), r.color, r === p.racer ? 1 : 0]) } : { ust: wybraneOpcje() }), pokoj: serwer?.nazwa ?? pokojKod, pokojblad: $('pokojblad').textContent,
+    time: c?.finish ?? null, power: flying(p) || (moc(c) && !c.power) ? 'turbo' : c?.power ?? null, powerName: moc(c), wings: !!c?.wings, fly: flying(p), msg: p.say?.until > clock ? p.say.text : '', hit: !!c && c.spin > 0, jam: !!c && c.jam > 0, free: !!sim.track.free, load: !ready, auto: auto(p.auto).id, rob: !!c?.robot, bieg: c?.bieg ?? null, garaz: p.garaz, nav: p.nav?.wsk ? { t: p.nav.wsk.tekst, za: Math.round(p.nav.wsk.za), u: p.nav.wsk.ulica, a: p.nav.auto } : null, street: c?.street ?? '', ...stanPanelu(p), ...(chow.stan() ? { chow: chowDlaPilota(p) } : {}), ...(playing() ? { poz: racers.filter(r => (r.player || r === p.racer) && !chow.ukryty(p, r.car)).map(r => [Math.round(r.car.x), Math.round(r.car.z), +r.car.a.toFixed(2), r.color, r === p.racer ? 1 : 0]) } : { ust: wybraneOpcje() }), pokoj: serwer?.nazwa ?? (ranking.mecz() ? '' : pokojKod), rank: ranking.stan(), pkt: p.pktGry ?? 0, pokojblad: $('pokojblad').textContent,
   });
 }
 
@@ -273,6 +276,7 @@ async function loadTrack(ix) {
 /** Pogoda i pora dnia: wybrane w menu albo przełączane w trakcie jazdy; pora null to ta, którą proponuje trasa. */
 const aura = { pogoda: 'sucho', pora: null };
 function ustawAure(o, glosno = false) {
+  if (o.pogoda && ranking.mecz()?.faza === 'gra') return; // w meczu rankingowym wszyscy mają tę samą nawierzchnię
   Object.assign(aura, o); if (sim) { sim.warunki = POGODY[aura.pogoda]; sim.traffic?.pogoda(POGODY[aura.pogoda].tempo); } if (stage) stage.world.ustaw(o);
   for (const k of ['pogoda', 'pora']) for (const i of document.querySelectorAll(`[name=${k}]`)) i.checked = i.value === (aura[k] ?? TRACKS[trackIx].sky);
   if (glosno) for (const p of views) say(p, o.pogoda ? POGODY[o.pogoda].name : PORY[o.pora], 1.6);
@@ -344,6 +348,13 @@ function swapCar(p, id = null) {
 }
 const demo = () => { setGrid([], 5, Infinity); audio.deszcz(false); };
 
+/** Mecz rankingowy: trasę albo miejsce losuje ten, kto zaczyna. */
+function zacznijMecz(gra) {
+  if (wspolny.stan() || playing()) return; trzymaj = true; toLobby(); trzymaj = false; const los = l => l[Math.floor(Math.random() * l.length)]; let w;
+  if (gra === 'chowany') { const kto = los([pokoj.id, ...ekipa.ludzie.keys()]), d = MIEJSCA.map(m => place(...m.slice(1))).map(([x, z]) => [r2(x), r2(z), kto, Math.floor(Math.random() * 1e4) / 1e4]).filter(czytajDane); w = wspolny.zacznij('chowany', 3, teraz(), los(d)); }
+  else w = wspolny.zacznij(los(RACES).id, 2, teraz());
+  wyslane = 0; przyjmijWyscig(w).catch(e => console.warn(e));
+}
 /** Wyścig w pokoju: najpierw wszyscy wczytują tę samą trasę, potem ruszają razem. */
 function zacznijWspolnie() {
   trzymaj = true; toLobby(); trzymaj = false; let w;
@@ -351,12 +362,13 @@ function zacznijWspolnie() {
   else w = wspolny.zacznij(TRACKS[trackIx].id, +picked('laps'), teraz()); wspolny.gotow(w.nr); wyslane = 0; drawPanel();
 }
 async function przyjmijWyscig(w, kto) {
+  if (ranking.mecz()) kto = null;
   if (w.tor === 'chowany') {
-    const d = czytajDane(w.dane); if (!d || !RUNDY[w.okr]) return wspolny.zakoncz(); const [x, z] = startPlace(), blisko = trackIx === FREE_IX && ready && Math.hypot(x - d.x, z - d.z) < 60; pokojStan = `${kto} zaczyna Chowanego`; $('trasabox').hidden = $('garaz').hidden = $('ulicabox').hidden = true;
+    const d = czytajDane(w.dane); if (!d || !RUNDY[w.okr]) return wspolny.zakoncz(); const [x, z] = startPlace(), blisko = trackIx === FREE_IX && ready && Math.hypot(x - d.x, z - d.z) < 60; pokojStan = kto ? `${kto} zaczyna Chowanego` : 'Mecz rankingowy: Chowany'; $('trasabox').hidden = $('garaz').hidden = $('ulicabox').hidden = true;
     document.querySelectorAll('[name=track]')[FREE_IX].checked = true; document.querySelector('[name=tryb][value=wyscig]').checked = true; miniGra('chowany'); srodek = { x: d.x, z: d.z }; pokazPola(); trzymaj = true;
     try { if (!blisko) await loadTrack(FREE_IX); else toLobby(); } finally { trzymaj = false; } if (trackIx === FREE_IX && ready) wspolny?.gotow(w.nr); wyslane = 0; drawPanel(); return;
   }
-  const ix = TRACKS.findIndex(t => t.id === w.tor && !t.free); if (ix < 0) return wspolny.zakoncz(); pokojStan = `${kto} zaczyna wyścig: ${TRACKS[ix].name}`; $('trasabox').hidden = $('garaz').hidden = $('ulicabox').hidden = true;
+  const ix = TRACKS.findIndex(t => t.id === w.tor && !t.free); if (ix < 0) return wspolny.zakoncz(); pokojStan = `${kto ? `${kto} zaczyna wyścig` : 'Mecz rankingowy'}: ${TRACKS[ix].name}`; $('trasabox').hidden = $('garaz').hidden = $('ulicabox').hidden = true;
   document.querySelectorAll('[name=track]')[ix].checked = true; document.querySelector('[name=tryb][value=wyscig]').checked = true; miniGra('wyscig'); trzymaj = true;
   try { if (ix !== trackIx || !ready) await loadTrack(ix); else toLobby(); } finally { trzymaj = false; } if (trackIx === ix && ready) wspolny?.gotow(w.nr); wyslane = 0; drawPanel();
 }
@@ -364,8 +376,10 @@ function start(wspolnie = null) {
   if (TELEFON && !players.has('dotyk')) addLocal('dotyk', imieMoje() || 'Ty', { touch: true });
   if (!present().length) setKeyboard(1); // nikt nie zeskanował kodu: gramy na klawiaturze
   document.activeElement?.blur(); down.clear();
-  const humans = present();
+  let humans = present(); const mecz = ranking.mecz(); if (mecz && !wspolnie) return; ranking.przestan();
   if (!ready || (phase !== 'lobby' && phase !== 'results') || !humans.length) return;
+  if (mecz) { if (!ekipa.ludzie.size) { ranking.odNowa('Przeciwnik się nie połączył.'); return; } humans = humans.slice(0, 1); mecz.pogoda = aura.pogoda; ustawAure({ pogoda: 'sucho' }); ranking.ruszyl(); }
+  wynikWyscigu = null;
   const chowany = wspolnie ? wspolnie.tor === 'chowany' : wybranyChowany(); chow.zamknij();
   if (pokoj && (chowany ? ekipa.ludzie.size > 0 : !sim.track.free) && !wspolnie) { if (!wspolny.stan() || wspolny.stan().ruszyl) zacznijWspolnie(); return; }
   if (chowany) return zacznijChowanego(humans, wspolnie);
@@ -381,7 +395,7 @@ function zacznijChowanego(humans, wspolnie) {
 }
 /** Start z telefonu: najpierw przełącza na wybrany tryb, potem rusza. */
 async function startMode(mode, kto = null) {
-  if (!ready || playing()) return;
+  if (!ready || playing()) return; if (ranking.mecz()) { if (ranking.mecz().faza !== 'koniec') return; await wyjdzZPokoju(); } ranking.przestan();
   const free = TRACKS.findIndex(t => t.free), ix = mode === 'swobodna' || mode === 'chowany' ? free : mode === 'wyscig' && trackIx === free ? +(sessionStorage.trasa ?? 0) : trackIx;
   if (mode) { document.querySelector(`[name=tryb][value=${mode === 'swobodna' ? 'swobodna' : 'wyscig'}]`).checked = true; if (mode !== 'swobodna') miniGra(mode); srodek = null; pokazPola(); }
   if (ix !== trackIx) {
@@ -391,7 +405,7 @@ async function startMode(mode, kto = null) {
   if (kto) kto.seen = Math.max(kto.seen, performance.now()); // wczytywanie trasy potrafi wstrzymać odbiór, a telefon wciąż tu jest
   start();
 }
-function toLobby() { if (!trzymaj) { wspolny?.zakoncz(); srodek = null; } chow.zamknij(); phase = 'lobby'; views = []; demo(); buildHud(); drawPanel(); audio.quiet(); }
+function toLobby() { if (!trzymaj) { wspolny?.zakoncz(); srodek = null; } if (!trzymaj && ranking.mecz() && ranking.mecz().faza !== 'zbiorka') wyjdzZPokoju(); chow.zamknij(); wynikWyscigu = null; phase = 'lobby'; views = []; demo(); buildHud(); drawPanel(); audio.quiet(); }
 
 /* ---------- przebieg gry ---------- */
 
@@ -409,15 +423,27 @@ function tick(dt) {
   for (const r of racers) if (r.player) { const i = isAway(r.player) ? {} : prowadz(r, dt) ?? (r.car.robot ? wejscieRobota(r, dt) : r.car.spec?.fly ? wejscieDrona(r, dt) : r.player.input); inputs.set(r.car.slot, chow.stan() ? chow.wejscie(r, i) : i); } else if (r.bot) inputs.set(r.car.slot, chow.wejscieBota(r, dt));
   sim.now = clock; step(sim, inputs, dt); for (const r of racers) if (r.player) { migacz(r.car, dt, r.player.mig); r.player.mig = null; if (sim.track.free && !chow.stan()) punktuj(r, dt); }
   if (pokoj) sim.goscie = rywale().map(g => g.car); if (pokoj && (sim.track.free || wspolny.stan()?.ruszyl)) for (const g of ekipa.goscie.values()) for (const r of racers) if (r.player) zderz(sim, r.car, g.car);
-  if (phase === 'race') chow.krok(dt);
+  if (phase === 'race') chow.krok(dt); if (phase === 'race') ranking.sledz();
   handleEvents(); audio.deszcz(aura.pogoda === 'deszcz');
   if (phase !== 'race' || sim.track.free) return;
   const people = racers.filter(r => r.player);
   if (firstFinish === null && people.some(r => r.car.finish !== null)) firstFinish = sim.time;
   if ((people.every(r => r.car.finish !== null || isAway(r.player)) && rywale().every(g => g.car.finish !== null)) || (firstFinish !== null && sim.time - firstFinish > FINISH_WAIT)) {
-    phase = 'results'; resultsAt = performance.now(); views = []; buildHud(); drawPanel(); audio.quiet();
+    koniecWyscigu();
   }
 }
+/** Zapamiętuje wyniki, bo auta innych graczy znikną, gdy ktoś wyjdzie, i rozdaje punkty. */
+function koniecWyscigu() {
+  const l = order(), auta = l.map(r => ({ finish: r.car.finish, bot: !!r.car.bot })); wynikWyscigu = l.map((r, i) => [i + 1, r.color, r.name, r.car.finish !== null ? fmt(r.car.finish) : 'na trasie', punktyWyscigu(i, auta), racers.includes(r) ? r : null]);
+  phase = 'results'; resultsAt = performance.now(); views = []; podlicz(wynikWyscigu); buildHud(); drawPanel(); audio.quiet();
+}
+/** Punkty dla graczy z tego ekranu; do profilu idą punkty właściciela urządzenia. A po meczu rankingowym także nowy poziom. */
+function podlicz(wiersze) {
+  const moi = wiersze.filter(w => w[5]?.player), glowny = moi.length === 1 ? moi[0] : moi.find(w => w[5].player.keys === 0 || w[5].player.touch); for (const w of moi) w[5].player.pktGry = (w[5].player.pktGry ?? 0) + w[4];
+  if (glowny) ranking.dodajPunkty(glowny[4]); ranking.rozlicz(mojWynik()); if (ranking.mecz()) pokojStan = 'Mecz skończony.'; requestAnimationFrame(() => { $('menu').scrollTop = 0; }); // wyniki są na górze menu
+}
+/** Mój wynik w trwającym meczu rankingowym. */
+function mojWynik() { const r = racers.find(q => q.player); return !r ? null : r.chow ? { rola: r.chow.rola, zlapany: r.chow.zlapany } : { finish: r.car.finish, progress: r.car.progress }; }
 
 /* ---------- robot: chodzenie względem kamery i celowanie ---------- */
 
@@ -580,7 +606,7 @@ function trail(r) {
 /* ---------- pokój: wspólna jazda swobodna z innych urządzeń ---------- */
 
 const ekipa = createEkipa(), modele = new Map(); // modele cudzych aut
-let wspolny = null, trzymaj = false, naStart = null, moje = [], nrMocy = 0; const moceInnych = new Map(), r2 = v => Math.round(v * 100) / 100; // wspólny wyścig oraz moce wysłane i odebrane
+let wynikWyscigu = null, wspolny = null, trzymaj = false, naStart = null, moje = [], nrMocy = 0; const moceInnych = new Map(), r2 = v => Math.round(v * 100) / 100; // wspólny wyścig oraz moce wysłane i odebrane
 let pokoj = null, pokojKod = '', pokojStan = '', wyslane = 0, doKogo = 0, rozmowa = null;
 const imieMoje = () => czysc($('imie').value, DL_NAZWY);
 const imieGracza = p => (p.local ? imieMoje() : '') || p.name;
@@ -591,18 +617,26 @@ let ostatniSzuka = null;
 const chow = makeChowany({
   racers: () => racers, jadacy: jadacyTu, sim: () => sim, goscie: () => (pokoj ? ekipa.goscie : new Map()), ja: () => pokoj?.id ?? 'ja', teraz, say, remodel, sfx: audio.sfx, scena: () => stage.scene, czastki: () => stage.parts, clock: () => clock, kropla: () => kropla(), oczy: () => views.map(p => p.racer.car),
   dodajBota(m, id, i) { const wolny = COLORS.findIndex(c => !racers.some(r => r.color === c)), car = createCar(sim.track, Math.max(...racers.map(r => r.car.slot)) + 1, null, m); return addRacer(car, null, Math.max(0, wolny), BOTS[i % BOTS.length], id); },
-  widoki(l) { views = l; buildHud(); }, koniec() { phase = 'results'; resultsAt = performance.now(); views = []; wyslane = 0; wspolny?.zakoncz(); buildHud(); drawPanel(); audio.quiet(); audio.sfx.finish(); },
+  widoki(l) { views = l; buildHud(); }, koniec() { phase = 'results'; resultsAt = performance.now(); views = []; wyslane = 0; wspolny?.zakoncz(); podlicz(chow.stan().wynik.wiersze); buildHud(); drawPanel(); audio.quiet(); audio.sfx.finish(); },
+});
+const ranking = makeRanking({
+  teraz, gra: () => playing(), gotowa: () => ready && !playing(), graczy: () => present().length, ludzie: () => [...ekipa.ludzie.keys()], ja: () => pokoj?.id ?? '', imie: () => imieMoje() || 'Ty', cisza: () => pokoj?.cisza() ?? 99, zacznij: zacznijMecz, dotyk: () => dotyk?.start(), sygnal: () => audio.sfx.go(),
+  wybrana: () => picked('mini'), wybierz(gra) { document.querySelector('[name=tryb][value=wyscig]').checked = true; miniGra(gra); pokazPola(); },
+  async wyjdz() { if (pokojKod) await wyjdzZPokoju(); }, async wejdz(kod) { await wejdz(kod); return !!pokoj && pokojKod === kod; },
+  /** Ostatni znany wynik auta gracza z innego urządzenia. */
+  wynik(gra, id) { if (gra === 'chowany') return chow.wynikAuta(`${id}0`); const g = ekipa.goscie.get(`${id}0`); return g?.color ? { finish: g.car.finish, progress: g.car.progress } : null; },
+  przerwij() { if (chow.stan()) chow.podsumuj(); else koniecWyscigu(); },
 });
 const miniGra = id => { document.querySelector(`[name=mini][value=${id}]`).checked = true; }, wybranyChowany = () => picked('tryb') === 'wyscig' && picked('mini') === 'chowany';
 /** Pokazuje w menu tylko ustawienia wybranego trybu; w Chowanym do wyboru są zwykłe auta. */
 function pokazPola() {
-  const free = !!TRACKS[trackIx].free, ch = free && wybranyChowany(); for (const e of document.querySelectorAll('.race')) e.hidden = free; $('places').hidden = !free; $('mini').hidden = picked('tryb') !== 'wyscig'; $('runda').hidden = $('chowopis').hidden = !ch; $('boty').hidden = free && !ch; $('botyopis').textContent = ch ? 'Boty, które się chowają' : 'Boty';
+  const free = !!TRACKS[trackIx].free, ch = free && wybranyChowany(); for (const e of document.querySelectorAll('.race')) e.hidden = free; $('places').hidden = !free; $('mini').hidden = $('ranking').hidden = picked('tryb') !== 'wyscig'; ranking.rysuj(); $('runda').hidden = $('chowopis').hidden = !ch; $('boty').hidden = free && !ch; $('botyopis').textContent = ch ? 'Boty, które się chowają' : 'Boty';
   $('autaopis').textContent = ch ? 'Auto do chowania' : 'Auto'; for (const i of document.querySelectorAll('[name=auto]')) i.closest('label').hidden = ch && !CHOWAJACY.includes(i.value);
 }
 function zdejmijGosci() { for (const m of modele.values()) { m.model.root.removeFromParent(); m.model.dispose(); } modele.clear(); }
 let ludzieKlucz = '';
 function rysujPokoj() {
-  $('pokojbez').hidden = !!pokojKod; $('pokojw').hidden = !pokojKod; $('pokojkod').textContent = serwer?.nazwa ?? pokojKod.toUpperCase(); $('pokojkod').classList.toggle('nazwa', !!serwer); $('pokojstan').textContent = pokojStan;
+  $('pokojbez').hidden = !!pokojKod; $('pokojw').hidden = !pokojKod; const mecz = ranking.mecz(); $('pokojkod').textContent = mecz ? 'Mecz rankingowy' : serwer?.nazwa ?? pokojKod.toUpperCase(); $('pokojkod').classList.toggle('nazwa', !!serwer || !!mecz); $('pokojlink').hidden = !!mecz; $('pokojstan').textContent = pokojStan;
   czatUi.stan(!!pokojKod, playing()); szybkie.czat.hidden = !pokojKod; szybkie.glos.hidden = !pokojKod;
   const osoby = pokojKod ? [[null, `${imieMoje() || 'Ty'} (ty)`], ...[...ekipa.ludzie].map(([id, p]) => [id, p.imie, czat.wyciszeni.has(id)])] : [], k = JSON.stringify(osoby); if (k === ludzieKlucz) return; ludzieKlucz = k;
   $('pokojludzie').replaceChildren(...osoby.map(([id, imie, cicho]) => { const li = el('li', '', imie); if (id) { const b = el('button', '', cicho ? 'Włącz czat' : 'Wycisz'); b.type = 'button'; b.setAttribute('aria-label', `${b.textContent}: ${imie}`); b.addEventListener('click', () => przelaczCisze(id)); li.append(b); } return li; }));
@@ -613,15 +647,16 @@ const wchodzi = kto => { doWszystkich(`${kto} dołącza`); czatUi.system(`${kto}
 function adresGry(kod, srv) { const url = new URL(location.href); url.searchParams.delete('pokoj'); url.searchParams.delete('serwer'); if (srv) url.searchParams.set('serwer', srv.id); else if (kod) url.searchParams.set('pokoj', kod); history.replaceState(null, '', url); }
 /** Wchodzi do pokoju na kod albo na serwer `srv`: { id, nazwa, v, nowy }. */
 async function wejdz(kod, srv = null) {
-  if (pokojKod) await wyjdzZPokoju(); adresGry(kod, srv); serwer = srv; wszedl = teraz(); czekam = null; try { if (srv) sessionStorage.serwer = JSON.stringify({ id: srv.id, nazwa: srv.nazwa, v: srv.v, kod }); } catch { /* bez zapisu */ }
+  if (pokojKod) await wyjdzZPokoju(); if (!ranking.mecz()) { ranking.przestan(); adresGry(kod, srv); } serwer = srv; wszedl = teraz(); czekam = null; try { if (srv) sessionStorage.serwer = JSON.stringify({ id: srv.id, nazwa: srv.nazwa, v: srv.v, kod }); } catch { /* bez zapisu */ }
   $('pokojblad').textContent = ''; pokojKod = kod; pokojStan = 'Łączę…'; rysujPokoj();
   if (srv && !playing() && (trackIx !== FREE_IX || wybranyChowany())) document.querySelector('[name=tryb][value=swobodna]').click(); // na serwerze zaczynamy od wspólnego miasta
   try {
-    const g = await grupa(kod, m => { if (pokojKod !== kod) return; const kto = odebrane(m); if (kto) { wchodzi(kto); wyslane = 0; } }, ok => { if (pokojKod === kod) { pokojStan = !ok ? 'Brak połączenia, próbuję dalej…' : srv ? 'Jesteś na serwerze. Możesz ruszać.' : 'Wyślij znajomym link albo kod.'; rysujPokoj(); } });
+    const g = await grupa(kod, m => { if (pokojKod !== kod) return; const kto = odebrane(m); if (kto) { wchodzi(kto); wyslane = 0; } }, ok => { if (pokojKod === kod) { pokojStan = !ok ? 'Brak połączenia, próbuję dalej…' : ranking.mecz() ? 'Zaraz zaczynamy.' : srv ? 'Jesteś na serwerze. Możesz ruszać.' : 'Wyślij znajomym link albo kod.'; rysujPokoj(); } });
     if (pokojKod !== kod) { g.wyjdz(); return; } wspolny = createWspolny(g.id); pokoj = g; rozmowa = createGlos(g.id, (dokogo, sygnal) => pokoj?.wyslij({ rtc: { do: dokogo, ...sygnal } }), czat.wyciszeni); drawPanel();
   } catch (e) { console.warn(e); pokojKod = ''; serwer = null; pokojStan = ''; adresGry(); rysujPokoj(); $('pokojblad').textContent = 'Nie udało się połączyć w tej przeglądarce.'; }
 }
 async function wyjdzZPokoju() {
+  { const m = ranking.mecz(); if (m) { const w = mojWynik(); ranking.wyszedl(w && w.finish >= 0 && w.finish !== null ? w : null); if (m.pogoda) ustawAure({ pogoda: m.pogoda }); } }
   const g = pokoj; if (serwer && g) oglos(ekipa.ludzie.size); try { delete sessionStorage.serwer; } catch { /* bez zapisu */ }
   rozmowa?.zniszcz(); rozmowa = null; pokoj = wspolny = serwer = null; moceInnych.clear(); moje = []; czat = createCzat(); pokojKod = pokojStan = ''; ekipa.ludzie.clear(); ekipa.goscie.clear(); zdejmijGosci(); adresGry(); rysujPokoj(); await g?.wyjdz();
 }
@@ -680,9 +715,9 @@ function odebrane(m) {
   if (!m || typeof m !== 'object') return null;
   if (m.rtc && typeof m.id === 'string' && pokoj && m.rtc.do === pokoj.id) { rozmowa?.odbierz(m.id, m.rtc); return null; } // sygnalizacja czatu głosowego, bez znaczenia dla ekipy
   if (pokoj && teraz() - wszedl < 4 && !m.pa && Array.isArray(m.g) && ekipa.ludzie.size >= MAX_GOSCI && !ekipa.ludzie.has(m.id)) { wyjdzZPokoju(); $('pokojblad').textContent = 'Nie ma już miejsca, gra tu 9 osób.'; return null; } // lista bywa spóźniona o kilka sekund
-  { const byl = m.pa && ekipa.ludzie.get(m.id)?.imie; if (byl) wychodzi(byl, m.id); }
+  if (m.pa) ranking.wyszedlInny(m.id); { const byl = m.pa && ekipa.ludzie.get(m.id)?.imie; if (byl) wychodzi(byl, m.id); }
   const tu = m.tor === undefined || m.tor === mojTor(); const kto = ekipa.przyjmij(tu ? m : { ...m, g: Array.isArray(m.g) ? [] : null }, teraz()), p = ekipa.ludzie.get(m.id); if (kto) rozmowa?.polacz(m.id); if (!p || !wspolny) { if (m.pa && !p) czat.zapomnij(m.id); return kto; }
-  for (const t of czat.odbierz(m.id, m.cz, teraz())) { czatUi.wiadomosc(p.imie, t, m.id); audio.sfx.klik(); }
+  ranking.odbierz(m.id, m, p.imie); for (const t of czat.odbierz(m.id, m.cz, teraz())) { czatUi.wiadomosc(p.imie, t, m.id); audio.sfx.klik(); }
   if (wspolny.odbierz(m.id, m, teraz(), !playing()) === 'nowy') przyjmijWyscig(wspolny.stan(), p.imie).catch(e => console.warn(e)); else if (Array.isArray(m.w) && m.w[3] === -1 && playing() && sim.track.free && p.wola !== m.w[0]) { p.wola = m.w[0]; doWszystkich(`${p.imie} zaczyna ${m.w[1] === 'chowany' ? 'Chowanego' : 'wyścig'}. Zakończ jazdę, żeby dołączyć`); }
   if (tu && phase === 'race' && m.h) chow.odbierz(m.id, m);
   if (tu && phase === 'race' && Array.isArray(m.u)) for (const u of m.u.slice(0, 6)) { if (!Array.isArray(u) || !u.slice(2).every(Number.isFinite) || !(u[0] > (moceInnych.get(m.id) ?? 0))) continue; moceInnych.set(m.id, u[0]); const g = ekipa.goscie.get(m.id + u[2]); if (g && u.length === 5) cudzaMoc(sim, g.car, u[1], u[3], u[4]); }
@@ -690,7 +725,7 @@ function odebrane(m) {
 }
 function pokojWyslij(t) {
   const jade = playing() || (phase === 'results' && (!!wspolny?.stan() || !!chow.stan())), jadacy = jade ? jadacyTu() : []; wyslane = t; moje = moje.filter(q => q.do > t);
-  pokoj.wyslij({ imie: imieMoje(), tor: mojTor(), ...(playing() && sim.track.free ? { zaj: 1 } : {}), g: jadacy.map(r => spakuj(r.player ? imieGracza(r.player) : r.name, r.player?.auto ?? r.auto, r.car, !!r.player?.input.brake)), ...chow.wiadomosc(), ...(sim.track.free ? {} : { p: jadacy.map(r => [r2(r.car.progress), r.car.finish === null ? -1 : r2(r.car.finish)]) }), ...(moje.length ? { u: moje.map(q => q.t) } : {}), ...wspolny.wiadomosc(t), ...czat.wiadomosc(t) });
+  pokoj.wyslij({ imie: imieMoje(), tor: mojTor(), ...(playing() && sim.track.free ? { zaj: 1 } : {}), g: jadacy.map(r => spakuj(r.player ? imieGracza(r.player) : r.name, r.player?.auto ?? r.auto, r.car, !!r.player?.input.brake)), ...chow.wiadomosc(), ...(sim.track.free ? {} : { p: jadacy.map(r => [r2(r.car.progress), r.car.finish === null ? -1 : r2(r.car.finish)]) }), ...(moje.length ? { u: moje.map(q => q.t) } : {}), ...wspolny.wiadomosc(t), ...czat.wiadomosc(t), ...ranking.wiadomosc() });
 }
 setInterval(() => { const t = teraz(); if (pokoj && (document.hidden || !ready) && t - wyslane > 1) { pokojWyslij(t); ekipa.sprzataj(t).forEach(([id, imie]) => wychodzi(imie, id)); } }, 1000); // karta w tle i wczytująca trasę dalej jest w pokoju
 /** Silniki dwóch najbliższych cudzych aut: słychać je tym ciszej, im dalej jadą. */
@@ -701,7 +736,7 @@ function slychac() {
 /** Raz na klatkę: wysyła nasze auta, przesuwa i rysuje cudze. */
 function pokojKlatka(dt) {
   if (!pokoj) return; const t = teraz(), w = wspolny.stan(), wolni = [...ekipa.ludzie].filter(([, p]) => !p.zajety).map(([id]) => id), jade = sim.track.free ? phase === 'race' : !!w?.ruszyl;
-  { const k = wspolny.krok(t, wolni); if (typeof k === 'number') { naStart = { od: t, za: k, okr: w.okr, tor: w.tor, dane: w.dane, nr: w.nr }; pokojStan = 'Gra trwa.'; } else if (k === 'koniec') { pokojStan = 'Start odwołany.'; drawPanel(); } else if (w && !w.ruszyl) { const cz = wspolny.czekamyNa(wolni).map(id => ekipa.ludzie.get(id)?.imie); pokojStan = cz.length && w.kto === pokoj.id ? `Czekam, aż wczytają trasę: ${cz.join(', ')}` : 'Zaraz ruszamy…'; } }
+  { const k = wspolny.krok(t, ranking.mecz()?.faza === 'zbiorka' ? ranking.sklad() : wolni); if (typeof k === 'number') { naStart = { od: t, za: k, okr: w.okr, tor: w.tor, dane: w.dane, nr: w.nr }; pokojStan = 'Gra trwa.'; } else if (k === 'koniec') { pokojStan = 'Start odwołany.'; drawPanel(); } else if (w && !w.ruszyl) { const cz = wspolny.czekamyNa(wolni).map(id => ekipa.ludzie.get(id)?.imie); pokojStan = cz.length && w.kto === pokoj.id ? `Czekam, aż wczytają trasę: ${cz.join(', ')}` : 'Zaraz ruszamy…'; } }
   if (t - wyslane > (jade ? 0.1 : w ? 0.3 : 1)) pokojWyslij(t);
   ekipa.sprzataj(t).forEach(([id, imie]) => wychodzi(imie, id));
   ekipa.krok(dt, t);
@@ -925,16 +960,15 @@ function drawMap() {
 function drawPanel() {
   const busy = phase === 'count' || phase === 'race';
   document.body.dataset.phase = phase; $('credit').hidden = false;
-  const wynik = phase === 'results' ? chow.stan()?.wynik : null; $('wynik').hidden = !wynik; if (wynik) set($('wynik'), wynik.tytul);
-  const rows = wynik ? wynik.wiersze : phase === 'results' ? order().map((r, i) => [i + 1, r.color, r.name, r.car.finish !== null ? fmt(r.car.finish) : 'na trasie'])
-    : [...players.values()].map(p => ['', p.color, p.name, isAway(p) ? 'rozłączony' : 'gotowy']);
+  const wynik = phase === 'results' ? chow.stan()?.wynik : null; const mecz = ranking.mecz(), tytul = phase === 'results' && mecz?.tytul || wynik?.tytul; $('wynik').hidden = !tytul; if (tytul) set($('wynik'), tytul);
+  const rows = (wynik ? wynik.wiersze : phase === 'results' ? wynikWyscigu ?? [] : [...players.values()].sort((a, b) => (b.pktGry ?? 0) - (a.pktGry ?? 0)).map(p => ['', p.color, p.name, isAway(p) ? 'rozłączony' : p.pktGry ? `${p.pktGry} pkt` : 'gotowy'])).map(w => w.slice(0, 5));
   const key = JSON.stringify(rows);
   if ($('board').dataset.key !== key) {
     $('board').dataset.key = key;
-    $('board').replaceChildren(...rows.map(([pos, color, name, info]) => { const li = el('li', ''), chip = el('span', 'chip'); chip.style.background = color; li.append(el('span', 'pos', pos), chip, el('span', 'name', name), el('span', 'info', info)); return li; }));
+    $('board').replaceChildren(...rows.map(([pos, color, name, info, pkt]) => { const li = el('li', ''), chip = el('span', 'chip'); chip.style.background = color; li.append(el('span', 'pos', pos), chip, el('span', 'name', name), el('span', 'info', info)); if (pkt !== undefined) li.append(el('span', 'pkt', `+${pkt} pkt`)); return li; }));
   }
   const n = present().length;
-  $('go').disabled = busy || !ready; set($('go'), TELEFON && phase !== 'results' ? 'Graj' : !n ? 'Graj na klawiaturze' : phase === 'results' ? 'Jeszcze raz' : 'Start'); if (wspolny?.stan() && !wspolny.stan().ruszyl) { $('go').disabled = true; set($('go'), 'Czekam na innych…'); } else if (pokoj && !busy && (wybranyChowany() ? ekipa.ludzie.size > 0 : !sim.track.free)) set($('go'), phase === 'results' ? 'Jeszcze raz wszyscy' : 'Start dla wszystkich');
+  $('go').disabled = busy || !ready; set($('go'), TELEFON && phase !== 'results' ? 'Graj' : !n ? 'Graj na klawiaturze' : phase === 'results' ? 'Jeszcze raz' : 'Start'); if (mecz?.faza === 'koniec' && !busy) set($('go'), 'Szukaj następnego meczu'); else if (mecz?.faza === 'zbiorka' || wspolny?.stan() && !wspolny.stan().ruszyl) { $('go').disabled = true; set($('go'), 'Czekam na innych…'); } else if (pokoj && !busy && (wybranyChowany() ? ekipa.ludzie.size > 0 : !sim.track.free)) set($('go'), phase === 'results' ? 'Jeszcze raz wszyscy' : 'Start dla wszystkich');
 }
 
 for (const [i, t] of TRACKS.entries()) {
@@ -985,7 +1019,7 @@ const pominIntro = () => { $('intro').hidden = true; $('loading-tekst').hidden =
 $('intro-pomin').addEventListener('click', pominIntro);
 $('intro').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') pominIntro(); });
 $('quit').addEventListener('click', () => { if (ready) sim.track.free ? loadTrack(trackIx) : toLobby(); });
-$('go').addEventListener('click', () => { dotyk?.start(); start(); });
+$('go').addEventListener('click', () => { dotyk?.start(); if (ranking.mecz()?.faza === 'koniec') ranking.szukaj(ranking.mecz().gra); else start(); });
 try { $('imie').value = localStorage.getItem('imie') ?? ''; } catch { /* tryb prywatny */ }
 $('imie').addEventListener('change', () => { try { localStorage.setItem('imie', imieMoje()); } catch { /* tryb prywatny */ } nazwijMnie(); rysujPokoj(); });
 function nazwijMnie() { for (const p of players.values()) if (p.touch || (p.keys === 0 && !players.has('klawisze-1'))) p.name = imieMoje() || (p.touch ? 'Ty' : 'Gracz PC'); }
@@ -1002,7 +1036,7 @@ $('ulicanie').addEventListener('click', () => { $('ulicabox').hidden = true; $('
 const FREE_IX = TRACKS.findIndex(t => t.free);
 for (const i of document.querySelectorAll('[name=tryb]')) { i.checked = (i.value === 'swobodna') === (trackIx === FREE_IX); i.addEventListener('change', zmienTryb); }
 for (const i of document.querySelectorAll('[name=mini]')) i.addEventListener('change', zmienTryb);
-function zmienTryb() { const ix = picked('tryb') === 'swobodna' || wybranyChowany() ? FREE_IX : +(sessionStorage.trasa ?? 0); document.querySelectorAll('[name=track]')[ix].checked = true; srodek = null; if (ix === trackIx && ready) { toLobby(); pokazPola(); } else loadTrack(ix); }
+function zmienTryb() { ranking.przestan(); if (ranking.mecz()) wyjdzZPokoju(); const ix = picked('tryb') === 'swobodna' || wybranyChowany() ? FREE_IX : +(sessionStorage.trasa ?? 0); document.querySelectorAll('[name=track]')[ix].checked = true; srodek = null; if (ix === trackIx && ready) { toLobby(); pokazPola(); } else loadTrack(ix); }
 $('zmien').addEventListener('click', () => { const p = players.get('klawisze-0') ?? views[0]; if (p && playing()) swapCar(p); $('zmien').blur(); });
 $('pomoc').addEventListener('click', () => { hint($('hint').hidden, true); $('pomoc').blur(); });
 // Wpisywanie ulicy: przed startem w panelu, w trakcie jazdy klawiszem T
@@ -1061,4 +1095,4 @@ try {
 } catch (e) { console.error(e); $('loading').textContent = 'Nie udało się uruchomić grafiki 3D. Włącz akcelerację sprzętową (WebGL 2) w przeglądarce.'; }
 if (!TELEFON) openRoom();
 nazwany.then(wejdzZLinku);
-window.gra = { chow, ekipa: () => [...ekipa.goscie.values()], view, scena: () => stage.scene, sim: () => sim, gracze: () => racers, swiat: () => stage.world, info: () => ({ ...view.info(), ...stage.world.info(), phase, tor: sim.track.id, auta: racers.map(r => [r.name, +r.car.progress.toFixed(0), +r.car.speed.toFixed(0)]) }), kamera: c => { debugCam = c; } };
+window.gra = { chow, ranking, ekipa: () => [...ekipa.goscie.values()], view, scena: () => stage.scene, sim: () => sim, gracze: () => racers, swiat: () => stage.world, info: () => ({ ...view.info(), ...stage.world.info(), phase, tor: sim.track.id, auta: racers.map(r => [r.name, +r.car.progress.toFixed(0), +r.car.speed.toFixed(0)]) }), kamera: c => { debugCam = c; } };

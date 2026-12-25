@@ -2,6 +2,7 @@
 // W pokoju każde urządzenie liczy własne auta: szukający zgłasza trafienia, a chowający się sam uznaje, że został złapany.
 import { BRON, CHOWAJACY, ETAPY, FINAL, SLAD, STREFA, UKRYJ, coOdzew, dotyka, etap, faza, granica, doEtapu, kryjowki, lufa, mozeTrafic, radar, nowyStan, postep, rozpakujStan, slad, spakujStan, strzel, stygnie, szuka, trafiony, trzymaj, wCelu, wDal, widac } from './chowany.js';
 import { makeStrefa, smuga, struga } from './chowany3d.js';
+import { punktyChowany } from './ranking.js';
 import { autopilot, sledz, trasaOdAuta } from './nawigacja.js';
 import { street, tafla } from './miasto.js';
 import { przemien } from './burzenie.js';
@@ -98,7 +99,7 @@ export function makeChowany(h) {
     },
     podsumuj() {
       if (koniec()) return; const L = R.lista = wszyscy(), wolni = L.filter(q => q.stan.rola === 'c'), zl = L.filter(q => q.stan.rola === 'z').sort((a, b) => b.stan.zlapany - a.stan.zlapany), s = L.filter(q => q.stan.rola === 's');
-      R.wynik = { tytul: R.uciekl ? 'Nikt już nie szuka' : wolni.length ? 'Wygrywają chowający się' : 'Wygrywa szukający', wiersze: [...(wolni.length ? [] : s.map(q => [q, 'znalezieni wszyscy'])), ...wolni.map(q => [q, 'bez wpadki']), ...zl.map(q => [q, `ukrycie przez ${czas(Math.max(0, q.stan.zlapany - UKRYJ))}`]), ...(wolni.length ? s.map(q => [q, `szukanie, znalezieni: ${zl.length}`]) : [])].map(([q, info], i) => [i + 1, q.kolor, q.imie, info]) }; h.koniec();
+      R.wynik = { tytul: R.uciekl ? 'Nikt już nie szuka' : wolni.length ? 'Wygrywają chowający się' : 'Wygrywa szukający', wiersze: [...(wolni.length ? [] : s.map(q => [q, 'znalezieni wszyscy'])), ...wolni.map(q => [q, 'bez wpadki']), ...zl.map(q => [q, `ukrycie przez ${czas(Math.max(0, q.stan.zlapany - UKRYJ))}`]), ...(wolni.length ? s.map(q => [q, `szukanie, znalezieni: ${zl.length}`]) : [])].map(([q, info], i) => [i + 1, q.kolor, q.imie, info, punktyChowany(q.stan, L.map(o => o.stan), R.t, R.min), q.r]) }; h.koniec();
     },
 
     /* ---------- akcje gracza ---------- */
@@ -135,6 +136,8 @@ export function makeChowany(h) {
       const blisko = Math.min(...R.lista.filter(q => szuka(q.stan) && !q.stan.odszedl).map(q => Math.hypot(q.car.x - c.x, q.car.z - c.z))), final = R.faza === 'final';
       return { gora: final ? `Możesz uciekać · ${czas(doKonca)}` : `Nie ruszaj się · ${czas(UKRYJ + R.min * 60 * FINAL - R.t)}`, dol: blisko < 160 ? `Szukający jest ${metry(blisko)} od Ciebie!` : `Do końca ${czas(doKonca)} · ${zostalo}`, alarm: blisko < 160 };
     },
+    /** Rola i czas złapania auta o kluczu k, do rozliczenia meczu. */
+    wynikAuta(k) { const s = R?.lista.find(q => q.klucz === k)?.stan; return s ? { rola: s.rola, zlapany: s.zlapany } : null; },
     postep: () => (R ? postep(R.t, R.min) : 0),
 
     /* ---------- pokój ---------- */

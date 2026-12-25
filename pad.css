@@ -90,3 +90,6 @@ body[data-mode=touch] #pad.chow { grid-template: "head head head head" auto "szy
 #pad.robot.chow, body[data-mode] #pad.robot.chow { grid-template: "head" auto "szyb" auto "chow" auto "robot" minmax(0, 1fr) / 1fr; } #pad.robot #chow button { height: 44px; font-size: 17px; }
 #wyscig, #chowany { background: #3b3d49; color: var(--paper); } #wyborMini { grid-template-columns: auto 1fr 1fr; }
 @media (orientation: portrait) { #wyborMini { grid-template-columns: 1fr; } }
+
+#wyborMini .rank { background: #2f5d8f; color: var(--paper); } #rankwyscig { grid-column: 2; } #rankchowany { grid-column: 3; } .szuka :is(.pedal, #steer, #gauge, #dronpatrz) { visibility: hidden; } #rankstop { grid-row: 2 / -1; grid-column: 1 / -1; align-self: center; justify-self: center; z-index: 2; background: #3b3d49; color: var(--paper); }
+@media (orientation: portrait) { #wyborMini .rank { grid-column: auto; } }

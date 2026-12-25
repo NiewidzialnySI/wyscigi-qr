@@ -113,6 +113,16 @@ Mini gra w menu „Mini gry”. Losowy gracz szuka, reszta ma minutę na kryjów
 - `js/chowany-gra.js` – przebieg rundy, napisy i wiadomości do pokoju; `js/chowany3d.js` – granica strefy, woda i strzały.
 - W pokoju szukający zgłasza trafienia (sumami, więc zgubiona wiadomość nie szkodzi), a urządzenie chowającego decyduje, że został złapany. Kto gra sam, szuka botów.
 
+## Punkty i mecze rankingowe
+
+Po każdym Wyścigu i Chowanym gracze dostają punkty, które widać przy wynikach. W „Mini gry” jest też „Szukaj meczu rankingowego”: gra sama znajduje do 6 osób o podobnym poziomie, losuje trasę albo miejsce i zaczyna. Wyścig i Chowany mają osobne poziomy, a pierwsze 5 gier szybko ustala, od którego zacząć. Zwykłe gry i boty dają tylko punkty.
+
+- `js/ranking.js` – zasady bez DOM: poziom (Elo), punkty, dobieranie i profil; liczby do strojenia są na początku pliku.
+- `js/ranking-gra.js` – szukanie, zbiórka, rozliczenie i menu. Szukający ogłaszają się na wspólnym kanale MQTT; im dłużej ktoś czeka, tym większą różnicę poziomów dopuszcza, a po minucie gra z każdym.
+- Kto wychodzi albo zamyka stronę w trakcie, przegrywa. Gdy zerwie się jego własne połączenie, mecz mu się nie liczy.
+- Poziom jest zapisany w przeglądarce (`localStorage`), a każde urządzenie liczy go samo, więc da się oszukać. Tabela pokazuje tylko graczy spotkanych w meczach. Pewny, wspólny ranking wymaga własnego serwera.
+- `node tools/patrol/ranking.mjs wyscig|chowany|pilot` sprawdza to w dwóch oknach gry bez internetu.
+
 ## Gra na samym telefonie
 
 Na urządzeniu dotykowym strona główna sama włącza sterowanie na ekranie (`js/telefon.js`), kciukiem albo przechyłem, oraz lżejszą grafikę. `?ekran=1` wymusza tryb dużego ekranu z kodem QR, a `?telefon=1` pozwala obejrzeć tryb telefonu na komputerze.

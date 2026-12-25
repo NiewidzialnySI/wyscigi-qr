@@ -29,6 +29,7 @@
     </section>
     <h2 id="wynik" role="status" hidden></h2>
     <ol id="board" aria-label="Gracze"></ol>
+    <p id="rankwynik" role="status" hidden></p>
     <section id="pokoj"><h2>Graj z innymi</h2>
       <label for="imie">Twoja nazwa</label><input id="imie" type="text" maxlength="14" autocomplete="off" placeholder="np. Ola">
       <div id="pokojbez"><ul id="serwery" aria-label="Serwery"></ul><p id="serwerystan" role="status"></p>
@@ -46,6 +47,11 @@
       <label><input type="radio" name="mini" value="wyscig" checked><span><b>Wyścig</b><small>Okrążenia, moce i boty</small></span></label>
       <label><input type="radio" name="mini" value="chowany"><span><b>Chowany</b><small>Jeden szuka, reszta się chowa</small></span></label>
     </fieldset>
+    <section id="ranking" aria-labelledby="ranktyt" hidden>
+      <h2 id="ranktyt">Mecz rankingowy</h2><p id="rankopis"><b id="rankpoziom"></b><span id="rankpkt"></span></p>
+      <button id="rankszukaj" type="button">Szukaj meczu rankingowego</button><p id="rankinfo" role="status"></p>
+      <details><summary>Ranking graczy</summary><ol id="ranktabela"></ol><p>Są tu gracze, z którymi grasz w meczach. Pierwsze 5 gier ustala poziom.</p></details>
+    </section>
     <p id="chowopis" hidden>Losujemy, kto szuka. Reszta ma minutę na kryjówkę, także pod wodą, i nie rusza się aż do finału. Szukający dostaje coraz lepsze pojazdy: Malucha, Straż, Policję, Robota i drona.</p>
     <fieldset id="runda" class="chips" hidden><legend>Czas szukania</legend></fieldset>
     <fieldset id="tracks" class="race"><legend>Trasa</legend></fieldset>
