@@ -30,7 +30,7 @@ const VIEW = TELEFON ? 560 : 1080, SHADOW = TELEFON ? 80 : 120; // zasięg wczyt
 const std = o => new THREE.MeshStandardMaterial({ roughness: 0.85, alphaToCoverage: !!o.alphaTest, ...o }); // liście i siatki mają miękkie krawędzie
 /** Materiały i kształty miasta powstają raz i służą wszystkim trasom: zmiana trasy nie rysuje ich od nowa. Wyjątkiem są znaki drogowe, bo ich wspólny obrazek ma ograniczoną liczbę miejsc. */
 let zestaw = null;
-const materialyKitu = kit => [...Object.values(kit.mats), ...Object.values(kit.flat), kit.water, kit.quay, kit.road, kit.ramp, kit.stone, kit.kerb, kit.leaf, kit.bark, kit.needle, kit.farLeaf, kit.farPine, kit.farSpruce, kit.birch, kit.pole, kit.fence, kit.glow, kit.pool, ...kit.shops.bin(), ...mebleBin(kit.meble), ...rynekBin(kit.rynek), ...podworkaBin(kit.podworka)].filter(Boolean);
+const materialyKitu = kit => [...Object.values(kit.mats), ...Object.values(kit.flat), kit.water, kit.quay, kit.road, kit.ramp, kit.stone, kit.most, kit.kerb, kit.leaf, kit.bark, kit.needle, kit.farLeaf, kit.farPine, kit.farSpruce, kit.birch, kit.pole, kit.fence, kit.glow, kit.pool, ...kit.shops.bin(), ...mebleBin(kit.meble), ...rynekBin(kit.rynek), ...podworkaBin(kit.podworka)].filter(Boolean);
 
 function skyMaterial(t) {
   return new THREE.ShaderMaterial({

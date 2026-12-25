@@ -45,6 +45,9 @@ const random = s => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >
 /** Końce mostów, na których dane stawiają poręcz w poprzek jezdni (środki tych odcinków). */
 const WJAZDY = [[-15718, -5365.5], [-738.5, -767], [-936, -1726], [-6336, -2188.5], [-6345, -2180.5], [15406.5, 2545], [15417.5, 2557.5], [2335, 233.8]];
 const bezZapor = lista => lista.flatMap(l => { const o = [[l[0], l[1]]]; for (let i = 0; i + 3 < l.length; i += 2) { const x = (l[i] + l[i + 2]) / 2, z = (l[i + 1] + l[i + 3]) / 2; if (WJAZDY.some(p => Math.hypot(p[0] - x, p[1] - z) < 1.6)) o.push([l[i + 2], l[i + 3]]); else o.at(-1).push(l[i + 2], l[i + 3]); } return o.filter(q => q.length > 2).map(q => Float64Array.from(q)); });
+const odlBoku = (r, x, z) => { let d = 1e9; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) { const ax = r[j], az = r[j + 1], dx = r[i] - ax, dz = r[i + 1] - az, u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); d = Math.min(d, Math.hypot(ax + dx * u - x, az + dz * u - z)); } return d; };
+/** Pomost z danych leżący tuż pod wysokim mostem albo obok niego: to chodnik tego mostu, a nie osobna kładka nad wodą. */
+function podPrzeslem(r) { let x = 0, z = 0; for (let i = 0; i < r.length; i += 2) { x += r[i] * 2 / r.length; z += r[i + 1] * 2 / r.length; } const h = height(x, z); return things.spans.some(s => { const dx = s.bx - s.ax, dz = s.bz - s.az, u = Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / (dx * dx + dz * dz || 1))); return s.ay + (s.by - s.ay) * u - h > 3 && Math.hypot(s.ax + dx * u - x, s.az + dz * u - z) < s.w / 2 + 14; }); }
 /** Zamienia zapis kafla (decymetry względem rogu) na jednostki świata i dokłada drzewa, latarnie i auta. */
 function decode(key, d) {
   const [tx, tz] = key.split('_').map(Number), ox = tx * TILE, oz = tz * TILE, q = K / 10;
@@ -76,6 +79,7 @@ function decode(key, d) {
   }
   const mine = (x, z) => x >= ox && x < ox + TILE && z >= oz && z < oz + TILE;
   t.spans = things.spans.filter(s => mine(s.ax, s.az)); t.steps = things.steps.filter(s => mine(s.l[0], s.l[1])); t.ramps = things.ramps.filter(r => mine(r.x, r.z));
+  t.duchy = t.deck.filter(p => podPrzeslem(p[0])); if (t.duchy.length) { t.deck = t.deck.filter(p => !t.duchy.includes(p)); const przy = (x, z) => t.duchy.some(([r]) => odlBoku(r, x, z) < 1.5) && !t.deck.some(([r]) => odlBoku(r, x, z) < 1); t.rail = t.rail.flatMap(l => { const o = [[]]; for (let i = 0; i + 3 < l.length; i += 2) { if (przy((l[i] + l[i + 2]) / 2, (l[i + 1] + l[i + 3]) / 2)) { o.push([]); continue; } const q = o.at(-1); if (!q.length) q.push(l[i], l[i + 1]); q.push(l[i + 2], l[i + 3]); } return o.filter(q => q.length).map(q => Float64Array.from(q)); }); }
   for (const s of t.spans) if (s.name) t.names.push({ name: s.name, w: s.w, l: [s.ax, s.az, s.bx, s.bz] });
   t.place = (place_?.[key] ?? []).map(p => p.map(r => Float64Array.from(r, (v, i) => v / 5 + (i % 2 ? oz : ox))));
   t.stalls = (parking?.[key] ?? []).filter(p => inPolys(t.place, p[0], p[1])); // tu malujemy linie miejsc
@@ -129,11 +133,12 @@ export async function loadParkingi(read = () => fetch(new URL('../miasto/parking
 export const RAMP = { len: 15, h: 2.1, half: 3.1 };
 export async function loadThings(read = () => fetch(new URL('../miasto/obiekty.json', import.meta.url), { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(`Obiekty: ${r.status}`); return r.json(); })) {
   if (things.spans.length) return; const d = await read();
-  for (const [name, w, p] of d.bridges) for (let i = 0; i + 5 < p.length; i += 3) {
-    const [ax, az, ay, bx, bz, by] = p.slice(i, i + 6), s = { name, w, ax, az, ay, bx, bz, by, i: i / 3, first: !i, last: i + 9 > p.length }; things.spans.push(s);
-    for (let x = Math.min(ax, bx) - w; x <= Math.max(ax, bx) + w + 40; x += 40) for (let z = Math.min(az, bz) - w; z <= Math.max(az, bz) + w + 40; z += 40) store(spanGrid, cellKey(x, z), s);
+  for (const [name, w, p, [cl, cp] = [0, 0]] of d.bridges) for (let i = 0; i + 5 < p.length; i += 3) {
+    const [ax, az, ay, bx, bz, by] = p.slice(i, i + 6), s = { name, w, cl, cp, ax, az, ay, bx, bz, by, i: i / 3, n: p.length / 3 - 1, first: !i, last: i + 9 > p.length }; things.spans.push(s);
+    for (let x = Math.min(ax, bx) - w - 4; x <= Math.max(ax, bx) + w + 40; x += 40) for (let z = Math.min(az, bz) - w - 4; z <= Math.max(az, bz) + w + 40; z += 40) store(spanGrid, cellKey(x, z), s);
   }
   things.steps = d.steps.map(([l, w]) => ({ l, w }));
+  for (let i = 0, l = d.woda ?? []; i < l.length; i += 3) woda.set(l[i] * 65536 + l[i + 1], l[i + 2] / 50);
   // Skocznie rozrzucone po mieście zostały usunięte: w prawdziwej Bydgoszczy ich nie ma.
 }
 /** Jezdnia mostu pod autem na wysokości y (przejazd dołem jej nie łapie). */
@@ -142,7 +147,8 @@ export function bridge(x, z, y) {
   for (const s of spanGrid.get(cellKey(x, z)) ?? []) {
     const dx = s.bx - s.ax, dz = s.bz - s.az, L = Math.hypot(dx, dz) || 1, u = ((x - s.ax) * dx + (z - s.az) * dz) / L; if (u < -0.6 || u > L + 0.6) continue;
     const lat = ((z - s.az) * dx - (x - s.ax) * dz) / L, h = s.ay + (s.by - s.ay) * Math.max(0, Math.min(1, u / L));
-    if (Math.abs(lat) <= s.w / 2 && y > h - 1.6 && (!best || h > best.y)) best = { y: h, lat, half: s.w / 2, nx: -dz / L, nz: dx / L, name: s.name };
+    const half = (s.w + s.cl + s.cp) / 2, l = lat - (s.cp - s.cl) / 2; // chodniki należą do mostu
+    if (Math.abs(l) <= half && y > h - 1.6 && (!best || h > best.y)) best = { y: h, lat: l, half, nx: -dz / L, nz: dx / L, name: s.name };
   }
   return best;
 }
@@ -158,6 +164,14 @@ export function height(x, z) {
   const b = ter[o + 1], c = ter[o + tw];
   if (f + g <= 1) { const a = ter[o]; return (a + (b - a) * f + (c - a) * g) / 50; }
   const e = ter[o + tw + 1]; return (e + (c - e) * (1 - f) + (b - e) * (1 - g)) / 50;
+}
+
+const woda = new Map(), POD = 3.2; // węzły siatki, w których teren jest nasypem mostu, a rzeka płynie niżej (tools/mosty.mjs)
+/** Wysokość lustra wody. Pod mostem to poziom rzeki, a nie jezdni. */
+export function lustro(x, z) {
+  const u = Math.floor(x / GRID), v = Math.floor(z / GRID), w = (i, j) => woda.get(i * 65536 + j) ?? height(i * GRID, j * GRID), f = x / GRID - u, g = z / GRID - v;
+  if (![[0, 0], [1, 0], [0, 1], [1, 1]].some(([a, b]) => woda.has((u + a) * 65536 + v + b))) return height(x, z) - POD;
+  const b = w(u + 1, v), c = w(u, v + 1); if (f + g <= 1) { const a = w(u, v); return a + (b - a) * f + (c - a) * g - POD; } const e = w(u + 1, v + 1); return e + (c - e) * (1 - f) + (b - e) * (1 - g) - POD;
 }
 
 /** Podłoże pod autem na wysokości y: w przejściu podziemnym jego podłoga, wszędzie indziej grunt. */
