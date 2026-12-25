@@ -1,6 +1,7 @@
 // Mosty: przęsła, dźwigary, filary, przyczółki i balustrady, a do tego znane mosty Bydgoszczy według wymiarów z opisów technicznych i zdjęć.
 import * as THREE from 'three';
-import { TILE, height, lustro, wObrysie } from './miasto.js';
+import { TILE, dodajFilar, height, lustro, wObrysie } from './miasto.js';
+import { GLEB } from './woda.js';
 import { ZNANE } from './mosty-znane.js';
 import { opisMostu } from './mosty-dane.js';
 
@@ -64,10 +65,10 @@ function* niskie(t, B, R, along, drape, pairs) {
       for (let i = 0; i + 1 < T.length; i += 2) { const P = u => [u * dx - s * dz, u * dz + s * dx], n = Math.max(1, Math.ceil((T[i + 1] - T[i]) / 8)); for (let j = 0; j < n; j++) { const [ax, az] = P(T[i] + (T[i + 1] - T[i]) * j / n), [bx, bz] = P(T[i] + (T[i + 1] - T[i]) * (j + 1) / n), ya = height(ax, az), yb = height(bx, bz), ga = G(ax, az), gb = G(bx, bz), Q = (X, Z, e, y) => [X - dz * e * w / 2, y, Z + dx * e * w / 2]; for (const e of [-1, 1]) B.quad(Q(ax, az, e, ya - 0.3), Q(bx, bz, e, yb - 0.3), Q(bx, bz, e, yb - gb), Q(ax, az, e, ya - ga), kd); B.quad(Q(ax, az, -1, ya - ga), Q(ax, az, 1, ya - ga), Q(bx, bz, 1, yb - gb), Q(bx, bz, -1, yb - gb), kd); } }
     }
     /* przyczółki tam, gdzie przęsło dochodzi do brzegu */
-    for (const e of E) { if (dl(e) < 1 || szwy(e) || dl(e) > 12 && Math.abs((e[2] - e[0]) * dx + (e[3] - e[1]) * dz) > dl(e) * 0.8 || przy(e) || t.deck.some((q, i) => i !== nr && brzegi(q[0]).some(f => odc(...f, (e[0] + e[2]) / 2, (e[1] + e[3]) / 2) < 2))) continue; for (const [ax, ay, az, bx, by, bz] of along(e)) B.quad([ax, ay - 0.1, az], [bx, by - 0.1, bz], [bx, Math.min(by, lustro(bx, bz)) - 1, bz], [ax, Math.min(ay, lustro(ax, az)) - 1, az], M.przyczolek ?? MUR); }
+    for (const e of E) { if (dl(e) < 1 || szwy(e) || dl(e) > 12 && Math.abs((e[2] - e[0]) * dx + (e[3] - e[1]) * dz) > dl(e) * 0.8 || przy(e) || t.deck.some((q, i) => i !== nr && brzegi(q[0]).some(f => odc(...f, (e[0] + e[2]) / 2, (e[1] + e[3]) / 2) < 2))) continue; for (const [ax, ay, az, bx, by, bz] of along(e)) B.quad([ax, ay - 0.1, az], [bx, by - 0.1, bz], [bx, Math.min(by, lustro(bx, bz)) - GLEB - 1, bz], [ax, Math.min(ay, lustro(ax, az)) - GLEB - 1, az], M.przyczolek ?? MUR); }
     /* filary */
     const szew = E.some(szwy), fil = M.filary ?? (L > 80 && !szew ? Array.from({ length: Math.round(L / 56) - 1 }, (_, i) => (i + 1) / Math.round(L / 56)) : []);
-    for (const f of fil) { const u = u0 + L * f, s = (s0 + s1) / 2, X = u * dx - s * dz, Z = u * dz + s * dx, y = height(X, Z) - gr, d = lustro(X, Z), b = sz / 2 - 1.2; if (!wObrysie(r, X, Z)) continue; B.blok(X, Z, dx, dz, 1.7, b + 0.4, d - 3, d + 0.7, MUR); B.blok(X, Z, dx, dz, 0.9, b, d + 0.7, y, M.filar ?? BETON); }
+    for (const f of fil) { const u = u0 + L * f, s = (s0 + s1) / 2, X = u * dx - s * dz, Z = u * dz + s * dx, y = height(X, Z) - gr, d = lustro(X, Z), b = sz / 2 - 1.2; if (!wObrysie(r, X, Z)) continue; B.blok(X, Z, dx, dz, 1.7, b + 0.4, d - GLEB - 1, d + 0.7, MUR); dodajFilar({ x: X, z: Z, dx, dz, a: 1.7, b: b + 0.4 }); B.blok(X, Z, dx, dz, 0.9, b, d + 0.7, y, M.filar ?? BETON); }
     yield;
   }
 }
@@ -92,7 +93,7 @@ function* wysokie(t, B, R, J) {
     /* filar na złączu odcinków: równo rozstawione, z pominięciem jezdni i torów pod spodem */
     const n = Math.round(s.n * L / (M.przeslo ?? 52)); if (n < 2 || gap < 4) continue; const nogi = s.w > 12 ? [-H * 0.45, H * 0.45] : [0], wolny = i => i > 0 && i < s.n && nogi.every(o => { const k = i - s.i, X = s.ax + dx * L * k - dz * o, Z = s.az + dz * L * k + dx * o; return !jezdnia(X, Z); });
     for (let j = 1; j < n; j++) { const c = Math.round(s.n * j / n); if (Math.abs(c - s.i) > 2) continue; if ([0, 1, -1, 2, -2].map(q => c + q).find(wolny) !== s.i) continue;
-      const y = s.ay - gr, rk = s.w > 12 ? 1.1 : 1.3; if (s.w > 12) B.blok(s.ax, s.az, dx, dz, 1.2, H * 0.66, y - 1.3, y + 0.1, BETON); for (const o of nogi) { const X = s.ax - dz * o, Z = s.az + dx * o, g = Math.min(height(X, Z), lustro(X, Z)) - 1.5; B.rura([[X, g, Z], [X, y - (s.w > 12 ? 1.2 : 0), Z]], rk, M.filar ?? BETON, 10); } }
+      const y = s.ay - gr, rk = s.w > 12 ? 1.1 : 1.3; if (s.w > 12) B.blok(s.ax, s.az, dx, dz, 1.2, H * 0.66, y - 1.3, y + 0.1, BETON); for (const o of nogi) { const X = s.ax - dz * o, Z = s.az + dx * o, w = mokro(X, Z), g = Math.min(height(X, Z), lustro(X, Z)) - (w ? GLEB + 1 : 1.5); if (w) dodajFilar({ x: X, z: Z, r: rk }); B.rura([[X, g, Z], [X, y - (s.w > 12 ? 1.2 : 0), Z]], rk, M.filar ?? BETON, 10); } }
   }
 }
 

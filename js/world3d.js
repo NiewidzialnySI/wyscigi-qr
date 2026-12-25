@@ -5,7 +5,7 @@ import { SPACING, pointAt, rampHeight } from './tracks.js';
 import { makeParking } from './parking-rys.js';
 import { makePodziemia } from './podziemia.js';
 import { otwor, wlaczTunele } from './tunele.js';
-import { TILE, exists, forget, height, loadTile } from './miasto.js';
+import { TILE, exists, forget, height, loadTile, tafla } from './miasto.js';
 import { FONT, box, canvasTex, merge } from './models.js';
 import { buildTile, cityKit } from './city.js';
 import { airport } from './ruch.js';
@@ -24,23 +24,24 @@ import { STAN, makeOpad } from './pogoda.js';
 import { POGODY, THEMES, oGodzinie, zPogoda } from './warunki.js';
 import { ZNAKI, drawPin } from './znaki.js';
 import { makeZawal } from './zawal.js';
+import { NAD_WODA, makeZanurzenie, podwodaBin, podwodaShared } from './podwoda.js';
 
 const VIEW = TELEFON ? 560 : 1080, SHADOW = TELEFON ? 80 : 120; // zasięg wczytywania miasta i połowa boku mapy cieni
 
 const std = o => new THREE.MeshStandardMaterial({ roughness: 0.85, alphaToCoverage: !!o.alphaTest, ...o }); // liście i siatki mają miękkie krawędzie
 /** Materiały i kształty miasta powstają raz i służą wszystkim trasom: zmiana trasy nie rysuje ich od nowa. Wyjątkiem są znaki drogowe, bo ich wspólny obrazek ma ograniczoną liczbę miejsc. */
 let zestaw = null;
-const materialyKitu = kit => [...Object.values(kit.mats), ...Object.values(kit.flat), kit.water, kit.quay, kit.road, kit.ramp, kit.stone, kit.most, kit.kerb, kit.leaf, kit.bark, kit.needle, kit.farLeaf, kit.farPine, kit.farSpruce, kit.birch, kit.pole, kit.fence, kit.glow, kit.pool, ...kit.shops.bin(), ...mebleBin(kit.meble), ...rynekBin(kit.rynek), ...podworkaBin(kit.podworka)].filter(Boolean);
+const materialyKitu = kit => [...Object.values(kit.mats), ...Object.values(kit.flat), kit.water, kit.quay, kit.road, kit.ramp, kit.stone, kit.most, kit.kerb, kit.leaf, kit.bark, kit.needle, kit.farLeaf, kit.farPine, kit.farSpruce, kit.birch, kit.pole, kit.fence, kit.glow, kit.pool, ...kit.shops.bin(), ...mebleBin(kit.meble), ...rynekBin(kit.rynek), ...podworkaBin(kit.podworka), ...podwodaBin(kit.podwoda)].filter(Boolean);
 
 function skyMaterial(t) {
   return new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
     uniforms: {
       top: { value: new THREE.Color(t.top) }, mid: { value: new THREE.Color(t.mid) }, low: { value: new THREE.Color(t.low) }, ground: { value: new THREE.Color(t.ground) },
-      sun: { value: new THREE.Color(t.sun) }, dir: { value: new THREE.Vector3(...t.sunDir).normalize() }, clouds: { value: t.clouds }, stars: { value: t.stars }, time: { value: 0 },
+      sun: { value: new THREE.Color(t.sun) }, dir: { value: new THREE.Vector3(...t.sunDir).normalize() }, clouds: { value: t.clouds }, stars: { value: t.stars }, time: { value: 0 }, pod: { value: new THREE.Vector4() },
     },
     vertexShader: 'varying vec3 d; void main(){ d = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position,1.); gl_Position = p.xyww; }',
-    fragmentShader: `varying vec3 d; uniform vec3 top, mid, low, ground, sun, dir; uniform float clouds, stars, time;
+    fragmentShader: `varying vec3 d; uniform vec3 top, mid, low, ground, sun, dir; uniform float clouds, stars, time; uniform vec4 pod;
       float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
       float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
       float fbm(vec2 p){ float a=.5,s=0.; for(int i=0;i<5;i++){ s+=a*n(p); p=p*2.03+7.; a*=.5; } return s; }
@@ -60,7 +61,7 @@ function skyMaterial(t) {
           c += st * stars * (1. - k) * smoothstep(.08, .4, v.y) * 1.6;
         }
         c = mix(c, ground, smoothstep(0., -.05, v.y));
-        gl_FragColor = vec4(c, 1.);
+        gl_FragColor = vec4(mix(c, pod.rgb, pod.a), 1.);
       }`,
   });
 }
@@ -83,10 +84,10 @@ export function buildWorld(track, renderer, { pora = track.sky, pogoda = 'sucho'
   /** Przestawia niebo, słońce, mgłę i światła miasta bez budowania świata od nowa. */
   const nastaw = (odbicia = true) => {
     Object.assign(T, niebo()); const U = skyMat.uniforms; for (const k of ['top', 'mid', 'low', 'ground', 'sun']) U[k].value.set(T[k]); U.clouds.value = T.clouds; U.stars.value = T.stars; dir.set(...T.sunDir).normalize(); U.dir.value.copy(dir); side.set(0, 1, 0).cross(dir).normalize(); top.copy(dir).cross(side);
-    sun.color.set(T.sun); sun.intensity = T.sunPower; hemi.color.set(T.hemi[0]); hemi.groundColor.set(T.hemi[1]); hemi.intensity = T.hemi[2]; scene.fog.color.set(T.fog[0]); scene.fog.near = Math.min(T.fog[1], TELEFON ? 260 : 1e9); scene.fog.far = Math.min(T.fog[2], TELEFON ? 640 : 1e9);
+    sun.color.set(T.sun); sun.intensity = T.sunPower; hemi.color.set(T.hemi[0]); hemi.groundColor.set(T.hemi[1]); hemi.intensity = T.hemi[2]; const mgla = zanurzenie.mgla; mgla.color.set(T.fog[0]); mgla.near = Math.min(T.fog[1], TELEFON ? 260 : 1e9); mgla.far = Math.min(T.fog[2], TELEFON ? 640 : 1e9);
     if (odbicia) { const was = env; env = pm.fromScene(envScene, 0.02); scene.environment = env.texture; was.dispose(); } scene.environmentIntensity = T.env; sun.userData.zmiana++; kit.noc(T.noc);
   };
-  const opad = makeOpad(scene); garbage.push(opad); STAN.set([warunki.mokro, warunki.snieg, warunki.lod, T.noc]);
+  const opad = makeOpad(scene), zanurzenie = makeZanurzenie(scene, skyMat.uniforms, opad); garbage.push(opad); STAN.set([warunki.mokro, warunki.snieg, warunki.lod, T.noc]);
   updates.push((t, dt) => {
     ['mokro', 'snieg', 'lod'].forEach((k, i) => { const d = warunki[k] - STAN[i]; STAN[i] += Math.sign(d) * Math.min(Math.abs(d), dt * (k === 'snieg' ? 0.14 : 0.3)); }); STAN[3] = T.noc; // śnieg przybywa i topnieje stopniowo
     opad.update(t, opis === 'deszcz' ? 1 : 0, opis === 'snieg' ? 1 : 0, T.noc);
@@ -127,8 +128,8 @@ export function buildWorld(track, renderer, { pora = track.sky, pogoda = 'sucho'
 
   /* ---------- miasto w kaflach ---------- */
   const kit = zestaw = zestaw ? { ...zestaw, signs: signKit(std) } : cityKit(std), shown = new Map(), tools = { many, mat4, parked, props, clear: (x, z) => track.free ? !otwor(x, z) : !przyTorze(x, z) };
-  const shared = new Set([...RODZAJE.filter(k => k.body).map(k => wholeCar(k.body)), kit.crown, kit.trunk, kit.spruce, kit.pine, kit.mast, kit.cross, kit.lamp, kit.head, kit.poolGeo, kit.tread, kit.pillar, ...signShared(kit.signs), ...kit.shops.shared(), ...detaleShared(kit.det), ...mebleShared(kit.meble), ...rynekShared(kit.rynek), ...podworkaShared(kit.podworka)]);
-  kit.noc(T.noc); updates.push(t => kit.water.bumpMap.offset.set(t * 0.03, t * 0.02));
+  const shared = new Set([...RODZAJE.filter(k => k.body).map(k => wholeCar(k.body)), kit.crown, kit.trunk, kit.spruce, kit.pine, kit.mast, kit.cross, kit.lamp, kit.head, kit.poolGeo, kit.tread, kit.pillar, ...signShared(kit.signs), ...kit.shops.shared(), ...detaleShared(kit.det), ...mebleShared(kit.meble), ...rynekShared(kit.rynek), ...podworkaShared(kit.podworka), ...podwodaShared(kit.podwoda)]);
+  kit.noc(T.noc); updates.push(t => zanurzenie.krok(t)); updates.push(t => kit.water.bumpMap.offset.set(t * 0.03, t * 0.02));
   updates.push(t => blink(kit.signs, t)); const ruch = track.free && airport() ? makeRuch(scene, std, { many, mat4, grass: kit.flat.lawn }) : null; let traffic = null, was = 0;
   const away = (t, p) => Math.hypot(Math.max(0, Math.abs(t.x - p[0]) - TILE / 2), Math.max(0, Math.abs(t.z - p[1]) - TILE / 2));
   const drop = (k, t) => { shown.delete(k); t.gone = true; const stary = t.root ?? t.nowy; t.steps = null; if (stary) { scene.remove(stary); scene.userData.kafle = (scene.userData.kafle ?? []).filter(o => o !== stary); stary.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.userData.own) { o.material.map?.dispose(); o.material.dispose(); } if (o.geometry && !shared.has(o.geometry)) o.geometry.dispose(); }); } forget(k); };
@@ -171,7 +172,7 @@ export function buildWorld(track, renderer, { pora = track.sky, pogoda = 'sucho'
       g.strokeStyle = '#15161c'; g.lineWidth = 12; g.strokeText(m.name, w / 2, 44, w - 24); g.fillStyle = '#fff'; g.fillText(m.name, w / 2, 44, w - 24);
     });
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, sizeAttenuation: false, depthTest: false, depthWrite: false, fog: false, toneMapped: false, transparent: true }));
-    s.scale.set(0.3, 0.15, 1); s.center.set(0.5, 0); s.renderOrder = 50; s.position.set(m.x, height(m.x, m.z) + 34, m.z); scene.add(s); return s;
+    s.scale.set(0.3, 0.15, 1); s.center.set(0.5, 0); s.renderOrder = 50; s.position.set(m.x, height(m.x, m.z) + 34, m.z); s.layers.set(NAD_WODA); scene.add(s); return s;
   };
   const label = pts => { for (const m of pins) { const d = Math.min(...pts.map(p => Math.hypot(m.x - p[0], m.z - p[1]))), on = d < 520 && d > 40; if (on) (m.s ??= pin(m)).material.opacity = Math.min(1, (520 - d) / 120, (d - 40) / 30); if (m.s) m.s.visible = on; } };
 
@@ -260,6 +261,8 @@ export function buildWorld(track, renderer, { pora = track.sky, pogoda = 'sucho'
       if (c.right !== half) { Object.assign(c, { left: -half, right: half, top: half, bottom: -half }); c.updateProjectionMatrix(); }
       sky.position.copy(cam.position); sky.updateMatrixWorld();
     },
+    /** Czy kamera jest pod wodą; przełącza wtedy mgłę, niebo i światło. */
+    zanurz(cam) { const p = cam.position, l = tafla(p.x, p.z, p.y), pod = l !== null && p.y < l; zanurzenie.ustaw(cam, pod); return pod; },
     update(t, w, pts) {
       updates.forEach(f => f(t, Math.min(0.1, Math.max(0, t - was)))); stream(pts); przesiej(pts); parkingPB?.userData.oko(pts); label(pts); traffic = ruch?.update(pts, w.now ?? w.time, [...(w.traffic?.cars ?? []).map(c => ({ x: c.x, y: c.y, z: c.z, a: c.a, v: c.v, len: c.kind.len, wreck: c.wreck })), ...w.cars.map(c => ({ x: c.x, y: c.y, z: c.z, a: c.a, v: c.speed ?? 0, len: 4 * (c.skala ?? 1), player: true }))]); if (w.traffic) street?.update(w.traffic.cars, t, T.noc > 0.3, pts); grass.step(pts.slice(0, 2).map(p => ({ x: p[0], z: p[1] }))); props?.update(Math.min(0.1, Math.max(0, t - was))); was = t;
       if (boxes) { w.boxes.forEach((b, i) => boxes.setMatrixAt(i, b.wait > 0 ? zero : mat4(b.x, b.y + 1.9 + Math.sin(t * 2.4 + i) * 0.25, b.z, t * 1.7 + i, 1, 0.5, 0))); boxes.instanceMatrix.needsUpdate = true; }

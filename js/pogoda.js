@@ -35,7 +35,9 @@ export function makeOpad(scene) {
   const rain = new THREE.LineSegments(rnd(N, 2), mat(`attribute float e; uniform float time; varying float a; ${box} void main(){ vec3 q = position * B; q.y -= time * (62. + position.x * 14.); q.x += time * 7.; q = mod(q - cameraPosition, B) - B * .5 + cameraPosition; q += e * vec3(-.14, 1.25, 0.); vec4 v = viewMatrix * vec4(q, 1.); a = smoothstep(42., 12., -v.z) * smoothstep(1., 4., -v.z); gl_Position = projectionMatrix * v; }`, 'varying float a; uniform float sila, noc; void main(){ gl_FragColor = vec4(vec3(.72,.78,.86) * noc, a * .34 * sila); }', { sila }));
   const snow = new THREE.Points(rnd(N, 1), mat(`uniform float time; varying float a; ${box} void main(){ vec3 q = position * B; q.y -= time * (4.5 + position.z * 3.); q.x += time * 1.5 + sin(time * .9 + position.y * 40.) * 1.2; q.z += cos(time * .7 + position.x * 40.) * 1.2; q = mod(q - cameraPosition, B) - B * .5 + cameraPosition; vec4 v = viewMatrix * vec4(q, 1.); a = smoothstep(42., 16., -v.z) * smoothstep(.8, 2.5, -v.z); gl_Position = projectionMatrix * v; gl_PointSize = clamp(${TELEFON ? '70.' : '105.'} / -v.z, 1.5, 12.); }`, 'varying float a; uniform float biel, noc; void main(){ float d = length(gl_PointCoord - .5); gl_FragColor = vec4(vec3(1.) * noc, a * biel * smoothstep(.5, .2, d)); }', { biel }));
   for (const m of [rain, snow]) { m.frustumCulled = false; m.renderOrder = 40; m.visible = false; scene.add(m); }
+  let nad = true;
   return {
+    pokaz(v) { nad = v; rain.visible = nad && sila.value > 0.02; snow.visible = nad && biel.value > 0.02; }, // spod wody opadu nie widać
     update(t, deszcz, snieg, ciemno) { time.value = t % 3000; sila.value = deszcz; biel.value = snieg; noc.value = 1 - ciemno * 0.72; rain.visible = deszcz > 0.02; snow.visible = snieg > 0.02; },
     dispose() { for (const m of [rain, snow]) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); } },
   };

@@ -1,5 +1,5 @@
 // Ruch uliczny: auta jeżdżą prawą stroną po prawdziwych ulicach, stają na światłach i dają się rozbić. Bez DOM i three.js.
-import { bridge, height, outside, touch } from './miasto.js';
+import { bridge, dno, height, outside, touch } from './miasto.js';
 import { buses, strike } from './ruch.js';
 
 /** Rodzaje aut: plik modelu, częstość, masa, długość i szerokość bryły w jednostkach gry. */
@@ -219,7 +219,7 @@ export function createTraffic(rng = Math.random, count = 40) {
     const v = Math.hypot(c.vx, c.vz); c.age += dt; if (v < 0.4 && Math.abs(c.w) < 0.1 && !c.air) { c.vx = c.vz = c.w = c.v = 0; return; }
     c.x += c.vx * dt; c.z += c.vz * dt; c.a = wrap(c.a + c.w * dt);
     if (!c.air) { const k = Math.max(0, 1 - 20 * dt / Math.max(v, 0.1)); c.vx *= k; c.vz *= k; c.w -= Math.sign(c.w) * Math.min(Math.abs(c.w), 3.4 * dt); }
-    const g = height(c.x, c.z), floor = Math.max(g, bridge(c.x, c.z, Math.max(g, c.y))?.y ?? -1e9); c.vy -= 30 * dt; c.y += c.vy * dt; if (c.y <= floor) { c.y = floor; c.vy = c.vy < -6 ? -c.vy * 0.25 : 0; c.air = c.vy > 0; } else c.air = c.y - floor > 0.3;
+    const g = dno(c.x, c.z, c.y) ?? height(c.x, c.z), floor = Math.max(g, bridge(c.x, c.z, Math.max(g, c.y))?.y ?? -1e9); c.vy -= 30 * dt; c.y += c.vy * dt; if (c.y <= floor) { c.y = floor; c.vy = c.vy < -6 ? -c.vy * 0.25 : 0; c.air = c.vy > 0; } else c.air = c.y - floor > 0.3;
     c.tilt += ((c.kind.skuter ? (c.fall ??= c.w < 0 ? -1.42 : 1.42) : c.air ? Math.sign(c.w) * 0.35 : 0) - c.tilt) * Math.min(1, dt * 5);
     for (const e of [c.kind.len / 3, 0, -c.kind.len / 3]) { const q = touch(c.x + Math.cos(c.a) * e, c.z + Math.sin(c.a) * e, 1.8); if (!q) continue; if (q.o.kind && smash(q.o, c)) continue; c.x += q.nx * q.deep; c.z += q.nz * q.deep; const n = c.vx * q.nx + c.vz * q.nz; if (n < 0) { c.vx -= q.nx * n * 1.3; c.vz -= q.nz * n * 1.3; c.w += (q.nx * -Math.sin(c.a) + q.nz * Math.cos(c.a)) * Math.sign(e) * -n * 0.05; } }
     c.v = Math.hypot(c.vx, c.vz);

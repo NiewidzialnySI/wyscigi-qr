@@ -1,7 +1,9 @@
 // Budowa kafla Bydgoszczy w 3D: nawierzchnie, budynki, tory, zieleń, latarnie i zaparkowane auta.
 import * as THREE from 'three';
 import { bezOtworow, otwor } from './tunele.js';
-import { GRID, RAMP, TILE, height, idBudynku, lustro, wObrysie } from './miasto.js';
+import { GRID, RAMP, TILE, dno, height, idBudynku, inPoly, lustro, wObrysie } from './miasto.js';
+import { dnoTile, podwodaKit, taflaOdSpodu } from './podwoda.js';
+import { GLEB } from './woda.js';
 import { FONT, box, canvasTex, merge, noiseCanvas, rng } from './models.js';
 import { detale, detaleKit } from './detale.js';
 import { RATUSZ_GRID, RATUSZ_SIZE, buildRatusz, drawRatusz } from './ratusz.js';
@@ -187,7 +189,7 @@ export function cityKit(std) {
     pool: new THREE.MeshBasicMaterial({ map: canvasTex(128, 128, g => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, '#fff'); r.addColorStop(0.45, '#666'); r.addColorStop(1, '#000'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); }), color: new THREE.Color('#ffb870').multiplyScalar(0.42), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -10, polygonOffsetUnits: -40 }),
     /** Okna, latarnie i plamy światła: 0 w dzień, 1 w nocy. */
     noc(k) { for (const [m, p] of lit) m.emissiveIntensity = p * k; this.pool.visible = k > 0.15; this.pool.color.set('#ffb870').multiplyScalar(0.42 * k); },
-    signs: signKit(std), shops: shopKit(std), meble: mebleKit(std), podworka: podworkaKit(std), rynek: rynekKit(std, noca, TELEFON), ...mostKit(std), std,
+    signs: signKit(std), shops: shopKit(std), meble: mebleKit(std), podworka: podworkaKit(std), rynek: rynekKit(std, noca, TELEFON), podwoda: podwodaKit(std, G), ...mostKit(std), std,
     poolGeo: new THREE.PlaneGeometry(30, 30).rotateX(-Math.PI / 2).translate(0, 0.03, 3),
   };
 }
@@ -291,11 +293,13 @@ export function* buildTile(t, kit, { many, mat4, parked, clear, props }) {
     yield* mesh(v, idx, kit.kerb, { lim: 260 });
   };
   const F = kit.flat, S = k => kit.G[k][0], town = Math.hypot(cx - 200, cz + 900) < 2600;
-  const plaza = Math.hypot(cx - 100, cz + 300) < 1300; yield* surface(t.land, plaza ? F.plaza : town ? F.land : F.lawn, -20, S(plaza ? 'walk' : town ? 'yard' : 'grass')); yield* surface(t.water, kit.water, -19, 60, 0, lustro);
+  const plaza = Math.hypot(cx - 100, cz + 300) < 1300; yield* surface(t.land, plaza ? F.plaza : town ? F.land : F.lawn, -20, S(plaza ? 'walk' : town ? 'yard' : 'grass')); const przed = root.children.length; yield* surface(t.water, kit.water, -19, 60, 0, lustro); taflaOdSpodu(root, przed, kit.podwoda);
+  yield* dnoTile(t, cx, cz, kit.podwoda, TILE, { mokro: (x, z) => t.water.some(p => inPoly(p, x, z)), height, lustro, mesh, many, mat4, root, cells });
   { // nabrzeża: mur od brzegu aż pod wodę
-    const v = [], uv = [], idx = [];
-    for (const l of t.quay) { let u = 0; for (const [ax, ay, az, bx, by, bz] of along(l)) { const n = v.length / 3, e = Math.hypot(bx - ax, bz - az) / 8, da = Math.max(4, ay - lustro(ax, az) + 0.8), db = Math.max(4, by - lustro(bx, bz) + 0.8); v.push(ax - cx, ay, az - cz, bx - cx, by, bz - cz, bx - cx, by - db, bz - cz, ax - cx, ay - da, az - cz); uv.push(u, 0, u + e, 0, u + e, db / 8, u, da / 8); u += e; idx.push(n, n + 1, n + 2, n, n + 2, n + 3); } }
+    const v = [], uv = [], idx = [], ziemny = [];
+    for (const l of t.quay) { let u = 0; for (const [ax, ay, az, bx, by, bz] of along(l)) { const n = v.length / 3, e = Math.hypot(bx - ax, bz - az) / 8, mx = (ax + bx) / 2, mz = (az + bz) / 2, lagodny = [1, -1].some(e => { const X = mx - (bz - az) / Math.hypot(bx - ax, bz - az) * e, Z = mz + (bx - ax) / Math.hypot(bx - ax, bz - az) * e, d = dno(X, Z, -1e9); return d !== null && d > lustro(X, Z) + 0.5; }), da = lagodny ? 1.2 : ay - lustro(ax, az) + GLEB + 1.5, db = lagodny ? 1.2 : by - lustro(bx, bz) + GLEB + 1.5; if (lagodny) { ziemny.push([ax, ay, az, bx, by, bz]); continue; } v.push(ax - cx, ay, az - cz, bx - cx, by, bz - cz, bx - cx, by - db, bz - cz, ax - cx, ay - da, az - cz); uv.push(u, 0, u + e, 0, u + e, db / 8, u, da / 8); u += e; idx.push(n, n + 1, n + 2, n, n + 2, n + 3); } }
     yield* mesh(v, idx, kit.quay, { uv });
+    { const v = [], col = [], uv = [], idx = []; for (const [ax, ay, az, bx, by, bz] of ziemny) { const n = v.length / 3; v.push(ax - cx, ay, az - cz, bx - cx, by, bz - cz, bx - cx, by - 1.6, bz - cz, ax - cx, ay - 1.6, az - cz); for (let i = 0; i < 4; i++) { col.push(0.6, 0.62, 0.42); uv.push(i % 3 ? 0.4 : 0, i > 1 ? 0.2 : 0); } idx.push(n, n + 1, n + 2, n, n + 2, n + 3); } yield* mesh(v, idx, kit.podwoda.dno, { uv, color: col }); } // darń na skraju łagodnego brzegu
   }
   yield;
   // Zakład Unilever: jeden plac z betonu i asfaltu bez krawężników, na nim trawniki i malowane linie

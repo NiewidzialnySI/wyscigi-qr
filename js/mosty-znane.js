@@ -1,5 +1,6 @@
 // Konstrukcje znanych mostów: każda funkcja oddaje części { x, z, f(B) }, a część rysuje kafel, w którym leży jej środek. Wymiary w metrach razy 2 (jednostki gry).
-import { bridge, height, lustro } from './miasto.js';
+import { bridge, dodajFilar, height, lustro } from './miasto.js';
+import { GLEB } from './woda.js';
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 
 /** Dwie kratownice z jazdą dołem: os(t) daje [x, y, z] osi pomostu, bok to odległość dźwigara od osi z każdej strony, wys(t) wysokość pasa górnego. */
@@ -23,7 +24,7 @@ function fordonski() {
     const nurt = i >= 8, l = (nurt ? 100 : 62) * skala, a = u, b = u + l; u = b; const S = P((a + b) / 2);
     out.push({ x: S[0], z: S[2], f(B) {
       const A = P(a + 1), C = P(b - 1); kratownica(B, t => mix(A, C, t), [17.2, 10.2], nurt ? 12 : 8, nurt ? t => 14 + 17 * (1 - (2 * t - 1) ** 2) : () => 16, FK, { gr: 1.1 });
-      for (const s of i ? [a] : [0]) { const [x, y, z] = P(s), d = Math.min(height(x, z), lustro(x, z)), X = x + dz * 3.5, Z = z - dx * 3.5; if (!i) continue; B.blok(X, Z, dx, dz, nurt ? 4.4 : 3, 17, d - 3, d + 3, '#4b4b4d'); B.blok(X, Z, dx, dz, nurt ? 3.2 : 2.2, 15, d + 3, y - 3.2, '#8a5f4c'); B.blok(X, Z, dx, dz, nurt ? 3.7 : 2.7, 15.6, y - 3.4, y - 1.6, '#aaa69c'); }
+      for (const s of i ? [a] : [0]) { const [x, y, z] = P(s), d = Math.min(height(x, z), lustro(x, z)), X = x + dz * 3.5, Z = z - dx * 3.5; if (!i) continue; B.blok(X, Z, dx, dz, nurt ? 4.4 : 3, 17, d - GLEB - 1, d + 3, '#4b4b4d'); dodajFilar({ x: X, z: Z, dx, dz, a: nurt ? 4.4 : 3, b: 17 }); B.blok(X, Z, dx, dz, nurt ? 3.2 : 2.2, 15, d + 3, y - 3.2, '#8a5f4c'); B.blok(X, Z, dx, dz, nurt ? 3.7 : 2.7, 15.6, y - 3.4, y - 1.6, '#aaa69c'); }
     } });
   } return out;
 }
@@ -50,7 +51,7 @@ function uniwersytecki() {
     const luk = (dol, gora, k) => { const c = 1 - gora / H * 1.25, pol = h => h < c ? dol + (gora - dol) * h / c : gora * Math.sqrt(Math.max(0, 1 - ((h - c) / (1 - c)) ** 2)), T = []; for (let i = 0; i <= 8; i++) T.push([-pol(c * i / 8), c * i / 8]); for (let i = 1; i < 14; i++) { const a = Math.PI * i / 14; T.push([-gora * Math.cos(a), c + (1 - c) * Math.sin(a)]); } for (let i = 8; i >= 0; i--) T.push([pol(c * i / 8), c * i / 8]); return T.map(([s, h]) => P(s, g + H * h, k * (23 - 30 * h))); };
     const A = luk(34, 27, 1), C = luk(29, 30, -1); for (const p of [A, C]) B.rura(p, [3, 3.6], ZIEL, 12, [dx, 0, dz]);
     for (const s of [-7, 0, 7]) B.belka(P(s, g + H * 0.985, -7), P(s, g + H * 0.985, 7), 1.6, 1.6, '#ee8a2e'); // pomarańczowe łączniki na szczycie
-    for (const p of [A, C]) for (const q of [p[0], p.at(-1)]) B.blok(q[0], q[2], dx, dz, 5, 4, Math.min(height(q[0], q[2]), lustro(q[0], q[2])) - 2, Math.max(g, height(q[0], q[2])) + 1.2, '#b7b2a6');
+    for (const p of [A, C]) for (const q of [p[0], p.at(-1)]) B.blok(q[0], q[2], dx, dz, 5, 4, Math.min(height(q[0], q[2]), lustro(q[0], q[2])) - GLEB - 1, Math.max(g, height(q[0], q[2])) + 1.2, '#b7b2a6');
     for (const e of [-1, 1]) for (const k of [-1, 1]) for (let i = 0; i < 4; i++) { const zz = Z + k * (44 + i * 30), xx = os(zz), h = 0.9 - (3 - i) * 0.045, p = P(e * 27 * Math.sqrt(1 - ((h - 0.75) / 0.25) ** 2), g + H * h, -k * (23 - 30 * h)); B.belka(p, [xx - dz * e * 25.5, height(xx, zz) + 0.2, zz + dx * e * 25.5], 0.5, 0.5, '#f0cdb4'); }
   } }];
 }
@@ -61,5 +62,5 @@ function jadwigi() {
     B.rura([[x, y + 3, z], [x, y + 5, z], [x, y + 13, z]], t => 0.75 - t * 0.4, '#e9e6da', 10); B.rura([[x, y + 13, z], [x, y + 13.5, z], [x, y + 14.3, z]], t => 2.6 - t * 2.4, '#3f6b5c', 12); for (const k of [-1, 1]) B.blok(x + dx * k * 2, z + dz * k * 2, dx, dz, 0.45, 0.45, y + 11.2, y + 12.6, '#f6efd2'); } } }];
 }
 /* Kładka przy Łuczniczce: niebieski pochylony pylon i odciągi przy północnym brzegu */
-function luczniczka() { return [{ x: 3050, z: 262, f(B) { const os = z => 3042 + (z - 246) * 0.255, y = z => height(os(z), z), S = [os(262), y(262) + 21, 258]; B.blok(os(262), 262, 0.25, 0.97, 1.2, 4, lustro(os(262), 262) - 3, y(262) - 1, '#b7b2a6'); for (const e of [-1, 1]) { B.belka([os(264) + e * 4.6, y(264) - 1.5, 264], [S[0] + e, S[1], S[2]], 1.1, 1.1, '#2f5fa0'); for (const z of [248, 290, 312]) B.belka([S[0] + e, S[1] - 0.5, S[2]], [os(z) + e * 3.6, y(z) + 0.3, z], 0.3, 0.3, '#dfe3e6'); } } }]; }
+function luczniczka() { return [{ x: 3050, z: 262, f(B) { const os = z => 3042 + (z - 246) * 0.255, y = z => height(os(z), z), S = [os(262), y(262) + 21, 258]; B.blok(os(262), 262, 0.25, 0.97, 1.2, 4, lustro(os(262), 262) - GLEB - 1, y(262) - 1, '#b7b2a6'); for (const e of [-1, 1]) { B.belka([os(264) + e * 4.6, y(264) - 1.5, 264], [S[0] + e, S[1], S[2]], 1.1, 1.1, '#2f5fa0'); for (const z of [248, 290, 312]) B.belka([S[0] + e, S[1] - 0.5, S[2]], [os(z) + e * 3.6, y(z) + 0.3, z], 0.3, 0.3, '#dfe3e6'); } } }]; }
 export const ZNANE = [fordonski, zeglugi, uniwersytecki, luczniczka, portowy, jadwigi];

@@ -1,4 +1,5 @@
 // Dane całej Bydgoszczy w kaflach 500 m: wczytywanie, kolizje, woda, nazwy ulic. Bez DOM i three.js.
+import { BRZEG, dnoPod, filar, murWody, ulozBrzegi } from './woda.js';
 import { poprawRynek } from './rynek-dane.js';
 import { kafelRonda, naJezdni } from './rondo-dane.js';
 import { mebleKafla } from './meble-dane.js';
@@ -88,6 +89,7 @@ function decode(key, d) {
   for (const k of ['train', 'tram']) if (t.spans.some(s => s.name === 'Most kolejowy')) t[k] = t[k].flatMap(l => bezTorowPod(l)); // tor jest na moście, a nie drugi raz pod nim
   t.duchy = t.deck.filter(p => podPrzeslem(p[0])); if (t.duchy.length) { t.deck = t.deck.filter(p => !t.duchy.includes(p)); const przy = (x, z) => t.duchy.some(([r]) => odlBoku(r, x, z) < 1.5) && !t.deck.some(([r]) => odlBoku(r, x, z) < 1); t.rail = t.rail.flatMap(l => { const o = [[]]; for (let i = 0; i + 3 < l.length; i += 2) { if (przy((l[i] + l[i + 2]) / 2, (l[i + 1] + l[i + 3]) / 2)) { o.push([]); continue; } const q = o.at(-1); if (!q.length) q.push(l[i], l[i + 1]); q.push(l[i + 2], l[i + 3]); } return o.filter(q => q.length).map(q => Float64Array.from(q)); }); }
   for (const s of t.spans) if (s.name) t.names.push({ name: s.name, w: s.w, l: [s.ax, s.az, s.bx, s.bz] });
+  if (brzegi?.[key]) t.brzegi = ulozBrzegi(brzegi[key], ox, oz, (x, z) => height(x, z) - lustro(x, z));
   t.place = (place_?.[key] ?? []).map(p => p.map(r => Float64Array.from(r, (v, i) => v / 5 + (i % 2 ? oz : ox))));
   t.stalls = (parking?.[key] ?? []).filter(p => inPolys(t.place, p[0], p[1])); // tu malujemy linie miejsc
   t.parked = [...(parking?.[`${tx}_${tz}`] ?? []), ...((parking && AUTA[key]) || [])].map(p => [...p]); // zaparkowane tylko tam, gdzie wolno (tools/parkingi.py)
@@ -174,7 +176,7 @@ export function height(x, z) {
   const e = ter[o + tw + 1]; return (e + (c - e) * (1 - f) + (b - e) * (1 - g)) / 50;
 }
 
-const woda = new Map(), POD = 3.2; // węzły siatki, w których teren jest nasypem mostu, a rzeka płynie niżej (tools/mosty.mjs)
+const woda = new Map(), POD = BRZEG; // węzły siatki, w których teren jest nasypem mostu, a rzeka płynie niżej (tools/mosty.mjs)
 /** Wysokość lustra wody. Pod mostem to poziom rzeki, a nie jezdni. */
 export function lustro(x, z) {
   const u = Math.floor(x / GRID), v = Math.floor(z / GRID), w = (i, j) => woda.get(i * 65536 + j) ?? height(i * GRID, j * GRID), f = x / GRID - u, g = z / GRID - v;
@@ -182,16 +184,36 @@ export function lustro(x, z) {
   const b = w(u + 1, v), c = w(u, v + 1); if (f + g <= 1) { const a = w(u, v); return a + (b - a) * f + (c - a) * g - POD; } const e = w(u + 1, v + 1); return e + (c - e) * (1 - f) + (b - e) * (1 - g) - POD;
 }
 
-/** Podłoże pod autem na wysokości y: w przejściu podziemnym jego podłoga, wszędzie indziej grunt. */
-export const grunt = (x, z, y) => tunel(x, z, y) ?? height(x, z);
+/** Brzegi wody całego miasta; w grze każdy kafel dostaje swoje z dodatkami. */
+let brzegi = null;
+export const loadBrzegi = async (read = () => fetch(new URL('../miasto/brzegi.json', import.meta.url), { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(`Brzegi: ${r.status}`); return r.json(); })) => { brzegi ??= await read(); };
+const kafelWody = (x, z) => { const t = tileAt(x, z); return t?.brzegi && t.water.length && inPolys(t.water, x, z) ? t : null; };
+/** Czy na wysokości y jest się już poniżej brzegu: wtedy most nad głową nie jest podłogą. */
+export const podBrzegiem = (x, z, y) => y < lustro(x, z) + BRZEG - 1.2;
+/** Dno w wodzie albo null na lądzie i na moście. Tuż przy murze nadal jest ląd, żeby szpary w danych nie wciągały aut. */
+export function dno(x, z, y = 1e9) {
+  const t = kafelWody(x, z); if (!t) return null; const tafla = lustro(x, z), d = Math.min(height(x, z), dnoPod(t.brzegi, x, z, tafla)); if (y < tafla + BRZEG - 1.2) return d;
+  return inPolys(t.deck, x, z) || (d < tafla + BRZEG - 1.5 && !inWater(x, z)) ? null : d;
+}
+/** Poziom wody nad autem na wysokości y albo null, gdy nie jest nad wodą. */
+export const tafla = (x, z, y) => dno(x, z, y) === null ? null : lustro(x, z);
+const filary = new Map();
+/** Filar mostu stojący w wodzie (dokłada go js/mosty.js przy rysowaniu mostu). */
+export function dodajFilar(f) { const k = Math.floor(f.x / 100) * 65536 + Math.floor(f.z / 100), l = filary.get(k) ?? []; if (!l.some(q => Math.hypot(q.x - f.x, q.z - f.z) < 0.5)) l.push(f); filary.set(k, l); }
+const filaryPrzy = (x, z) => { const l = []; for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) { const q = filary.get((Math.floor(x / 100) + a) * 65536 + Math.floor(z / 100) + b); if (q) l.push(...q); } return l; };
+/** Mur nabrzeża, przyczółek albo filar, w który uderza koło pod wodą. */
+export function scianaWody(x, z, r, y) { const t = tileAt(x, z); if (!t?.brzegi) return null; const h = y - lustro(x, z), a = murWody(t.brzegi, x, z, r, h), b = h < BRZEG - 2 ? filar(filaryPrzy(x, z), x, z, r) : null; return !a || (b && b.deep > a.deep) ? b : a; }
+
+/** Podłoże pod autem na wysokości y: w przejściu podziemnym jego podłoga, w rzece dno, wszędzie indziej grunt. */
+export const grunt = (x, z, y) => tunel(x, z, y) ?? dno(x, z, y) ?? height(x, z);
 
 const tiles = new Map();
 export const exists = (tx, tz) => KAFLE.has(`${tx}_${tz}`);
 export const tileAt = (x, z) => { const t = tiles.get(keyOf(x, z)); return t && !t.then ? t : null; };
 /** Wkłada do pamięci drzewa, podwórka, meble, auta i place jednego kafla; null je zapomina. */
 function dodaj(key, o) {
-  drzewa ??= new Map(); parking ??= {}; place_ ??= {}; podworkaKafla(key, o?.p); mebleKafla(key, o?.m); if (!o) { drzewa.delete(key); skraj.delete(key); delete parking[key]; delete place_[key]; return; }
-  parking[key] = o.a; place_[key] = o.l; skraj.set(key, !!o.s); const s = atob(o.d ?? ''), b = new DataView(Uint8Array.from(s, c => c.charCodeAt(0)).buffer), [tx, tz] = key.split('_').map(Number), l = []; for (let at = 0; at < b.byteLength; at += 6) l.push(drzewo(b, at, tx, tz)); drzewa.set(key, l);
+  drzewa ??= new Map(); parking ??= {}; place_ ??= {}; podworkaKafla(key, o?.p); mebleKafla(key, o?.m); if (!o) { drzewa.delete(key); skraj.delete(key); delete parking[key]; delete place_[key]; if (brzegi) delete brzegi[key]; return; }
+  parking[key] = o.a; place_[key] = o.l; if (o.w) (brzegi ??= {})[key] = o.w; skraj.set(key, !!o.s); const s = atob(o.d ?? ''), b = new DataView(Uint8Array.from(s, c => c.charCodeAt(0)).buffer), [tx, tz] = key.split('_').map(Number), l = []; for (let at = 0; at < b.byteLength; at += 6) l.push(drzewo(b, at, tx, tz)); drzewa.set(key, l);
 }
 const plik = k => fetch(new URL(`../miasto/${k}.json`, import.meta.url), { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(`Kafel ${k}: ${r.status}`); return r.json(); }), zDodatkami = new Set();
 /** Wczytuje kafel razem z jego dodatkami (miasto/dodatki); własne `read` w testach daje sam kafel, a dodatki pochodzą wtedy z loadMeble, loadDrzewa itd. */

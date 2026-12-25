@@ -1,13 +1,13 @@
 // Dzieli dane całego miasta na kawałki, żeby gra pobierała tylko okolicę auta: node tools/kawalki.mjs
-// Uruchomić po każdej zmianie drzewa.bin, podworka.json, meble.json, parkingi.json, place.json albo teren.bin (pilnuje tego test/kawalki.test.js).
-// Wynik: miasto/dodatki/KAFEL.json { d: drzewa w base64, s: 1 na skraju pomiaru drzew, p: podwórka, m: meble, a: zaparkowane auta, l: place } oraz miasto/teren-lekki.bin (te same wysokości, lepiej spakowane).
+// Uruchomić po każdej zmianie drzewa.bin, podworka.json, meble.json, parkingi.json, place.json, brzegi.json albo teren.bin (pilnuje tego test/kawalki.test.js).
+// Wynik: miasto/dodatki/KAFEL.json { d: drzewa w base64, s: 1 na skraju pomiaru drzew, p: podwórka, m: meble, a: zaparkowane auta, l: place, w: brzegi wody } oraz miasto/teren-lekki.bin (te same wysokości, lepiej spakowane).
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'; import { fileURLToPath } from 'node:url'; import { gunzipSync, gzipSync } from 'node:zlib';
 const M = new URL('../miasto/', import.meta.url), json = f => JSON.parse(readFileSync(new URL(f + '.json', M), 'utf8'));
 
 export function dodatki() {
   const b = readFileSync(new URL('drzewa.bin', M)), n = b.readUInt32LE(0), D = new Map(); let at = 4 + n * 8;
   for (let i = 0; i < n; i++) { const k = b.readUInt32LE(8 + i * 8); D.set(`${b.readInt16LE(4 + i * 8)}_${b.readInt16LE(6 + i * 8)}`, b.subarray(at, at += k * 6)); }
-  const zrodla = { p: json('podworka'), m: json('meble'), a: json('parkingi'), l: json('place') }, out = new Map();
+  const zrodla = { p: json('podworka'), m: json('meble'), a: json('parkingi'), l: json('place'), w: json('brzegi') }, out = new Map();
   for (const f of readdirSync(M)) {
     const k = /^(-?\d+_-?\d+)\.json$/.exec(f)?.[1]; if (!k) continue; const o = {}, [x, z] = k.split('_').map(Number), t = D.get(k);
     if (t?.length) { o.d = t.toString('base64'); if ([-1, 0, 1].some(i => [-1, 0, 1].some(j => !D.get(`${x + i}_${z + j}`)?.length))) o.s = 1; }
