@@ -102,6 +102,14 @@ Witryny sklepów (`js/witryny.js`) są narysowane od zera: Stara Mydlarnia, Kata
 
 Każde auto ma własny silnik (`js/silniki.js`): układ cylindrów, wydech i obroty są opisane liczbami, a dźwięk liczy się w przeglądarce.
 
+## Chowany
+
+Mini gra w menu „Mini gry”. Losowy gracz szuka, reszta ma minutę na kryjówkę (także pod wodą) i nie rusza się aż do finału. Szukający jedzie kolejno Maluchem (łapie dotknięciem), Strażą (armatka wodna), Policją (siatka, ruch uliczny zjeżdża), Robotem (skok, laser) i dronem (działko). Koła na mapie z czasem maleją, ale zawsze jest w nich ktoś ukryty. Pierwsze trafienie spowalnia, drugie w ciągu 8 sekund łapie, a złapany szuka razem z innymi.
+
+- `js/chowany.js` – zasady bez DOM: etapy, broń, ślady, strefa, kryjówki botów. Liczby do strojenia są na początku pliku.
+- `js/chowany-gra.js` – przebieg rundy, napisy i wiadomości do pokoju; `js/chowany3d.js` – granica strefy, woda i strzały.
+- W pokoju szukający zgłasza trafienia (sumami, więc zgubiona wiadomość nie szkodzi), a urządzenie chowającego decyduje, że został złapany. Kto gra sam, szuka botów.
+
 ## Gra na samym telefonie
 
 Na urządzeniu dotykowym strona główna sama włącza sterowanie na ekranie (`js/telefon.js`), kciukiem albo przechyłem, oraz lżejszą grafikę. `?ekran=1` wymusza tryb dużego ekranu z kodem QR, a `?telefon=1` pozwala obejrzeć tryb telefonu na komputerze.

@@ -38,7 +38,7 @@ function draw() {
   const now = clock(), big = cam.s > 0.05; g.textAlign = 'center'; g.font = '700 11px Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif'; // autobusy i tramwaje na żywo
   for (const v of lineMap(now.t, now.day)) { const x = X(v.x), y = Z(v.z); if (x < -20 || y < -20 || x > W + 20 || y > H + 20) continue; g.fillStyle = v.bus ? '#1f3fae' : '#c3202e'; g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.beginPath(); if (!big) g.arc(x, y, 3.5, 0, 7); else g.roundRect(x - 13, y - 8, 26, 16, v.bus ? 4 : 8); g.fill(); g.stroke(); if (big) { g.fillStyle = '#fff'; g.fillText(v.line, x, y + 0.5, 24); } }
   g.textAlign = 'start';
-  for (const c of cars()) { g.save(); g.translate(X(c.x), Z(c.z)); g.rotate(c.a); g.fillStyle = c.color; g.strokeStyle = '#15161c'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(15, 0); g.lineTo(-10, 10); g.lineTo(-5, 0); g.lineTo(-10, -10); g.closePath(); g.fill(); g.stroke(); g.restore(); }
+  for (const c of cars()) { if (c.r) { g.beginPath(); g.arc(X(c.x), Z(c.z), c.r * cam.s, 0, 7); if (!c.strefa) { g.fillStyle = '#ffd23a55'; g.fill(); } g.lineWidth = c.strefa ? 4 : 2.5; g.strokeStyle = c.strefa ? '#ff6a1a' : '#8a5b00'; g.stroke(); continue; } g.save(); g.translate(X(c.x), Z(c.z)); g.rotate(c.a); g.fillStyle = c.color; g.strokeStyle = '#15161c'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(15, 0); g.lineTo(-10, 10); g.lineTo(-5, 0); g.lineTo(-10, -10); g.closePath(); g.fill(); g.stroke(); g.restore(); }
 }
 
 const zoom = (f, x, y) => { const s = Math.max(0.018, Math.min(0.6, cam.s * f)), a = x - cv.clientWidth / 2, b = y - cv.clientHeight / 2; cam.x += a / cam.s - a / s; cam.z += b / cam.s - b / s; cam.s = s; draw(); };

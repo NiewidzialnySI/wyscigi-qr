@@ -54,15 +54,16 @@ function grzmot(w, c) {
 }
 const kat = d => Math.atan2(Math.sin(d), Math.cos(d));
 /** Najbliższy cel w stożku o połowie kąta `stozek` wokół kierunku a: auta z ulicy i inni gracze. */
-function cel(w, c, zasieg, a, stozek, d0 = 0) {
-  let best = null, far = zasieg; for (const o of [...(w.traffic?.cars ?? []), ...w.cars]) { if (o === c || o.burnt) continue; const dx = o.x - c.x, dz = o.z - c.z, d = Math.hypot(dx, dz); if (d < d0 || d >= far || Math.abs(kat(Math.atan2(dz, dx) - a)) > stozek) continue; far = d; best = { o, d, a: Math.atan2(dz, dx) }; } return best;
+function cel(w, c, zasieg, a, stozek, d0 = 0, kto = [...(w.traffic?.cars ?? []), ...(w.cele ? w.cele(c) : w.cars)]) {
+  let best = null, far = zasieg; for (const o of kto) { if (o === c || o.burnt) continue; const dx = o.x - c.x, dz = o.z - c.z, d = Math.hypot(dx, dz); if (d < d0 || d >= far || Math.abs(kat(Math.atan2(dz, dx) - a)) > stozek) continue; far = d; best = { o, d, a: Math.atan2(dz, dx) }; } return best;
 }
 /** Wysokość lufy nad stopami robota. */
 const LUFA = 13.6;
 /** Wiązka: idzie z działka do pierwszej przeszkody i po drodze niszczy to, w co trafi. input.cel to punkt pod celownikiem; bez niego robot celuje sam przed siebie. */
 function promien(w, c, input, dt) {
   const L = 170, y0 = c.y + LUFA, P = input.cel, dl = P ? Math.max(6, Math.hypot(P[0] - c.x, P[2] - c.z)) : 0, a0 = P ? Math.atan2(P[2] - c.z, P[0] - c.x) : c.patrz ?? c.a, spad0 = P ? (y0 - P[1]) / dl : 0.02 + Math.max(0, (c.hop ?? 0) - 4) / 110;
-  let q = cel(w, c, L, a0, P ? 0.07 : 0.16, 5); if (q && P && Math.abs(Math.atan((y0 - q.o.y - 1.6) / q.d) - Math.atan(spad0)) > 0.1) q = null; // lekka pomoc w celowaniu, tylko tuż przy celowniku
+  const obok = (q, ile) => q && P && Math.abs(Math.atan((y0 - q.o.y - 1.6) / q.d) - Math.atan(spad0)) > ile ? null : q; // lekka pomoc w celowaniu, tylko tuż przy celowniku
+  const q = (w.cele && obok(cel(w, c, L, a0, 0.16, 5, w.cele(c)), 0.24)) || obok(cel(w, c, L, a0, P ? 0.07 : 0.16, 5), 0.1); // w Chowanym szukany gracz ma pierwszeństwo i większą pomoc
   const a = q ? q.a : a0, cs = Math.cos(a), sn = Math.sin(a), spad = q ? (y0 - q.o.y - 1.6) / q.d : spad0; c.celA = a; c.celP = Math.max(-1, Math.min(1, -Math.atan(spad))); let d = 4, trafil = null;
   for (; d < L; d += 1.6) {
     const x = c.x + cs * d, z = c.z + sn * d, y = y0 - spad * d; if (y < height(x, z)) { trafil = 'ziemia'; break; } if (q && d >= q.d - 1.5) { trafil = q.o; break; }
@@ -70,7 +71,7 @@ function promien(w, c, input, dt) {
     const b = budynekPrzy(x, z, 0); if (b && y < (roof(x, z) ?? 1e9)) { trafil = b.b; break; }
   }
   const x = c.x + cs * d, z = c.z + sn * d, y = y0 - spad * d; c.promien = [x, y, z]; if (!trafil) return; c.blysk = (c.blysk ?? 0) - dt; const teraz = c.blysk <= 0; if (teraz) { c.blysk = 0.07; w.events.push({ type: 'zar', x, y, z }); }
-  if (trafil === 'ziemia') return; if (trafil.r) rozwal(w, x, y, z, 210 * dt, 1); else if (trafil.kind) { if (teraz) { w.traffic.shove(trafil, x, z, cs * 26, sn * 26); if (!trafil.kind.skuter && !trafil.burnt && !trafil.fuse) trafil.fuse = 0.5; } } else if (teraz) { trafil.vx += cs * 3; trafil.vz += sn * 3; hurt(w, trafil, -cs, -sn, 24); }
+  if (trafil === 'ziemia') return; if (trafil.r) rozwal(w, x, y, z, 210 * dt, 1); else if (trafil.kind) { if (teraz) { w.traffic.shove(trafil, x, z, cs * 26, sn * 26); if (!trafil.kind.skuter && !trafil.burnt && !trafil.fuse) trafil.fuse = 0.5; } } else if (w.trafLaser) w.trafLaser(c, trafil); else if (teraz) { trafil.vx += cs * 3; trafil.vz += sn * 3; hurt(w, trafil, -cs, -sn, 24); }
 }
 /** Co krok: odnawianie mocy, cios w chwili trafienia, laser i lądowanie z falą. */
 export function stepRobot(w, c, input, dt) {

@@ -164,6 +164,8 @@ export function createTraffic(rng = Math.random, count = 40) {
     return false;
   }
   let drivers = [];
+  /** Radiowóz na sygnale jadący z tyłu tą samą ulicą: kierowca zjeżdża na prawo i zwalnia. */
+  const syrena = (c, p) => { if (!p.sygnal || Math.abs(p.y - c.y) > 6) return false; const dx = c.x - p.x, dz = c.z - p.z, cs = Math.cos(c.a), sn = Math.sin(c.a), z = dx * cs + dz * sn; return z > -8 && z < 130 && Math.abs(dz * cs - dx * sn) < 16 && Math.cos((p.a ?? 0) - c.a) > 0.5; };
   /** Decyzje kierowcy 30 razy na sekundę: światła, pierwszeństwo, inni na torze. Wynik: przyspieszenie, którego chce (c.chce), i na kogo patrzy (c.widzi). */
   function mysl(c, dt, now, players, wide) {
     const P = c.path, polowa = c.kind.len / 2;
@@ -177,7 +179,7 @@ export function createTraffic(rng = Math.random, count = 40) {
       const gap = G.s - c.d; if ((tick + c.id) % 4 < 2 || c.mustWait === undefined) { if (giveWay(c, G)) c.mustWait = 0.6; else c.mustWait ??= 0; } c.mustWait = Math.max(0, c.mustWait - dt); if (G.stop && !G.lamp && !G.done && gap < 3 && v < 0.6) G.done = true;
       if ((c.mustWait || (G.stop && !G.lamp && !G.done)) && gap > v * v / 18 - 1.2) { stan(gap + 1); held = true; } else if (G.mark === 1 && !G.lamp && !G.stop) v0 = Math.min(v0, safe(gap, 8)); // „ustąp”: dojeżdżaj powoli
     } else c.mustWait = undefined;
-    if (c.omija > c.d) v0 = Math.min(v0, 8); c.hold = held && v < 1 ? c.hold + dt : held ? c.hold : 0; a = Math.min(a, v > v0 ? Math.max(-8, (v0 - v) * 2.2) : RUSZ * (1 - (v / Math.max(v0, 1)) ** 4));
+    if (c.omija > c.d) v0 = Math.min(v0, 8); if (c.yield && players.some(p => syrena(c, p))) v0 = Math.min(v0, 9); c.hold = held && v < 1 ? c.hold + dt : held ? c.hold : 0; a = Math.min(a, v > v0 ? Math.max(-8, (v0 - v) * 2.2) : RUSZ * (1 - (v / Math.max(v0, 1)) ** 4));
     const cs = Math.cos(c.a), sn = Math.sin(c.a), cel = c.omija > c.d ? -6.8 : c.yield ? 4.6 : c.kind.rower ? 1.7 : 0, dalej = Math.min(75, v * v / 9 + v * 1.3 + 22), okoX = c.x + cs * dalej * 0.4, okoZ = c.z + sn * dalej * 0.4, oko2 = (dalej * 0.75 + 12) ** 2, hw = c.kind.w / 2; let who = null;
     const see = (o, player) => {
       const dx = o.x - okoX, dz = o.z - okoZ; if (dx * dx + dz * dz > oko2 || Math.abs(o.y - c.y) > 4) return;
@@ -200,7 +202,7 @@ export function createTraffic(rng = Math.random, count = 40) {
     for (const o of c.blisko) if (!o.dead) see(o, false); for (const o of wide) see(o, false); for (const p of players) see(p, true); c.who = who?.o;
     if ((tick + c.id) % 6 === 0) { // tramwaj: przepuść przed maską, a jadącemu tym samym torem zjedź na prawo
       c.rail = 0; for (const f of [8, 15, 24, 34]) { if (f > 24 && v < 14) break; const q = naTorze(P, c.d + f, c.i); if (strike(q.x, c.y + 1, q.z, 2, true)) { c.rail = c.d + f; break; } }
-      if (strike(c.x - cs * 9, c.y + 1, c.z - sn * 9, 2.4, true) || strike(c.x - cs * 24, c.y + 1, c.z - sn * 24, 2.4, true) || strike(c.x, c.y + 1, c.z, 3.2, true)) c.yield = 2; else if (c.yield) c.yield = Math.max(0, c.yield - dt * 3);
+      if (strike(c.x - cs * 9, c.y + 1, c.z - sn * 9, 2.4, true) || strike(c.x - cs * 24, c.y + 1, c.z - sn * 24, 2.4, true) || strike(c.x, c.y + 1, c.z, 3.2, true) || players.some(p => syrena(c, p))) c.yield = 2; else if (c.yield) c.yield = Math.max(0, c.yield - dt * 3);
     }
     if (c.rail && !c.yield) stan(c.rail - c.d - polowa - 1);
     c.chce = Math.max(a, -22); c.widzi = who; c.bokiem = cel;

@@ -155,11 +155,12 @@ function paint() {
   const s = state;
   if (!s || s.full) return;
   const jade = s.phase === 'race' && !s.waiting || s.phase === 'count'; $('szybkie').hidden = !jade; if (jade) szybkie(s); else { panel.pokaz(false); mapa(false); if (!s.free) $('ulicabox').hidden = $('trasabox').hidden = true; }
-  { const bieg = jade && s.free && !s.fly && !s.rob; $('skrzynia').hidden = !bieg; $('bieg').textContent = s.bieg || 'A'; const rob = jade && !!s.rob; if (rob !== !$('robot').hidden) { puscGalke(); for (const k of ['gas', 'brake', 'use', 'drift']) input[k] = false; if (mode !== 'tilt') setSteer(0); } $('robot').hidden = !rob; $('pad').classList.toggle('robot', rob); const moce = jade && !!s.maRob && !rob; $('moce').hidden = !moce; $('pad').classList.toggle('moce', moce); $('mkamuf').textContent = s.kam ? 'Pokaż się' : 'Kamuflaż'; $('mkamuf').classList.toggle('laduje', !s.gotK); for (const k of ['mpiesc', 'rcios']) $(k).classList.toggle('laduje', !s.gotC); $('rlaser').classList.toggle('laduje', !s.gotL); } panel.rysuj(); rysujUst();
+  { const bieg = jade && s.free && !s.fly && !s.rob && !s.chow, bron = jade ? s.chow?.bron : null, wybor = jade && !!s.chow?.wybor; $('chow').hidden = !bron && !wybor; $('pad').classList.toggle('chow', !!(bron || wybor)); $('pstrzal').hidden = !bron; if (bron) { $('pstrzal').textContent = bron.nazwa; $('pstrzal').classList.toggle('laduje', !bron.gotowa); } $('ppojazd').hidden = !wybor; $('skrzynia').hidden = !bieg; $('bieg').textContent = s.bieg || 'A'; const rob = jade && !!s.rob; if (rob !== !$('robot').hidden) { puscGalke(); for (const k of ['gas', 'brake', 'use', 'drift']) input[k] = false; if (mode !== 'tilt') setSteer(0); } $('robot').hidden = !rob; $('pad').classList.toggle('robot', rob); const moce = jade && !!s.maRob && !rob; $('moce').hidden = !moce; $('pad').classList.toggle('moce', moce); $('mkamuf').textContent = s.kam ? 'Pokaż się' : 'Kamuflaż'; $('mkamuf').classList.toggle('laduje', !s.gotK); for (const k of ['mpiesc', 'rcios']) $(k).classList.toggle('laduje', !s.gotC); $('rlaser').classList.toggle('laduje', !s.gotL); } panel.rysuj(); rysujUst();
   const menu = s.phase === 'lobby' || s.phase === 'results'; $('wybor').hidden = $('ustbtn').hidden = !menu; if (!menu) { $('ust').hidden = true; $('wyborGlowny').hidden = false; $('wyborMini').hidden = true; }
-  for (const k of ['swobodna', 'wyscig']) $(k).disabled = !!s.load;
+  for (const k of ['swobodna', 'wyscig', 'chowany']) $(k).disabled = !!s.load;
   if (s.load) return info('Wczytuję Bydgoszcz…');
   if (note && s.phase !== 'race') return info(note);
+  if (s.chow && s.phase !== 'lobby') return info(s.phase === 'race' && s.msg || s.chow.t);
   if (s.free && s.phase === 'race' && !s.waiting) return info(s.msg || (s.nav ? `${s.nav.za > 900 ? `${(s.nav.za / 1000).toFixed(1).replace('.', ',')} km` : `${Math.round(s.nav.za / 10) * 10} m`}: ${s.nav.t}${s.nav.u ? `, ${s.nav.u}` : ''}` : s.street) || 'Bydgoszcz');
   if (s.waiting) return info(s.phase === 'results' ? 'Możesz zacząć nowy wyścig' : 'Wyścig trwa, zagrasz w następnym');
   if (s.phase === 'lobby') return info('Wybierz, co robimy');
@@ -188,13 +189,13 @@ $('trasabox').addEventListener('submit', e => { e.preventDefault(); jedz(true); 
 let plan = null, celMapy = null;
 async function mapa(on) {
   if (!on) { if (plan?.isOpen()) plan.toggle(null, false); return; } if (!state?.poz) return;
-  plan ??= await import('./plan.js'); plan.ustawTrase(() => null, (x, z, nazwa) => { if (!state?.free) return; celMapy = { x, z, n: nazwa ?? 'Punkt na mapie' }; $('planopis').textContent = `Cel: ${celMapy.n}`; $('plancel').hidden = false; });
-  $('plancel').hidden = true; plan.toggle(() => (state?.poz ?? []).map(([x, z, a, color, player]) => ({ x, z, a, color, player })), true);
+  plan ??= await import('./plan.js'); plan.ustawTrase(() => null, (x, z, nazwa) => { if (!state?.free || state.chow) return; celMapy = { x, z, n: nazwa ?? 'Punkt na mapie' }; $('planopis').textContent = `Cel: ${celMapy.n}`; $('plancel').hidden = false; });
+  $('plancel').hidden = true; plan.toggle(() => (state?.poz ?? []).map(([x, z, a, color, player]) => ({ x, z, a, color, player })).concat(state?.chow?.s ? [{ x: state.chow.s[0], z: state.chow.s[1], r: state.chow.s[2], strefa: true }, ...state.chow.kola.map(([x, z, r]) => ({ x, z, r }))] : []), true);
 }
 const naCel = a => { if (celMapy) wyslij({ t: 'trasa', z: '', d: celMapy.n, x: celMapy.x, y: celMapy.z, a }); mapa(false); };
 $('planjedz').addEventListener('click', () => naCel(true)); $('plansam').addEventListener('click', () => naCel(false)); $('plannie').addEventListener('click', () => { $('plancel').hidden = true; });
 // Ustawienia przed jazdą: to samo, co w menu na dużym ekranie
-let opcje = null, pytam = 0; const NAZWY = { track: 'Trasa wyścigu', laps: 'Okrążenia', bots: 'Boty', pogoda: 'Pogoda', pora: 'Pora dnia', place: 'Miejsce startu w jeździe swobodnej' };
+let opcje = null, pytam = 0; const NAZWY = { track: 'Trasa wyścigu', laps: 'Okrążenia', bots: 'Boty', runda: 'Czas szukania w Chowanym', pogoda: 'Pogoda', pora: 'Pora dnia', place: 'Miejsce startu w jeździe swobodnej i w Chowanym' };
 function rysujUst() {
   if ($('ust').hidden) return; const s = state; if (s?.msg) $('startwynik').textContent = s.msg; if (s?.pokojblad) $('kodblad').textContent = s.pokojblad; $('pokojopis').replaceChildren(...(s?.pokoj ? ['Twój pokój: ', Object.assign(document.createElement('b'), { textContent: s.pokoj })] : [])); $('pokojnowy').hidden = $('pokojform').hidden = !!s?.pokoj; $('pokojwyjdz').hidden = !s?.pokoj;
   if (!opcje) { if (performance.now() - pytam > 1200) { pytam = performance.now(); wyslij({ t: 'opcje' }); } return; }
@@ -205,7 +206,7 @@ $('minigry').addEventListener('click', () => { $('wyborGlowny').hidden = true; $
 $('ustbtn').addEventListener('click', () => { $('ust').hidden = false; rysujUst(); }); $('ustkoniec').addEventListener('click', () => { $('ust').hidden = true; }); $('ustgaraz').addEventListener('click', () => okno.pokaz(true));
 $('startform').addEventListener('submit', e => { e.preventDefault(); const n = $('startadres').value.trim(); if (!n) return; $('startwynik').textContent = 'Szukam adresu…'; wyslij({ t: 'start0', n }); $('startadres').blur(); });
 $('pokojnowy').addEventListener('click', () => wyslij({ t: 'pokoj', co: 'nowy' })); $('pokojwyjdz').addEventListener('click', () => wyslij({ t: 'pokoj', co: 'wyjdz' })); $('pokojform').addEventListener('submit', e => { e.preventDefault(); const kod = czytajKod($('pokojkod').value); $('kodblad').textContent = kod ? '' : 'Kod ma 6 liter i cyfr.'; if (!kod) return; wyslij({ t: 'pokoj', kod }); $('pokojkod').blur(); });
-for (const m of ['swobodna', 'wyscig']) $(m).addEventListener('click', () => { note = ''; chce = { m, until: performance.now() + 15000 }; conn?.open && conn.send({ t: 'start', m }); info('Startuję…'); });
+for (const m of ['swobodna', 'wyscig', 'chowany']) $(m).addEventListener('click', () => { note = ''; chce = { m, until: performance.now() + 15000 }; conn?.open && conn.send({ t: 'start', m }); info('Startuję…'); });
 // Koniec jazdy dotyczy wszystkich graczy, więc trzeba stuknąć dwa razy
 let sureEnd = 0;
 function sure(on) { clearTimeout(sureEnd); sureEnd = on ? setTimeout(() => sure(false), 3000) : 0; $('panel').querySelector('.pkoniec').textContent = on ? 'Na pewno? Dotknij jeszcze raz' : 'Zakończ jazdę'; }
@@ -241,8 +242,8 @@ for (const key of ['gas', 'brake', 'use', 'drift']) {
 // Robot: gałka, rozglądanie i przyciski; przesuwając palec z przycisku lasera też się celuje
 const puscGalke = makeGalka($('rgalka'), (x, y) => { input.mx = x; input.my = y; $('rgalka').firstElementChild.style.transform = `translate(${x * 58}px, ${-y * 58}px)`; });
 makePatrz($('rpatrz'), input); makePatrz($('rlaser'), input);
-for (const [id, k] of [['rcios', 'cios'], ['rlaser', 'laser'], ['rauto', 'robot'], ['mrobot', 'robot'], ['mpiesc', 'cios'], ['mkamuf', 'kamuflaz']]) $(id).addEventListener('pointerdown', e => { e.preventDefault(); $(id).classList.add('on'); wyslij({ t: 'sprzet', k }); navigator.vibrate?.(20); });
-for (const id of ['rcios', 'rlaser', 'rauto', 'mrobot', 'mpiesc', 'mkamuf']) for (const ev of ['pointerup', 'pointercancel']) $(id).addEventListener(ev, () => $(id).classList.remove('on'));
+for (const [id, k] of [['rcios', 'cios'], ['rlaser', 'laser'], ['rauto', 'robot'], ['mrobot', 'robot'], ['mpiesc', 'cios'], ['mkamuf', 'kamuflaz'], ['pstrzal', 'strzal'], ['ppojazd', 'nastepne']]) $(id).addEventListener('pointerdown', e => { e.preventDefault(); $(id).classList.add('on'); wyslij({ t: 'sprzet', k }); navigator.vibrate?.(20); });
+for (const id of ['rcios', 'rlaser', 'rauto', 'mrobot', 'mpiesc', 'mkamuf', 'pstrzal', 'ppojazd']) for (const ev of ['pointerup', 'pointercancel']) $(id).addEventListener(ev, () => $(id).classList.remove('on'));
 for (const [ev, on] of [['pointerdown', true], ['pointerup', false], ['pointercancel', false]]) $('rskok').addEventListener(ev, e => { e.preventDefault(); if (on) $('rskok').setPointerCapture(e.pointerId); input.use = on; $('rskok').classList.toggle('on', on); });
 
 // Strzałki i spacja (moc), żeby dało się grać także z komputera
