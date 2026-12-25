@@ -20,3 +20,13 @@ test('okna, wykusze i szczyty z kart mieszczą się na ścianie', () => {
     if (Array.isArray(k.os)) for (const u of k.os) assert.ok(u * L > 1 && (1 - u) * L > 1, `${s}: okno na krawędzi`);
   }
 });
+
+test('bloki z kartą są na mapie, a ich ściany mają okna i wejścia', async () => {
+  const { BLOKI, scianaBloku, znajdzBloki } = await import('../js/bloki.js');
+  for (const q of BLOKI) {
+    const d = JSON.parse(readFileSync(new URL(`../miasto/${q.kafel}.json`, import.meta.url))), [tx, tz] = q.kafel.split('_').map(Number), t = { key: q.kafel, builds: d.b.map(b => ({ r: b[3].map((v, i) => v / 5 + (i % 2 ? tz : tx) * 1000), h: b[0] / 5 })) };
+    znajdzBloki(t); const b = t.builds.filter(b => b.blok); assert.equal(b.length, 1, q.nazwa); assert.ok(b[0].h > 25, q.nazwa);
+    const f = b[0].r.flatMap((_, i, r) => { if (i % 2) return []; const j = (i + 2) % r.length; return [scianaBloku(q.karta, r[i], r[i + 1], r[j], r[j + 1], b[0].h, []), scianaBloku(q.karta, r[j], r[j + 1], r[i], r[i + 1], b[0].h, [])]; });
+    assert.ok(f.some(s => s.L > 14 && q.karta.wejscia([s.nx, s.nz])), `${q.nazwa}: brak ściany z wejściami`);
+  }
+});
