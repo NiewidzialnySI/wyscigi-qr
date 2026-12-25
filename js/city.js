@@ -16,6 +16,8 @@ import { linieBoisk, podworkaKit, podworkaTile } from './podworka.js';
 import { podworka } from './podworka-dane.js';
 import { linie } from './jezdnia.js';
 import { numerKrawedzi } from './krawedzie.js';
+import { dachowkaMuzeum } from './muzea.js';
+import { przesla } from './muzea-dane.js';
 import { galerieMats, galerieTile, skoraDane, pasySciany } from './galerie.js';
 import { szyldyKafla } from './sklepy.js';
 import { plac, unileverTile } from './unilever.js';
@@ -358,7 +360,7 @@ export function* buildTile(t, kit, { many, mat4, parked, clear, props }) {
       let nx = 0, ny = 0, nz = 0; p.forEach((a, i) => { const c = p[(i + 1) % p.length]; nx += (a[2] - c[2]) * (a[1] + c[1]); ny += (a[1] - c[1]) * (a[0] + c[0]); nz += (a[0] - c[0]) * (a[2] + c[2]); });
       const l = Math.hypot(nx, ny, nz); if (l < 0.5) continue; if (ny < 0) { nx = -nx; ny = -ny; nz = -nz; } if (ny / l < 0.05) continue;
       const pts = p.map(a => new THREE.Vector2(a[0], a[1])), y = p.map(a => a[2]); if (THREE.ShapeUtils.isClockWise(pts)) { pts.reverse(); y.reverse(); }
-      const steep = ny / l < 0.985, k = !b.skora && !b.orto && steep && (warm || b.ratusz) ? 'dachowka' : 'papa', q = bk(k), m = q.v.length / 3, h = Math.hypot(nx, nz) || 1, ux = nx / h, uz = nz / h; C.copy(real); if (b.orto) C.set('#bfc4c7'); if (b.ratusz) C.set('#5b4a40'); if (b.skora === 'mcdonalds' || b.skora === 'kfc') C.set(skoraDane(b.skora)[3]); if (k === 'dachowka') C.multiplyScalar(1.25);
+      const steep = ny / l < 0.985, dm = dachowkaMuzeum(b.skora), k = steep && (dm || !b.skora && !b.orto && (warm || b.ratusz)) ? 'dachowka' : 'papa', q = bk(k), m = q.v.length / 3, h = Math.hypot(nx, nz) || 1, ux = nx / h, uz = nz / h; C.copy(real); if (b.orto) C.set('#bfc4c7'); if (b.ratusz) C.set('#5b4a40'); if (b.skora === 'mcdonalds' || b.skora === 'kfc') C.set(skoraDane(b.skora)[3]); if (dm || b.skora === 'mczerwony') C.set(skoraDane(b.skora)[3]); if (k === 'dachowka') C.multiplyScalar(1.25);
       pts.forEach((a, i) => { q.v.push(a.x - cx, base + y[i], a.y - cz); if (k === 'papa') q.uv.push(a.x / 24, a.y / 24); else q.uv.push((-a.x * uz + a.y * ux) / 5, -(a.x * ux + a.y * uz) / 5 * l / ny); q.c.push(C.r, C.g, C.b); });
       const TR = THREE.ShapeUtils.triangulateShape(pts, []); for (const [e, f, g] of TR) q.i.push(m + e, m + g, m + f);
       if (!steep && !b.ratusz) { let bA = 0, bT; for (const f of TR) { const [u, w, v] = f.map(i => pts[i]), A = Math.abs((w.x - u.x) * (v.y - u.y) - (v.x - u.x) * (w.y - u.y)) / 2; if (A > bA) { bA = A; bT = f; } } if (bA > 40) DA.push([bT.reduce((s, i) => s + pts[i].x / 3, 0), base + bT.reduce((s, i) => s + y[i] / 3, 0), bT.reduce((s, i) => s + pts[i].y / 3, 0), bA, kind, seed]); }
@@ -367,7 +369,7 @@ export function* buildTile(t, kit, { many, mat4, parked, clear, props }) {
         const a = pts[i], c = pts[(i + 1) % pts.length], ya = y[i], yc = y[(i + 1) % pts.length], len = a.distanceTo(c); if (len < 0.1 || b.ratusz || edges.get(id([a.x, a.y, ya], [c.x, c.y, yc])) > 1) continue;
         const e = Math.min(ya, yc), gf = shop && e > shop + 3 ? shop : 0, fl = Math.max(1, Math.round((e - gf) / FLOOR[kind])), bays = len < 3 ? 0 : Math.max(1, Math.round(len / BAY[kind])), o = (seed + i) % 4, SO = (seed * 3 + i * 5) % 16, u0 = o / 4 + 0.004, u1 = bays ? (o + bays) / 4 + 0.004 : u0, v0 = kind === 4 ? 0 : (seed % 4) / 4, v1 = v0 + (kind === 4 ? 1 : fl / 4);
         if (e < 0.4) continue;
-        if (b.skora) { const [W, H, cok] = skoraDane(b.skora), s0 = (i % 4) * 0.25; quad('g_' + b.skora, [c.x, base, c.y], [a.x, base, a.y], [a.x, base + ya, a.y], [c.x, base + yc, c.y], [s0, 0, s0 + len / W, 0, s0 + len / W, ya / H, s0, yc / H], C.set('#fff')); if (base - low > 0.05) quad('gladki', [c.x, low - 0.5, c.y], [a.x, low - 0.5, a.y], [a.x, base, a.y], [c.x, base, c.y], Z8, C.set(cok)); continue; }
+        if (b.skora) { const [W, H, cok] = skoraDane(b.skora), m = przesla(b.skora, len), s0 = m ? m[0] : (i % 4) * 0.25, s1 = m ? m[1] : s0 + len / W; quad('g_' + b.skora, [c.x, base, c.y], [a.x, base, a.y], [a.x, base + ya, a.y], [c.x, base + yc, c.y], [s0, 0, s1, 0, s1, ya / H, s0, yc / H], C.set('#fff')); if (base - low > 0.05) quad('gladki', [c.x, low - 0.5, c.y], [a.x, low - 0.5, a.y], [a.x, base, a.y], [c.x, base, c.y], Z8, C.set(cok)); continue; }
         if (b.blok) { const f = scianaBloku(b.blok, c.x, c.y, a.x, a.y, e, b.parts); if (f.h > f.y0) fronty.set(f, [base, idBudynku(b)]); if (!f.wneka) quad('gladki', [c.x, low - 0.5, c.y], [a.x, low - 0.5, a.y], [a.x, base + ya, a.y], [c.x, base + yc, c.y], Z8, C.set(f.kolor)); continue; }
         const wl = naFront(a, c, base, b); if (wl) { if (wl.s !== 'parkB') quad('gladki', [c.x, low - 0.5, c.y], [a.x, low - 0.5, a.y], [a.x, base + ya, a.y], [c.x, base + yc, c.y], Z8, C.set(wl.kolor)); continue; }
         quad(key, [c.x, base + gf, c.y], [a.x, base + gf, a.y], [a.x, base + e, a.y], [c.x, base + e, c.y], [u0, v0, u1, v0, u1, v1, u0, v1], tint);
@@ -400,7 +402,7 @@ export function* buildTile(t, kit, { many, mat4, parked, clear, props }) {
       const p = pts[i], q = pts[(i + 1) % n], len = Math.hypot(q.x - p.x, q.y - p.y); if (len < 0.05) continue;
       if (b.skora) {
         for (const [sk, a, e, kolor] of pasySciany(b, q.x, q.y)) { // `a` i `e` liczone od lewego końca (q)
-          const x0 = q.x + (p.x - q.x) * a, z0 = q.y + (p.y - q.y) * a, x1 = q.x + (p.x - q.x) * e, z1 = q.y + (p.y - q.y) * e, [W, H, cok] = kolor ? [1, 1, kolor] : skoraDane(sk), pas = !kolor && /^miedz/.test(sk), s0 = pas ? 0 : (i % 4) * 0.25, u = pas ? Math.max(1, Math.round(len * (e - a) / W)) : len * (e - a) / W;
+          const x0 = q.x + (p.x - q.x) * a, z0 = q.y + (p.y - q.y) * a, x1 = q.x + (p.x - q.x) * e, z1 = q.y + (p.y - q.y) * e, [W, H, cok] = kolor ? [1, 1, kolor] : skoraDane(sk), pas = !kolor && /^miedz/.test(sk), m = kolor ? null : przesla(sk, len * (e - a)), s0 = pas || m ? 0 : (i % 4) * 0.25, u = m ? m[1] : pas ? Math.max(1, Math.round(len * (e - a) / W)) : len * (e - a) / W;
           quad(kolor ? sk : 'g_' + sk, [x0, base, z0], [x1, base, z1], [x1, h, z1], [x0, h, z0], [s0, 0, s0 + u, 0, s0 + u, b.h / H, s0, b.h / H], C.set(kolor ?? '#fff'));
           quad('gladki', [x0, low - 0.5, z0], [x1, low - 0.5, z1], [x1, base, z1], [x0, base, z0], Z8, C.set(cok));
         }
