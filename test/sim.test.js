@@ -89,11 +89,10 @@ test('drift: skręt z gazem i hamulcem ustawia auto bokiem i nie zatrzymuje go',
   let slip = 0; drive(w, { gas: true, brake: true, steer: 0.8 }, 0.4, q => { slip = Math.max(slip, q.slip); }); drive(w, { gas: true, steer: 0.8 }, 0.8, q => { slip = Math.max(slip, q.slip); });
   assert.ok(slip > 12, `poślizg ${slip}`); assert.ok(Math.hypot(c.vx, c.vz) > 28, `prędkość ${Math.hypot(c.vx, c.vz)}`);
 });
-test('dron wznosi się, zawisa i opada, a samolot utrzymuje się w powietrzu', async () => {
-  const { AUTA } = await import('../js/auta.js'), { launch } = await import('../js/sim.js');
-  let w = await solo(53.1219, 18.0002, AUTA.find(a => a.id === 'dron').spec), c = drive(w, { use: true }, 3); assert.ok(c.hop > 40, `wysokość ${c.hop}`);
+test('dron wznosi się, zawisa i opada', async () => {
+  const { AUTA } = await import('../js/auta.js');
+  const w = await solo(53.1219, 18.0002, AUTA.find(a => a.id === 'dron').spec), c = drive(w, { use: true }, 3); assert.ok(c.hop > 40, `wysokość ${c.hop}`);
   const y = c.y; drive(w, {}, 2); assert.ok(Math.abs(c.y - y) < 12); drive(w, { brake: true }, 8); assert.ok(!c.air, `nad ziemią ${c.hop}`);
-  w = await solo(53.1219, 18.0002, AUTA.find(a => a.id === 'samolot').spec); launch(w.cars[0]); c = drive(w, { gas: true, use: true }, 4); assert.ok(c.hop > 90 && c.speed > 90, `${c.hop} ${c.speed}`);
 });
 test('ulica: znajduje mimo literówki i braku polskich znaków', async () => {
   const { readFileSync } = await import('node:fs'), { findUlica, loadUlice } = await import('../js/teleport.js'); await loadUlice(async () => JSON.parse(readFileSync(new URL('../miasto/ulice.json', import.meta.url))));

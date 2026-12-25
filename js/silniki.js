@@ -27,7 +27,7 @@ export const BRZMIENIA = {
   dron: { typ: 'dron', ton: 205, jalowe: 3800, max: 8200, glos: 0.6 },
   serwo: { typ: 'prad', ton: 150, jalowe: 900, max: 7000, chrop: 1.6, glos: 0.6 },
 };
-const AUTO = { szybkie: 'v12', robot: 'turbo4', sport: 'bokser', muscle: 'v8', monster: 'potwor', pickup: 'v6', dostawczak: 'dostawczy', rc: 'zabawka', futuro: 'elektryk', bolid: 'f1', policja: 'turbo4', sedan: 'czworka', hatchback: 'trojka', suv: 'diesel', kombi: 'diesel', taxi: 'diesel', karetka: 'dostawczy', straz: 'ciezarowka', traktor: 'traktor', samolot: 'smiglo', dron: 'dron' };
+const AUTO = { szybkie: 'v12', robot: 'turbo4', sport: 'bokser', muscle: 'v8', monster: 'potwor', pickup: 'v6', dostawczak: 'dostawczy', rc: 'zabawka', futuro: 'elektryk', bolid: 'f1', policja: 'turbo4', sedan: 'czworka', hatchback: 'trojka', suv: 'diesel', kombi: 'diesel', taxi: 'diesel', karetka: 'dostawczy', straz: 'ciezarowka', traktor: 'traktor', dron: 'dron' };
 export const brzmienie = (auto, robot = false) => (robot ? 'serwo' : AUTO[auto] ?? 'czworka');
 /** Zapłony na sekundę przy podanych obrotach. */
 export const zaplony = (b, rpm) => rpm * b.cyl / 120;

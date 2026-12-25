@@ -28,7 +28,7 @@ import { createWspolny } from './wspolny.js';
 import { LISTA, OGLOS, createCzat, createLista, czysc, czytajId, kodSerwera, noweId } from './serwery.js';
 import { DL_NAZWY, makeCzat, makeSerwery, pytajONazwe } from './serwery-ui.js';
 import { MAX_GOSCI, createEkipa, czytajKod, nowyKod, spakuj } from './ekipa.js';
-import { POWERS, STEP, createCar, createWorld, cudzaMoc, lapOf, launch, moveTo, rank, step, zderz } from './sim.js';
+import { POWERS, STEP, createCar, createWorld, cudzaMoc, lapOf, moveTo, rank, step, zderz } from './sim.js';
 import { loadUnilever } from './unilever.js';
 import { findCel, findMiejsce, loadAdresy, loadUlice } from './teleport.js';
 import { makePanel, makeSzybkie, KAMERY } from './funkcje.js';
@@ -271,7 +271,7 @@ const dalej = (lista, id) => { const k = Object.keys(lista); return k[(k.indexOf
 const nextPogoda = () => ustawAure({ pogoda: dalej(POGODY, aura.pogoda) }, true), nextPora = () => ustawAure({ pora: dalej(PORY, aura.pora ?? TRACKS[trackIx].sky) }, true);
 
 function addRacer(car, player, slot, name) {
-  let kind = player ? auto(player.auto) : auto(['szybkie', 'sedan', 'hatchback', 'suv', 'kombi', 'rc'][slot % 6]); if (kind.fly && !sim.track.free) kind = auto('szybkie'); car.spec = kind.spec; car.mass = kind.mass; ubierz(car, player ? player.garaz : { ...DOMYSLNY, efekt: slot % 3 === 1 ? 5 : 0 }); if (sim.track.free) { car.skala = rozmiar(false); car.bieg = player ? player.bieg ??= NA_START : 2; } car.swiatla = player ? player.swiatla ??= MIJANIA : MIJANIA; if (player && sim.track.free) launch(car); const color = player?.color ?? COLORS[slot], model = makeCar(color, name, slot + 1, kind);
+  let kind = player ? auto(player.auto) : auto(['szybkie', 'sedan', 'hatchback', 'suv', 'kombi', 'rc'][slot % 6]); if (kind.fly && !sim.track.free) kind = auto('szybkie'); car.spec = kind.spec; car.mass = kind.mass; ubierz(car, player ? player.garaz : { ...DOMYSLNY, efekt: slot % 3 === 1 ? 5 : 0 }); if (sim.track.free) { car.skala = rozmiar(false); car.bieg = player ? player.bieg ??= NA_START : 2; } car.swiatla = player ? player.swiatla ??= MIJANIA : MIJANIA; const color = player?.color ?? COLORS[slot], model = makeCar(color, name, slot + 1, kind);
   model.beam.visible = false;  stage.scene.add(model.root); sim.cars.push(car);
   const r = { auto: kind.id, car, model, name, color, player, prev: { x: car.x, y: car.y, z: car.z, a: car.a } };
   if (player) { player.racer = r; player.input = {}; player.cam = null; player.nav = null; }
@@ -325,7 +325,7 @@ function sprzet(p, co) {
 /** Zmiana auta na następne albo na wskazane. W jeździe swobodnej działa od razu. */
 function swapCar(p, id = nextAuto(p.auto)) {
   if (sim.track.free || !playing()) p.auto = auto(id).id; const r = p.racer; if (p.keys === 0 || p.touch) document.querySelector(`[name=auto][value="${p.auto}"]`).checked = true;
-  if (r && sim.track.free && playing()) { const was = r.car.spec?.fly; remodel(r); if (r.car.spec?.fly === 'samolot' && was !== 'samolot') { const y = r.car.y; launch(r.car); r.car.y = Math.max(r.car.y, y); } if (p.cam) p.cam.back = 14; say(p, r.car.spec?.fly ? 'Gaz: do przodu, moc: w górę, hamulec: w dół' : auto(p.auto).name, r.car.spec?.fly ? 5 : 1.5); }
+  if (r && sim.track.free && playing()) { remodel(r); if (p.cam) p.cam.back = 14; say(p, r.car.spec?.fly ? 'Gaz: do przodu, moc: w górę, hamulec: w dół' : auto(p.auto).name, r.car.spec?.fly ? 5 : 1.5); }
 }
 const demo = () => { setGrid([], 5, Infinity); audio.deszcz(false); };
 
@@ -667,7 +667,7 @@ function chase(p, pos, dt) {
     k.fov += (72 - k.fov) * alpha(5, dt); k.cam.fov = k.fov; k.cam.up.set(0, 1, 0).applyQuaternion(m.quaternion); V.set(10, -1.1, c.steer * 0.9).applyQuaternion(m.quaternion).add(k.cam.position); k.cam.lookAt(V); k.back = 9; p.racer.model.kokpit(c, clock, p.nav?.wsk ? `${metry(p.nav.wsk.za)}: ${p.nav.wsk.tekst}` : c.street); return k.cam;
   }
   if (k.cam.near !== 0.4) { k.cam.near = 0.4; k.cam.up.set(0, 1, 0); }
-  k.back += (CD * (c.wings ? 11 * K + v * 0.02 : fly ? (fly === 'samolot' ? 14 : 8.5) + v * 0.02 : c.robot ? 23 + v * 0.05 : phase === 'count' ? 6.6 * K + countdown * 1.6 : 7.4 * K + v * 0.018 + (c.boost > 0 ? 1.4 : 0) + Math.min(5, (c.hop ?? 0) * 0.35)) - k.back) * alpha(4, dt);
+  k.back += (CD * (c.wings ? 11 * K + v * 0.02 : fly ? 8.5 + v * 0.02 : c.robot ? 23 + v * 0.05 : phase === 'count' ? 6.6 * K + countdown * 1.6 : 7.4 * K + v * 0.018 + (c.boost > 0 ? 1.4 : 0) + Math.min(5, (c.hop ?? 0) * 0.35)) - k.back) * alpha(4, dt);
   k.fov += (62 + Math.min(1, v / 80) * 16 + (c.boost > 0 ? 9 : 0) - k.fov) * alpha(5, dt);
   k.shake = Math.max(0, k.shake - dt * 2.2);
   const dol = sim.track.free && podZiemia(pos.x, pos.z, pos.y); if (dol) for (let d = 1; d < k.back; d += 0.6) { const X = pos.x - Math.cos(k.a) * (d + 0.7), Z = pos.z - Math.sin(k.a) * (d + 0.7); if (!wolne(X, Z, pos.y, pos.x, pos.z)) { k.back = Math.max(2.2, d); break; } } // w przejściu kamera zostaje między ścianami
@@ -675,8 +675,8 @@ function chase(p, pos, dt) {
   if (sim.traffic && !dol) for (let d = 3; d < k.back + 1; d += 1.2) if (sim.traffic.contact(pos.x - Math.cos(k.a) * d, pos.y + 1, pos.z - Math.sin(k.a) * d, 0.8)) { k.back = Math.max(3, d - 1); break; } // ani w auto stojące z tyłu
   const s = k.shake * k.shake * 0.7, j = () => (Math.random() - 0.5) * s;
   const x = pos.x - Math.cos(k.a) * k.back, z = pos.z - Math.sin(k.a) * k.back;
-  k.cam.position.set(x + j(), Math.max(k.y + (fly === 'samolot' ? 4.6 : dol ? 3 : c.robot ? 13.5 : 3.1 * K), dol && wSrodku(x, z) ? -1e9 : (dol ? grunt(x, z, k.y) : sim.track.free ? dno(x, z, k.y) ?? (mokro && dno(pos.x, pos.z, k.y) !== null && height(x, z) > k.y + 5 ? k.y : stage.world.terrain(x, z)) : stage.world.terrain(x, z)) + 2.3) + j(), z + j()); wodnaKamera(k, pos, c, x, z); if (dol && naParkingu(pos.x, pos.z, pos.y)) k.cam.position.y = Math.min(k.cam.position.y, grunt(x, z, k.y) + 6.6);
-  k.cam.fov = k.fov; k.cam.lookAt(pos.x + Math.cos(k.a) * 6, k.y + (fly === 'samolot' ? 2.4 : c.robot ? 9.5 : 1.3 * K) + k.tilt, pos.z + Math.sin(k.a) * 6);
+  k.cam.position.set(x + j(), Math.max(k.y + (dol ? 3 : c.robot ? 13.5 : 3.1 * K), dol && wSrodku(x, z) ? -1e9 : (dol ? grunt(x, z, k.y) : sim.track.free ? dno(x, z, k.y) ?? (mokro && dno(pos.x, pos.z, k.y) !== null && height(x, z) > k.y + 5 ? k.y : stage.world.terrain(x, z)) : stage.world.terrain(x, z)) + 2.3) + j(), z + j()); wodnaKamera(k, pos, c, x, z); if (dol && naParkingu(pos.x, pos.z, pos.y)) k.cam.position.y = Math.min(k.cam.position.y, grunt(x, z, k.y) + 6.6);
+  k.cam.fov = k.fov; k.cam.lookAt(pos.x + Math.cos(k.a) * 6, k.y + (c.robot ? 9.5 : 1.3 * K) + k.tilt, pos.z + Math.sin(k.a) * 6);
   return k.cam;
 }
 

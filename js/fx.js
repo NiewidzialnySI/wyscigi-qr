@@ -2,7 +2,7 @@
 import { lampy } from './swiatla.js';
 import * as THREE from 'three';
 import { auto as autoOf } from './auta.js';
-import { carMaterial, nadwozie, wholeCar, lampyNadwozia } from './nadwozia.js';
+import { carMaterial, nadwozie, samaKabina, wholeCar, lampyNadwozia } from './nadwozia.js';
 import { dentBody, model } from './graty.js';
 import { latacz, wing } from './lataj.js';
 import { makeRobot } from './robot.js';
@@ -90,24 +90,24 @@ export function makeCar(color, name, number, auto = autoOf('rc')) {
   // Wybrany model zamiast auta RC: szczegółowy (Eric Chadwick / DGG, CC BY 4.0) albo z Kenney Car Kit (CC0)
   // Odblask słońca na lakierze ma błyszczeć, a nie zalewać pół auta poświatą
   const calm = m => { if (m.userData.calm) return; m.userData.calm = true; m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'if (dot(totalEmissiveRadiance, vec3(1.)) < .01) outgoingLight = min(outgoingLight, vec3(1.3));\n #include <opaque_fragment>'); }; m.customProgramCacheKey = () => 'lakier'; m.needsUpdate = true; };
-  let rims = null, gone = false, lakier = null, ster = null, bryla = null, zegar = null, czesci = null; const own = [], skrzydla = [], oko = new THREE.Object3D(); oko.position.set(auto.fly === 'samolot' ? 3 : 0.5, auto.fly ? 1.1 : 1.8, 0); body.add(oko);
+  let rims = null, gone = false, lakier = null, ster = null, bryla = null, zegar = null, czesci = null; const own = [], skrzydla = [], oko = new THREE.Object3D(); oko.position.set(0.5, auto.fly ? 1.1 : 1.8, 0); body.add(oko);
   if (auto.body) { // zwykłe auto z miasta w skali gracza, w jego kolorze
     [...body.children, ...wheels.map(w => w.st)].forEach(o => { if (!flames.includes(o)) o.visible = false; }); const N = nadwozie(auto.body), k = 0.42, M = auto.monster ? 0.62 : 0, m = bryla = new THREE.Group(), white = auto.id === 'policja' || auto.id === 'karetka';
     const bar = auto.id === 'policja' ? '#c9ced4' : auto.id === 'karetka' ? '#f2f2ee' : color, S = N.spec, Q = drzwi(auto.body, wholeCar(auto.body, false, false), S), W = wnetrze(auto.body, S, white ? '#3a5f9a' : color), okna = carMaterial(bar, 'same'), srodek = matWnetrza();
-    lakier = carMaterial(bar, 'bez'); mesh(Q.reszta, lakier, m); mesh(Q.reszta, okna, m, false).renderOrder = 3; mesh(W.calosc, srodek, m, false); m.scale.setScalar(k); m.position.y = -0.05 + M; body.add(m);
+    lakier = carMaterial(bar, 'bez'); mesh(Q.reszta, lakier, m); mesh(samaKabina(Q.reszta), okna, m, false).renderOrder = 3; mesh(W.calosc, srodek, m, false); m.scale.setScalar(k); m.position.y = -0.05 + M; body.add(m);
     { const c = document.createElement('canvas'); c.width = 512; c.height = 176; const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; const q = mesh(new THREE.PlaneGeometry(0.72, 0.2475), new THREE.MeshBasicMaterial({ map, toneMapped: false }), m, false); q.position.set(...W.zegary); q.rotation.set(0, -Math.PI / 2, 0); q.rotateX(-0.2); zegar = { g: c.getContext('2d'), map, at: 0 }; }
     ster = new THREE.Group(); ster.position.set(...W.os); ster.rotation.z = -0.38; mesh(W.kierownica, srodek, ster, false); m.add(ster); oko.position.set(...W.oczy); m.add(oko);
-    Q.skrzydla.forEach((g, i) => { const e = i ? 1 : -1, h = new THREE.Group(); h.position.set(Q.zawias[0], 0, e * Q.zawias[1]); m.add(h); mesh(g, lakier, h); mesh(g, okna, h, false).renderOrder = 3; const b = mesh(W.boczek, srodek, h, false); b.position.z = -e * 0.1; b.scale.z = -e; skrzydla.push(q => { h.rotation.y = e * q * 1.1; }); });
+    Q.skrzydla.forEach((g, i) => { const e = i ? 1 : -1, h = new THREE.Group(); h.position.set(Q.zawias[0], 0, e * Q.zawias[1]); m.add(h); mesh(g, lakier, h); mesh(samaKabina(g), okna, h, false).renderOrder = 3; const b = mesh(W.boczek, srodek, h, false); b.position.z = -e * 0.1; b.scale.z = -e; skrzydla.push(q => { h.rotation.y = e * q * 1.1; }); });
     const put = (w, h, d, x, y, z, mat) => mesh(box(w, h, d, x, y, z), mat, m, false), top = Math.max(...S.roof.map(p => p[1])) + 0.13;
     if (auto.id === 'taxi') put(0.5, 0.34, 1.2, -0.7, top + 0.1, 0, std({ color: '#ffd23c', emissive: '#c98a10', emissiveIntensity: 0.8 }));
     if (white) { const blue = std({ color: '#1540d8', emissive: '#1238ff', emissiveIntensity: 2 }); put(0.42, 0.24, 2.3, auto.id === 'policja' ? -0.4 : 1.2, top + 0.05, 0, blue); const band = std({ color: auto.id === 'policja' ? '#1a3f9c' : '#d8261c' }); for (const s of [1, -1]) put(S.doors[1] + S.len * 0.46, 0.26, 0.03, (S.doors[1] - S.len * 0.46) / 2, 1.5, s * (S.w + 0.01), band); put(0.7, 0.03, 0.7, -1.6, top, 0, std({ color })); } // kwadrat na dachu ma kolor gracza
-    rims = []; N.wheels.forEach(([x, y, z], i) => { const st = new THREE.Group(), sp = new THREE.Group(); const D = M ? 1.75 : 1; st.position.set(x * k, y * k * D, z * k * (M ? 1.24 : 1)); st.scale.set(k * D, k * D, k * D * (M ? 1.35 : 1)); st.add(sp); root.add(st); mesh(N.tyre, rubber, sp); mesh(N.hub, metal, sp, false); mesh(N.disc, metal, st, false); own.push({ st, sp, front: x > 0, r: S.r * k * D, y: y * k * D, i }); });
+    rims = []; N.wheels.forEach(([x, y, z], i) => { const st = new THREE.Group(), sp = new THREE.Group(); const D = M ? 1.75 : 1; st.position.set(x * k, y * k * D, z * k * (M ? 1.24 : 1)); st.scale.set(k * D, k * D, k * D * (M ? 1.35 : 1)); st.add(sp); root.add(st); mesh(N.tyre, rubber, sp); mesh(N.hub, metal, sp, false); mesh(N.disc, metal, st, false); mesh(N.zacisk, caliper, st, false); own.push({ st, sp, front: x > 0, r: S.r * k * D, y: y * k * D, i }); });
     if (M) for (const x of S.wheels) { mesh(new THREE.CylinderGeometry(0.07, 0.07, S.w * 2 * k * 1.1, 8).rotateX(Math.PI / 2).translate(x * k, S.r * k * 1.75, 0), metal, root, false); for (const e of [-1, 1]) mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.8, 8).rotateX(e * 0.25).translate(x * k, 0.9, e * 0.5), caliper, root, false); }
     if (auto.robot) czesci = potnij(auto.body).map(P => { const o = mesh(P.geo, lakier.clone ? (P.mat = null, carMaterial(bar)) : lakier); o.visible = false; o.matrixAutoUpdate = false; root.add(o); return { ...P, o }; });
   }
   const robot = auto.robot ? makeRobot(color) : null; if (robot) { body.add(robot.g); robot.g.visible = false; }
   const oczyLaser = [-1, 1].map(() => { if (!robot) return null; const q = mesh(new THREE.CylinderGeometry(1, 1, 1, 8, 1, true).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(7, 0.5, 0.35), transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }), root, false); mesh(new THREE.CylinderGeometry(0.35, 0.35, 1, 6, 1, true).translate(0, 0.5, 0), rdzen, q, false); q.visible = false; return q; });
-  const air = auto.fly ? latacz(auto.fly, color) : null;
+  const air = auto.fly ? latacz(color) : null;
   if (air) { [...body.children, ...wheels.map(w => w.st)].forEach(o => { o.visible = false; }); body.add(air.g); }
   if (auto.file) {
     const big = auto.file === 'concept', old = [...body.children, ...wheels.map(w => w.st)].filter(o => !flames.includes(o) && (big || o !== ant)); old.forEach(o => { o.visible = false; });
@@ -164,7 +164,7 @@ export function makeCar(color, name, number, auto = autoOf('rc')) {
     const key = body.children.filter(o => o.visible).length + '|' + (rims?.length ?? 0); if (key === fitted) return; fitted = key; root.updateMatrixWorld(true); amber.forEach(g => g.clear()); for (const g of [przodG, tylG, cofG, oprawy]) g.clear();
     const inv = root.matrixWorld.clone().invert(), blyszcz = (g, m, x, y, z, r) => { const s = new THREE.Sprite(m); s.position.set(x, y, z); s.scale.setScalar(r); s.userData.r = r; g.add(s); };
     if (lakier) { // zwykłe auto: klosze są na obrazku nadwozia, tu tylko poświata przy każdym z nich
-      const L = lampyNadwozia(auto.body), k = 0.42, M = auto.monster ? 0.62 : 0; for (const e of [-1, 1]) { const A = amber[e > 0 ? 1 : 0], P = ([x, y, z], g, m, r) => blyszcz(g, m, x * k + Math.sign(x) * 0.03, y * k + M, e * (z * k + 0.01), r); P(L.przod, przodG, swiat.przod, 0.5); P(L.tyl, tylG, swiat.tyl, 0.34); P(L.cof, cofG, swiat.cof, 0.3); P(L.migP, A, flara, 0.3); P(L.migT, A, flara, 0.34); } return;
+      const L = lampyNadwozia(auto.body), k = 0.42, M = auto.monster ? 0.62 : 0; for (const e of [-1, 1]) { const A = amber[e > 0 ? 1 : 0], P = ([x, y, z], g, m, r) => blyszcz(g, m, x * k + Math.sign(x) * 0.03, y * k + M, e * (z * k + 0.01), r); P(L.przod, przodG, swiat.przod, L.blask ?? 0.5); P(L.tyl, tylG, swiat.tyl, 0.34); P(L.cof, cofG, swiat.cof, 0.3); P(L.migP, A, flara, 0.3); P(L.migT, A, flara, 0.34); } return;
     }
     if (lampyPliku) { // lampy z modelu
       const box = o => { const b = new THREE.Box3(), c = new THREE.Box3(); o.traverse(w => { if (w.isMesh) { w.geometry.boundingBox ?? w.geometry.computeBoundingBox(); b.union(c.copy(w.geometry.boundingBox).applyMatrix4(inv.clone().multiply(w.matrixWorld))); } }); return b; }, p = box(lampyPliku.przod), t = box(lampyPliku.tyl);

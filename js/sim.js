@@ -142,19 +142,15 @@ function stepShots(w, dt) {
   w.shots = w.shots.filter(o => o.life > 0);
 }
 
-/** Samolot zaczyna w powietrzu, bo z wąskiej ulicy trudno wystartować. */
-export function launch(c) {
-  if (c.spec?.fly !== 'samolot') return; c.y = height(c.x, c.z) + 75; c.vx = Math.cos(c.a) * 95; c.vz = Math.sin(c.a) * 95; c.vy = 0; c.nose = 0; c.speed = 95; c.air = true; c.hop = 75; c.safe = 2;
-}
 /** Przenosi auto w inne miejsce miasta. */
 export function moveTo(c, p) {
   Object.assign(c, { x: p.x, z: p.z, y: height(p.x, p.z), a: p.a, vx: 0, vy: 0, vz: 0, yaw: 0, speed: 0, slip: 0, hop: 0, air: false, wings: false, airTime: 0, nose: 0, pitch: 0, roll: 0, drift: 0, fuse: 0, spin: 0, boost: 0, stuck: 0, safe: 2, homeWait: 2, nad: false, naDachu: false, woda: 0 });
-  c.home = [{ x: p.x, y: c.y, z: p.z, a: p.a }, { x: p.x, y: c.y, z: p.z, a: p.a }]; launch(c);
+  c.home = [{ x: p.x, y: c.y, z: p.z, a: p.a }, { x: p.x, y: c.y, z: p.z, a: p.a }];
 }
 function respawn(w, c) {
   const s = c.progress + 2, p = w.track.free ? c.home[0] : pointAt(w.track, s, 0);
   Object.assign(c, { x: p.x, y: Math.max(p.y ?? -1e9, height(p.x, p.z)), hop: 0, z: p.z, a: p.a, vx: 0, vy: 0, vz: 0, yaw: 0, speed: 0, slip: 0, air: false, wings: false, airTime: 0, lat: 0, nose: 0, pitch: 0, drift: 0, fuse: 0, safe: 2, spin: 0, boost: 0, stuck: 0, homeWait: 2, nad: false, naDachu: false, woda: 0 });
-  if (!w.track.free) c.progress = c.best = s; else launch(c);
+  if (!w.track.free) c.progress = c.best = s;
   emit(w, 'respawn', c);
 }
 
@@ -181,28 +177,21 @@ export function blast(w, x, y, z, but = null) {
 }
 /** Ląd albo tafla wody. */
 const poziom = (x, z) => inWater(x, z) ? lustro(x, z) : height(x, z);
-/** Lot samolotu i drona. Gaz: do przodu, moc: w górę, hamulec: w dół. */
+/** Lot drona. Gaz: do przodu, moc: w górę, hamulec: w dół. */
 function stepFly(w, c, input, dt) {
   const height = poziom; c.woda = 0; // nad rzeką leci się aż do tafli
-  c.wings = false; const S = c.spec, plane = S.fly === 'samolot', gas = !!input.gas, up = !!input.use, down = !!input.brake, steer = clamp(+input.steer || 0, -1, 1); c.safe = Math.max(0, c.safe - dt); c.spin = 0; c.boost = 0; c.drift = 0; c.fuse = 0; c.power = null; c.usePrev = up; c.gas = gas || c.air;
+  c.wings = false; const S = c.spec, gas = !!input.gas, up = !!input.use, down = !!input.brake, steer = clamp(+input.steer || 0, -1, 1); c.safe = Math.max(0, c.safe - dt); c.spin = 0; c.boost = 0; c.drift = 0; c.fuse = 0; c.power = null; c.usePrev = up; c.gas = gas || c.air;
   c.steer += clamp(steer - c.steer, -5 * dt, 5 * dt); const soil = height(c.x, c.z), top = roof(c.x, c.z), deck = bridge(c.x, c.z, c.y)?.y ?? -1e9, land = Math.max(soil, deck, top !== null && c.y > top - 2.5 ? top : -1e9);
   const low = c.y - land < 0.3; let u = c.vx * Math.cos(c.a) + c.vz * Math.sin(c.a), s = -c.vx * Math.sin(c.a) + c.vz * Math.cos(c.a);
-  if (plane) {
-    const want = gas ? S.v : low ? 0 : 88; u += clamp(want - u, -(low ? (down ? 40 : 9) : 14) * dt, S.a * dt); s *= Math.max(0, 1 - 5 * dt);
-    const lift = u > 46, nose = !lift ? (low ? 0 : -0.5) : up || (low && u > 78 && !down) ? 0.55 : down ? (low ? 0 : -0.5) : 0; c.nose = (c.nose ?? 0) + (nose - (c.nose ?? 0)) * Math.min(1, dt * (lift ? 2.4 : 0.9));
-    c.yaw = c.steer * (low ? Math.min(1.2, Math.abs(u) * 0.05) : 0.95); c.vy = u * Math.sin(c.nose); if (c.y - soil > 420) c.vy = Math.min(c.vy, 0);
-    c.pitch = c.nose; c.roll += ((low ? 0 : c.steer * 0.95) - c.roll) * Math.min(1, dt * 4);
-  } else {
-    const back = down && low; u += clamp((gas ? S.v : back ? -14 : 0) - u, -34 * dt, 44 * dt); s *= Math.max(0, 1 - 2.4 * dt); c.vy += clamp((up ? 24 : down && !low ? -20 : 0) - c.vy, -52 * dt, 52 * dt); if (c.y - soil > 300) c.vy = Math.min(c.vy, 0); c.yaw = c.steer * 2.3;
-    c.pitch += ((low ? 0 : -clamp(u * 0.006, -0.2, 0.36)) - c.pitch) * Math.min(1, dt * 6); c.roll += ((low ? 0 : c.steer * 0.38) - c.roll) * Math.min(1, dt * 6);
-  }
-  const vx = u * Math.cos(c.a) - s * Math.sin(c.a), vz = u * Math.sin(c.a) + s * Math.cos(c.a); c.a = wrap(c.a + c.yaw * dt); if (plane) { const k = Math.hypot(vx, vz) * Math.sign(u || 1); c.vx = Math.cos(c.a) * k; c.vz = Math.sin(c.a) * k; } else { c.vx = vx; c.vz = vz; }
-  c.x += c.vx * dt; c.z += c.vz * dt; c.y += c.vy * dt; const crash = v => { blast(w, c.x, c.y, c.z, c); if (v > 0) respawn(w, c); };
+  const back = down && low; u += clamp((gas ? S.v : back ? -14 : 0) - u, -34 * dt, 44 * dt); s *= Math.max(0, 1 - 2.4 * dt); c.vy += clamp((up ? 24 : down && !low ? -20 : 0) - c.vy, -52 * dt, 52 * dt); if (c.y - soil > 300) c.vy = Math.min(c.vy, 0); c.yaw = c.steer * 2.3;
+  c.pitch += ((low ? 0 : -clamp(u * 0.006, -0.2, 0.36)) - c.pitch) * Math.min(1, dt * 6); c.roll += ((low ? 0 : c.steer * 0.38) - c.roll) * Math.min(1, dt * 6);
+  const vx = u * Math.cos(c.a) - s * Math.sin(c.a), vz = u * Math.sin(c.a) + s * Math.cos(c.a); c.a = wrap(c.a + c.yaw * dt); c.vx = vx; c.vz = vz;
+  c.x += c.vx * dt; c.z += c.vz * dt; c.y += c.vy * dt;
   const floor = Math.max(height(c.x, c.z), deck, top !== null && land === top ? roof(c.x, c.z) ?? -1e9 : -1e9);
-  if (c.y <= floor) { const hard = -c.vy; c.y = floor; if (plane && hard > 30) { crash(1); return; } if (hard > 9) emit(w, 'land', c, { power: hard }); c.vy = 0; if (plane && c.nose < 0) c.nose = 0; }
-  const hop = c.y - Math.max(height(c.x, c.z), deck), R = plane ? 2 : 1.4;
-  for (let k = 0; k < 2; k++) { const q = touch(c.x, c.z, R, hop); if (!q || (top !== null && c.y >= top - 0.5)) break; if (q.o.kind && smash(w, q.o, c)) continue; const vn = c.vx * q.nx + c.vz * q.nz; c.x += q.nx * q.deep; c.z += q.nz * q.deep; if (plane && vn < -34) { crash(1); return; } bounce(w, c, q.nx, q.nz); }
-  if (hop < 3) { const q = w.traffic?.contact(c.x, c.y, c.z, R); if (q) { c.x += q.nx * q.deep; c.z += q.nz * q.deep; const vn = (c.vx - q.car.vx) * q.nx + (c.vz - q.car.vz) * q.nz; if (vn < -8) w.traffic.shove(q.car, c.x, c.z, -q.nx * -vn, -q.nz * -vn); if (plane && vn < -34) { crash(1); return; } bounce(w, c, q.nx, q.nz); } }
+  if (c.y <= floor) { const hard = -c.vy; c.y = floor; if (hard > 9) emit(w, 'land', c, { power: hard }); c.vy = 0; }
+  const hop = c.y - Math.max(height(c.x, c.z), deck), R = 1.4;
+  for (let k = 0; k < 2; k++) { const q = touch(c.x, c.z, R, hop); if (!q || (top !== null && c.y >= top - 0.5)) break; if (q.o.kind && smash(w, q.o, c)) continue; c.x += q.nx * q.deep; c.z += q.nz * q.deep; bounce(w, c, q.nx, q.nz); }
+  if (hop < 3) { const q = w.traffic?.contact(c.x, c.y, c.z, R); if (q) { c.x += q.nx * q.deep; c.z += q.nz * q.deep; const vn = (c.vx - q.car.vx) * q.nx + (c.vz - q.car.vz) * q.nz; if (vn < -8) w.traffic.shove(q.car, c.x, c.z, -q.nx * -vn, -q.nz * -vn); bounce(w, c, q.nx, q.nz); } }
   if (hop < 0.4 && deck < -1e8 && inWater(c.x, c.z)) { emit(w, 'fall', c); respawn(w, c); return; } if (outside(c.x, c.z)) { respawn(w, c); return; }
   c.air = c.y - floor > 0.3; c.hop = hop; c.deck = false; c.jolt = 0; c.gap = 0; c.airTime = 0; c.speed = c.vx * Math.cos(c.a) + c.vz * Math.sin(c.a); c.slip = 0;
   if ((c.homeWait -= dt) <= 0 && !touch(c.x, c.z, 5) && !inWater(c.x, c.z)) { c.homeWait = 1.5; c.home = [c.home[1], { x: c.x, y: height(c.x, c.z), z: c.z, a: c.a }]; }

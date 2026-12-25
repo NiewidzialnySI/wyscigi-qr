@@ -20,7 +20,6 @@ export const AUTA = [
   { id: 'karetka', name: 'Karetka', kmh: 130, body: 'van', spec: s(130, 28, 44), mass: 1.8 },
   { id: 'straz', name: 'Straż', kmh: 110, file: 'firetruck', spec: s(110, 24, 40), mass: 3 },
   { id: 'traktor', name: 'Traktor', kmh: 60, file: 'tractor', spec: s(60, 20, 40), mass: 2.6 },
-  { id: 'samolot', name: 'Samolot', kmh: 300, fly: 'samolot', spec: { ...s(300, 40), fly: 'samolot' } },
   { id: 'dron', name: 'Dron', kmh: 110, fly: 'dron', spec: { ...s(110, 50), fly: 'dron' }, mass: 0.5 },
 ];
 /** Osiągi na nogach: biegnie do 80 km/h, za to skręca prawie w miejscu. */
