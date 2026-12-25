@@ -1,5 +1,7 @@
 // Renderer: podzielony ekran do jednego bufora, potem wspólny bloom i korekcja barw.
 import { TELEFON } from './telefon.js';
+import { START, makeOstrosc } from './ostrosc.js';
+import { TYLKO_CIEN } from './scal.js';
 import * as THREE from 'three';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
@@ -32,15 +34,15 @@ export function createView(canvas) {
   const forgetShadows = () => { for (const k of kept) { k?.map?.depthTexture?.dispose(); k?.map?.dispose(); } kept.length = 0; };
   const copyDepth = (from, to) => { const fb = t => renderer.properties.get(t).__webglFramebuffer, S = renderer.state; S.bindFramebuffer(gl.READ_FRAMEBUFFER, fb(from)); S.bindFramebuffer(gl.DRAW_FRAMEBUFFER, fb(to)); gl.blitFramebuffer(0, 0, from.width, from.height, 0, 0, to.width, to.height, gl.DEPTH_BUFFER_BIT, gl.NEAREST); S.bindFramebuffer(gl.READ_FRAMEBUFFER, null); S.bindFramebuffer(gl.FRAMEBUFFER, fb(to)); };
   let eye = 0, frame = 0;
-  // Kawałki miasta w całości poza kadrem odpadają od razu, bez sprawdzania setek ich części
-  const stozek = new THREE.Frustum(), macierz = new THREE.Matrix4(), widac = (scene, cam) => { stozek.setFromProjectionMatrix(macierz.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); for (const o of scene.userData.kafle ?? []) o.visible = stozek.intersectsBox(o.userData.pudlo); };
+  // Kawałki miasta w całości poza kadrem odpadają od razu, bez sprawdzania setek ich części; na telefonie także te, które całkiem zakrywa mgła
+  const stozek = new THREE.Frustum(), macierz = new THREE.Matrix4(), widac = (scene, cam) => { stozek.setFromProjectionMatrix(macierz.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const mgla = TELEFON && scene.fog ? scene.fog.far : 1e9; for (const o of scene.userData.kafle ?? []) o.visible = stozek.intersectsBox(o.userData.pudlo) && o.userData.pudlo.distanceToPoint(cam.position) < mgla; };
   renderer.shadowMap.render = (lights, scene, cam) => {
     const sun = lights.find(l => l.userData.miejsce !== undefined); if (!sun || !renderer.shadowMap.needsUpdate) return draw(lights, scene, cam);
     if (owner !== sun) { forgetShadows(); owner = sun; }
     const miasto = scene.userData.kafle ?? [], byly = miasto.map(o => o.visible), kafle = v => miasto.forEach((o, i) => { o.visible = v ?? byly[i]; }); // zapamiętany cień potrzebuje całej okolicy, bieżący tylko rzeczy ruchomych
     const sh = sun.shadow, live = sh.map, k = kept[eye] ??= { map: null, key: '', at: 0 }, key = `${sun.userData.miejsce}|${sun.userData.zmiana}`, mask = cam.layers.mask;
     if (k.key !== key || frame - k.at > 90 + eye * 7) { sh.map = k.map; cam.layers.mask = 2; kafle(true); draw(lights, scene, cam); k.map = sh.map; k.key = key; k.at = frame; renderer.shadowMap.needsUpdate = true; }
-    sh.map = live; cam.layers.mask = 1; kafle(false); const clear = renderer.clear; renderer.clear = () => copyDepth(k.map, sh.map);
+    sh.map = live; cam.layers.mask = 1 | 1 << TYLKO_CIEN; kafle(false); const clear = renderer.clear; renderer.clear = () => copyDepth(k.map, sh.map);
     try { draw(lights, scene, cam); } finally { renderer.clear = clear; cam.layers.mask = mask; kafle(); }
   };
   // Cienie w zakamarkach (SSAO) w połowie rozdzielczości: pod autami, przy ścianach, we wnękach
@@ -86,7 +88,8 @@ export function createView(canvas) {
         vec2 v=vec2(-((a+b)-(c+d)),(a+c)-(b+d)); v=clamp(v/(min(abs(v.x),abs(v.y))+max((a+b+c+d)*.03125,.0078)),-8.,8.)*px;
         vec3 p=.5*(texture2D(map,u-v/6.).rgb+texture2D(map,u+v/6.).rgb), q=p*.5+.25*(texture2D(map,u-v*.5).rgb+texture2D(map,u+v*.5).rgb); float l=L(q); gl_FragColor=vec4(l<lo||l>hi?p:q,1.); }`,
   }));
-  let W = 0, H = 0, scale = TELEFON ? 0.85 : 1, rest = 240, rose = false, slow = 0, fast = 0, useBloom = !TELEFON, useAo = !TELEFON, useFxaa = true;
+  const ostrosc = makeOstrosc();
+  let W = 0, H = 0, scale = TELEFON ? START : 1, rest = 240, rose = false, slow = 0, fast = 0, useBloom = !TELEFON, useAo = !TELEFON, useFxaa = true;
   // Słabsza karta graficzna liczy najwyżej ok. 1,7 mln pikseli, a obraz jest potem wyostrzany do rozmiaru ekranu
   function size() { const ceiling = Math.min(devicePixelRatio || 1, 1.5, light ? Math.max(0.75, Math.sqrt(1.7e6 / Math.max(1, canvas.clientWidth * canvas.clientHeight))) : 9);
     const w = Math.max(2, Math.round(canvas.clientWidth * ceiling * scale)), h = Math.max(2, Math.round(canvas.clientHeight * ceiling * scale));
@@ -97,15 +100,12 @@ export function createView(canvas) {
     /** Przygotowuje materiały jeszcze na ekranie ładowania, żeby nic nie zacinało się przy pierwszym pokazaniu. */
     async warm(scene) { const cam = new THREE.PerspectiveCamera(); cam.layers.enable(1); const was = renderer.getRenderTarget(); renderer.setRenderTarget(rt); let p; try { p = renderer.compileAsync(scene, cam); } finally { renderer.setRenderTarget(was); } await Promise.race([p, new Promise(r => setTimeout(r, 5000))]); },
     /** Ręczne przełączniki do porównań obrazu. */
-    set: o => { if ('ao' in o) useAo = o.ao; if ('scale' in o) scale = o.scale; if ('fxaa' in o) useFxaa = o.fxaa; },
+    set: o => { if ('ao' in o) useAo = o.ao; if ('scale' in o) ostrosc.ustaw(scale = o.scale); if ('fxaa' in o) useFxaa = o.fxaa; },
     info: () => ({ W, H, scale, useBloom, useAo, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }),
     /** Dopasowuje rozdzielczość do sprzętu, żeby gra pozostała płynna. */
     adapt(ms, busy = false) {
+      if (TELEFON) { scale = ostrosc.klatka(ms); return; } // telefon: liczy się tylko rozdzielczość, wystarcza płynne 30 klatek
       if (busy && ms > 70) return; // doczytywanie miasta to chwilowe przycięcie, nie powód do obniżania jakości
-      if (TELEFON) { // telefon: liczy się tylko rozdzielczość, wystarcza płynne 30 klatek
-        if (ms > 36) { slow++; fast = 0; } else { slow = Math.max(0, slow - 0.5); fast = ms < 20 ? fast + 1 : 0; }
-        if (slow > 30) { slow = 0; scale = Math.max(0.45, scale - 0.1); rest = Math.min(7200, rest * 2); } if (fast > rest && scale < 1) { fast = 0; scale = Math.min(1, scale + 0.06); } return;
-      }
       if (ms > 24) { slow++; fast = 0; } else { slow = Math.max(0, slow - 0.5); fast = ms < 17.5 ? fast + 1 : 0; }
       if (slow > 40) { slow = 0; rest = rose ? Math.min(7200, rest * 3) : rest; rose = false; if (scale > 0.7) scale -= 0.12; else if (useAo) useAo = false; else if (scale > 0.55) scale -= 0.12; else useBloom = false; }
       if (fast > rest) { fast = 0; if (!useBloom) useBloom = rose = true; else if (!useAo && scale > 0.65) useAo = rose = true; else if (scale < 0.95) { scale += 0.06; rose = true; } }

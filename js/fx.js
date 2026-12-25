@@ -6,6 +6,7 @@ import { carMaterial, nadwozie, samaKabina, wholeCar, lampyNadwozia, naklejka, o
 import { FARBY, specjalny } from './specjalne.js';
 import { bryla as plaska } from './wzory.js';
 import { dentBody, model } from './graty.js';
+import { scal } from './scal.js';
 import { latacz, wing } from './lataj.js';
 import { makePiesc, makeRobot } from './robot.js';
 import { drzwi, matWnetrza, wnetrze, wytnij } from './wnetrze.js';
@@ -83,6 +84,8 @@ function oznakuj(id, { S, top, m, color, zawiasy, mruga }) {
 const KLOSZE = {
   rc: [['pl', 0.73, 0.56, 0.11], ['pm', 0.6, 0.72, 0.045], ['tl', 0.8, 0.5, 0.08], ['tm', 0.66, 0.68, 0.05], ['cl', 0.66, 0.3, 0.045]],
 };
+/** Części modelu Szybkie, które się ruszają albo których gra szuka po nazwie. */
+const RUCHOME = ['BodyUnderside', 'BodyDoorLColor1', 'BodyDoorRColor1', 'BodyHeadlights', 'BodyTaillights', 'WheelFrontL', 'WheelFrontR', 'WheelRearL', 'WheelRearR'];
 export function makeCar(color, name, number, auto = autoOf('rc')) {
   const P = carParts(), root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   const mesh = (g, m, parent = body, cast = true) => siatka(g, m, parent, cast);
@@ -159,8 +162,8 @@ export function makeCar(color, name, number, auto = autoOf('rc')) {
   if (auto.file) {
     const big = auto.file === 'concept', old = [...body.children, ...wheels.map(w => w.st)].filter(o => !flames.includes(o) && (big || o !== ant)); old.forEach(o => { o.visible = false; });
     model(auto.file).then(src => {
-      if (gone) return; const m = src.clone(true), own = new Map(); m.rotation.y = Math.PI / 2; m.scale.setScalar(big ? 0.86 : 1.3); m.position.set(big ? -0.2 : 0, big ? 0.02 : -0.03, 0);
-      m.traverse(o => { if (!o.isMesh) return; o.castShadow = o.receiveShadow = true; let q = own.get(o.material); if (!q) { q = o.material.clone(); q.userData.shared = true; if (/^Paint 1/.test(q.name)) { q.color.set(color); q.clearcoatRoughness = 0.3; q.roughness = Math.max(q.roughness, 0.4); } if (/Glass/.test(q.name)) { Object.assign(q, { transparent: true, opacity: 0.5, depthWrite: false, roughness: 0.16, metalness: 0, clearcoat: 0, transmission: 0, specularIntensity: 0.25 }); q.color.set('#0c1218'); } if (/light/i.test(q.name)) q.emissiveIntensity = 0.7; if (!big) q.roughness = 0.45; own.set(o.material, q); } o.material = q; });
+      if (gone) return; const m = (big ? scal(src, RUCHOME) : src).clone(true), own = new Map(); m.rotation.y = Math.PI / 2; m.scale.setScalar(big ? 0.86 : 1.3); m.position.set(big ? -0.2 : 0, big ? 0.02 : -0.03, 0);
+      m.traverse(o => { if (!o.isMesh) return; o.receiveShadow = true; o.castShadow = !o.userData.bezCienia; let q = own.get(o.material); if (!q) { q = o.material.clone(); q.userData.shared = true; if (/^Paint 1/.test(q.name)) { q.color.set(color); q.clearcoatRoughness = 0.3; q.roughness = Math.max(q.roughness, 0.4); } if (/Glass/.test(q.name)) { Object.assign(q, { transparent: true, opacity: 0.5, depthWrite: false, roughness: 0.16, metalness: 0, clearcoat: 0, transmission: 0, specularIntensity: 0.25 }); q.color.set('#0c1218'); } if (/light/i.test(q.name)) q.emissiveIntensity = 0.7; if (!big) q.roughness = 0.45; own.set(o.material, q); } o.material = q; });
       own.forEach(calm); body.add(m); if (big) { const q = n => m.getObjectByName(n), k = n => [...own.values()].find(w => w.name === n); lampyPliku = { calosc: m, przod: q('BodyHeadlights'), tyl: q('BodyTaillights'), mPrzod: k('Headlight'), mTyl: k('Brakelight'), mMig: k('Signallight') }; if (!lampyPliku.przod || !lampyPliku.tyl) lampyPliku = null; } if (big) { // to auto ma wymodelowane wnętrze z fotelem kierowcy na środku i drzwi na osobnych zawiasach
         m.getObjectByName('BodyUnderside')?.add(oko); oko.position.set(0, -0.36, 0.98); for (const [n, e] of [['L', -1], ['R', 1]]) { const d = m.getObjectByName(`BodyDoor${n}Color1`); if (d) { d.rotation.order = 'ZYX'; skrzydla.push(q => { d.rotation.set(0, e * q * 0.45, e * q * 0.95); }); } } } rims = big ? ['FrontL', 'FrontR', 'RearL', 'RearR'].map(n => m.getObjectByName('Wheel' + n)).filter(Boolean) : ['front-left', 'front-right', 'back-left', 'back-right'].map(n => m.getObjectByName('wheel-' + n)).filter(Boolean);
       rims.forEach(r => { r.rotation.order = 'YXZ'; r.userData.r = big ? 0.42 : r.position.y * 1.3; r.traverse(o => { o.userData.keep = true; }); });
