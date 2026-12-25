@@ -1,7 +1,7 @@
 // Budowa kafla Bydgoszczy w 3D: nawierzchnie, budynki, tory, zieleń, latarnie i zaparkowane auta.
 import * as THREE from 'three';
 import { bezOtworow, otwor } from './tunele.js';
-import { GRID, RAMP, TILE, height, idBudynku, wObrysie } from './miasto.js';
+import { GRID, RAMP, TILE, height, idBudynku, lustro, wObrysie } from './miasto.js';
 import { FONT, box, canvasTex, merge, noiseCanvas, rng } from './models.js';
 import { detale, detaleKit } from './detale.js';
 import { RATUSZ_GRID, RATUSZ_SIZE, buildRatusz, drawRatusz } from './ratusz.js';
@@ -20,6 +20,7 @@ import { plac, unileverTile } from './unilever.js';
 import { kafelRonda, krawezniki, nawierzchnieRonda, naWyspie, pasyPeronu, plytyWyspy, torowisko, twarde, wWezle } from './rondo-dane.js';
 import { nawierzchnie, przytnij, wielokat } from './unilever-dane.js';
 import { frontSciany, srodkiFrontow, wystaje } from './rynek-dane.js';
+import { mostKit, mostyTile } from './mosty.js';
 import { rynekKit, rynekPlyta, rynekTile } from './rynek.js';
 
 const R = rng(77), tile = (w, h, f) => canvasTex(w, h, f, { repeat: [1, 1] });
@@ -186,7 +187,7 @@ export function cityKit(std) {
     pool: new THREE.MeshBasicMaterial({ map: canvasTex(128, 128, g => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, '#fff'); r.addColorStop(0.45, '#666'); r.addColorStop(1, '#000'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); }), color: new THREE.Color('#ffb870').multiplyScalar(0.42), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -10, polygonOffsetUnits: -40 }),
     /** Okna, latarnie i plamy światła: 0 w dzień, 1 w nocy. */
     noc(k) { for (const [m, p] of lit) m.emissiveIntensity = p * k; this.pool.visible = k > 0.15; this.pool.color.set('#ffb870').multiplyScalar(0.42 * k); },
-    signs: signKit(std), shops: shopKit(std), meble: mebleKit(std), podworka: podworkaKit(std), rynek: rynekKit(std, noca, TELEFON), std,
+    signs: signKit(std), shops: shopKit(std), meble: mebleKit(std), podworka: podworkaKit(std), rynek: rynekKit(std, noca, TELEFON), ...mostKit(std), std,
     poolGeo: new THREE.PlaneGeometry(30, 30).rotateX(-Math.PI / 2).translate(0, 0.03, 3),
   };
 }
@@ -221,11 +222,14 @@ export function* buildTile(t, kit, { many, mat4, parked, clear, props }) {
     }
     if (rest.length > 2) drape(rest, out, f + 1);
   };
+  const grunt = height, DUCHY = t.duchy.flatMap(([r]) => { const q = pairs(r), kr = THREE.ShapeUtils.isClockWise(q) ? -1 : 1, n = q.length, o = q.map((p, i) => { const a = q[(i + n - 1) % n], b = q[(i + 1) % n], u = p.clone().sub(a).normalize(), w = b.clone().sub(p).normalize(), k = 1.8 * kr / Math.max(0.5, 1 + u.dot(w)); return new THREE.Vector2(p.x + (u.y + w.y) * k, p.y - (u.x + w.x) * k); }); return THREE.ShapeUtils.triangulateShape(o, []).map(f => f.map(i => [o[i].x, o[i].y])); }); // zdjęte pomosty: nawierzchnie nad nimi też znikają
+  const bezDuchow = p => { let L = [p]; for (const d of DUCHY) { if (!d.some(q => p.some(w => Math.abs(q[0] - w[0]) < 400 && Math.abs(q[1] - w[1]) < 400))) continue; const zn = Math.sign((d[1][0] - d[0][0]) * (d[2][1] - d[0][1]) - (d[1][1] - d[0][1]) * (d[2][0] - d[0][0])); L = L.flatMap(w => { const o = []; let r = w; if (d.some((a, i) => { const b = d[(i + 1) % 3]; return w.every(q => ((b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0])) * zn <= 0); })) return [w];
+    for (let i = 0; i < 3 && r.length > 2; i++) { const a = d[i], b = d[(i + 1) % 3], f = q => ((b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0])) * zn, on = [], poza = []; for (let k = 0; k < r.length; k++) { const q = r[k], e = r[(k + 1) % r.length], s = f(q), u = f(e); if (s >= 0) on.push(q); if (s <= 0) poza.push(q); if (s * u < 0) { const c = s / (s - u), m = [q[0] + (e[0] - q[0]) * c, q[1] + (e[1] - q[1]) * c]; on.push(m); poza.push(m); } } if (poza.length > 2) o.push(poza); r = on; } return o; }); } return L; };
   // Nawierzchnia dużego kafla to setki trójkątów, więc oddaje sterowanie co kawałek i nie zatrzymuje obrazu
-  const ground = function* (polys, mat, order, scale = 0, y = 0) { // polys: wypukłe wielokąty [[x, z], …]
+  const ground = function* (polys, mat, order, scale = 0, y = 0, height = grunt) { // polys: wypukłe wielokąty [[x, z], …]
     let ile = 0;
     const v = [], nr = [], uv = [], idx = [], parts = [], byly = new Map(); // wspólne narożniki liczymy i rysujemy raz
-    let byl = 0; for (const q of polys) { for (const p of bezOtworow(q)) drape(p, parts); if (++ile % 60 === 0 || parts.length - byl > 1500) { byl = parts.length; yield; } }
+    let byl = 0; for (const q of polys) { for (const p of bezOtworow(q)) if (DUCHY.length && height === grunt) for (const w of bezDuchow(p)) drape(w, parts); else drape(p, parts); if (++ile % 60 === 0 || parts.length - byl > 1500) { byl = parts.length; yield; } }
     yield;
     for (const p of parts) {
       if (++ile % 300 === 0) yield;
@@ -242,7 +246,7 @@ export function* buildTile(t, kit, { many, mat4, parked, clear, props }) {
     if (idx.length > 6000) yield;
     yield* mesh(v, idx, mat, { uv: scale ? uv : null, order: 1 - order / 100, normal: nr }); // po budynkach, od wierzchniej warstwy do spodniej
   };
-  const surface = function* (list, mat, order, scale, y = 0) {
+  const surface = function* (list, mat, order, scale, y, wys) {
     const tri = []; let punkty = 0;
     for (const p of list) {
       const [o, ...h] = p.map(pairs);
@@ -251,7 +255,7 @@ export function* buildTile(t, kit, { many, mat4, parked, clear, props }) {
       for (const f of THREE.ShapeUtils.triangulateShape(o, h)) tri.push(f.map(i => [all[i].x, all[i].y]));
       if ((punkty += all.length) > 300) { punkty = 0; yield; }
     }
-    yield; yield* ground(tri, mat, order, scale, y);
+    yield; yield* ground(tri, mat, order, scale, y, wys);
   };
   const wstega = (ls, off, w, dash = 0) => {
     const q = [], put = (ax, az, bx, bz, nx, nz) => { const e = off - w / 2, f = off + w / 2; q.push([[ax + nx * e, az + nz * e], [bx + nx * e, bz + nz * e], [bx + nx * f, bz + nz * f], [ax + nx * f, az + nz * f]]); };
@@ -283,14 +287,14 @@ export function* buildTile(t, kit, { many, mat4, parked, clear, props }) {
   /** Krawężnik wystający ponad jezdnię: bok, wierzch, bok. */
   const kerb = function* (ls) {
     const v = [], idx = [], H = 0.2, W = 0.24; let ile = 0;
-    for (const l of ls) { if (++ile % 250 === 0) yield; for (const [ax, ay, az, bx, by, bz] of along(l)) { const d = Math.hypot(bx - ax, bz - az); if (d < 0.05) continue; const nx = -(bz - az) / d * W, nz = (bx - ax) / d * W, n = v.length / 3; if (otwor((ax + bx) / 2, (az + bz) / 2)) continue; for (const [e, h] of [[1, -0.05], [0.9, H], [-0.9, H], [-1, -0.05]]) v.push(ax + nx * e - cx, ay + h, az + nz * e - cz, bx + nx * e - cx, by + h, bz + nz * e - cz); for (let k = 0; k < 6; k += 2) idx.push(n + k, n + k + 1, n + k + 3, n + k, n + k + 3, n + k + 2); } }
+    for (const l of ls) { if (++ile % 250 === 0) yield; for (const [ax, ay, az, bx, by, bz] of along(l)) { const d = Math.hypot(bx - ax, bz - az); if (d < 0.05) continue; const nx = -(bz - az) / d * W, nz = (bx - ax) / d * W, n = v.length / 3; if (otwor((ax + bx) / 2, (az + bz) / 2) || t.duchy.some(p => wObrysie(p[0], (ax + bx) / 2, (az + bz) / 2))) continue; for (const [e, h] of [[1, -0.05], [0.9, H], [-0.9, H], [-1, -0.05]]) v.push(ax + nx * e - cx, ay + h, az + nz * e - cz, bx + nx * e - cx, by + h, bz + nz * e - cz); for (let k = 0; k < 6; k += 2) idx.push(n + k, n + k + 1, n + k + 3, n + k, n + k + 3, n + k + 2); } }
     yield* mesh(v, idx, kit.kerb, { lim: 260 });
   };
   const F = kit.flat, S = k => kit.G[k][0], town = Math.hypot(cx - 200, cz + 900) < 2600;
-  const plaza = Math.hypot(cx - 100, cz + 300) < 1300; yield* surface(t.land, plaza ? F.plaza : town ? F.land : F.lawn, -20, S(plaza ? 'walk' : town ? 'yard' : 'grass')); yield* surface(t.water, kit.water, -19, 60, -3.2);
-  { // nabrzeża i boki mostów
+  const plaza = Math.hypot(cx - 100, cz + 300) < 1300; yield* surface(t.land, plaza ? F.plaza : town ? F.land : F.lawn, -20, S(plaza ? 'walk' : town ? 'yard' : 'grass')); yield* surface(t.water, kit.water, -19, 60, 0, lustro);
+  { // nabrzeża: mur od brzegu aż pod wodę
     const v = [], uv = [], idx = [];
-    for (const [ls, d] of [[t.quay, 4], [t.rail, 1.1]]) for (const l of ls) { let u = 0; for (const [ax, ay, az, bx, by, bz] of along(l)) { const n = v.length / 3, e = Math.hypot(bx - ax, bz - az) / 8; v.push(ax - cx, ay, az - cz, bx - cx, by, bz - cz, bx - cx, by - d, bz - cz, ax - cx, ay - d, az - cz); uv.push(u, 0, u + e, 0, u + e, d / 8, u, d / 8); u += e; idx.push(n, n + 1, n + 2, n, n + 2, n + 3); } }
+    for (const l of t.quay) { let u = 0; for (const [ax, ay, az, bx, by, bz] of along(l)) { const n = v.length / 3, e = Math.hypot(bx - ax, bz - az) / 8, da = Math.max(4, ay - lustro(ax, az) + 0.8), db = Math.max(4, by - lustro(bx, bz) + 0.8); v.push(ax - cx, ay, az - cz, bx - cx, by, bz - cz, bx - cx, by - db, bz - cz, ax - cx, ay - da, az - cz); uv.push(u, 0, u + e, 0, u + e, db / 8, u, da / 8); u += e; idx.push(n, n + 1, n + 2, n, n + 2, n + 3); } }
     yield* mesh(v, idx, kit.quay, { uv });
   }
   yield;
@@ -329,8 +333,6 @@ export function* buildTile(t, kit, { many, mat4, parked, clear, props }) {
   yield;
   { const q = []; for (const [x, z, a, w] of t.zebraObok ?? t.zebra) for (let e = -w / 2 + 0.7; e < w / 2 - 0.5; e += 2) { const c = Math.cos(a), s = Math.sin(a); q.push([[-2.4, e], [2.4, e], [2.4, e + 1], [-2.4, e + 1]].map(([p, r]) => [x + c * p - s * r, z + s * p + c * r])); } yield* ground(q, F.paint, -11); }
   for (const o of [-1.45, 1.45]) { yield* ribbon(t.tram, o, 0.15, F.steel, -10.9); yield* ribbon(t.train, o, 0.22, F.steel, -10.9); }
-  // Barierki na mostach
-  { const v = [], idx = []; for (const l of t.rail) for (const [ax, ay, az, bx, by, bz] of along(l)) for (const [a, b] of [[0, 0.5], [1.7, 1.95], [1.05, 1.2]]) { const n = v.length / 3; v.push(ax - cx, ay + a, az - cz, bx - cx, by + a, bz - cz, bx - cx, by + b, bz - cz, ax - cx, ay + b, az - cz); idx.push(n, n + 1, n + 2, n, n + 2, n + 3); } yield* mesh(v, idx, kit.fence, { cast: true }); }
   yield;
 
   /* budynki */
@@ -424,18 +426,8 @@ for (const f of [1, -1]) quad('gladki', at(L / 2 * e, -D / 2 * f, h), at(L / 2 *
         const s = S.find(([x, z]) => [[-2.4, -2.4], [2.4, -2.4], [-2.4, 2.4], [2.4, 2.4]].every(([a, c]) => wObrysie(r, x + a, z + c))); if (s) block('gladki', s[0], s[1], 0, 4, 4, h, h + 4, C.set('#c9c4b9')); }
     }
   }
-  /* mosty: płyta, boki, barierki, linia i filary */
-  { const v = [], uv = [], idx = [], sv = [], si = [], fv = [], fi = [], pv = [], pi = [], posts = [], wall = (V, I, a, b, c, d) => { const n = V.length / 3; V.push(...a, ...b, ...c, ...d); I.push(n, n + 1, n + 2, n, n + 2, n + 3); };
-    for (const s of t.spans) {
-      const L = Math.hypot(s.bx - s.ax, s.bz - s.az) || 1, nx = -(s.bz - s.az) / L, nz = (s.bx - s.ax) / L, P = (e, o, d) => { const x = e ? s.bx : s.ax, z = e ? s.bz : s.az; return [x + nx * o - cx, (e ? s.by : s.ay) + d, z + nz * o - cz]; }, H = s.w / 2, n = v.length / 3;
-      v.push(...P(0, -H, 0.05), ...P(1, -H, 0.05), ...P(1, H, 0.05), ...P(0, H, 0.05)); uv.push(0, s.i * 8 / 11, 0, (s.i + 1) * 8 / 11, s.w / 11, (s.i + 1) * 8 / 11, s.w / 11, s.i * 8 / 11); idx.push(n, n + 2, n + 1, n, n + 3, n + 2);
-      const gap = s.ay - height(s.ax, s.az), th = Math.min(2, Math.max(0.3, gap * 0.8));
-      for (const e of [-H, H]) { wall(sv, si, P(0, e, 0.05), P(1, e, 0.05), P(1, e, -th), P(0, e, -th)); if (gap > 1.2) for (const [a, b] of [[0, 0.55], [1.05, 1.2], [1.75, 2]]) wall(fv, fi, P(0, e, a), P(1, e, a), P(1, e, b), P(0, e, b)); }
-      wall(sv, si, P(0, -H, -th), P(1, -H, -th), P(1, H, -th), P(0, H, -th));
-      if (s.i % 2 === 0 && s.name !== 'Most kolejowy') wall(pv, pi, P(0, -0.12, 0.09), P(0, 0.12, 0.09), P(1, 0.12, 0.09), P(1, -0.12, 0.09));
-      if (gap > 5 && s.i % 6 === 3) for (const e of s.w > 12 ? [-H * 0.55, H * 0.55] : [0]) posts.push(mat4(s.ax + nx * e, height(s.ax, s.az) - 4, s.az + nz * e, 0, [1, gap + 4 - th, 1]));
-    }
-    yield* mesh(v, idx, kit.road, { uv, cast: true }); yield* mesh(sv, si, kit.stone, { cast: true }); yield* mesh(fv, fi, kit.fence, { cast: true }); yield* mesh(pv, pi, kit.stone);
+  yield* mostyTile(t, cx, cz, kit, { mesh, along, drape, pairs }); yield;
+  { const wall = (V, I, a, b, c, d) => { const n = V.length / 3; V.push(...a, ...b, ...c, ...d); I.push(n, n + 1, n + 2, n, n + 2, n + 3); };
     /* schody: prawdziwe stopnie co 35 cm, przy dłuższych poręcze */
     const tr = [], hv = [], hi = [];
     for (const { l, w } of t.steps) for (let i = 0; i + 3 < l.length; i += 2) {
@@ -453,7 +445,7 @@ for (const f of [1, -1]) quad('gladki', at(L / 2 * e, -D / 2 * f, h), at(L / 2 *
       for (const e of [-H, H]) wall(qv, qi, P(k, e), P(k + 1, e), P(k + 1, e, -0.3), P(k, e, -0.3)); if (k === 9) wall(qv, qi, P(10, -H), P(10, H), P(10, H, -0.3), P(10, -H, -0.3));
     }
     yield* mesh(rv, ri, kit.ramp, { uv: ru, cast: true }); yield* mesh(qv, qi, kit.stone, { cast: true });
-    const g = new THREE.Group(); g.position.set(-cx, 0, -cz); root.add(g); many(kit.tread, kit.stone, tr, { parent: g }); many(kit.pillar, kit.stone, posts, { parent: g });
+    const g = new THREE.Group(); g.position.set(-cx, 0, -cz); root.add(g); many(kit.tread, kit.stone, tr, { parent: g });
   }
   yield;
   for (const [k, q] of Object.entries(B)) { yield* mesh(q.v, q.i, kit.mats[k], { uv: q.uv, color: q.c, cast: true }); yield; }
