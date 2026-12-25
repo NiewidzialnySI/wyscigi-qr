@@ -11,7 +11,7 @@ import { podworkaWalls } from './podworka-dane.js';
 import { ZNAKI, drawPin } from './znaki.js';
 import { naParkingu } from './parking-pb.js';
 import { podZiemia, wSrodku, wolne } from './tunele.js';
-import { MIEJSCA, grunt, height, inBuilding, loadTerrain, loadThings, place, street, setExtra, tileAt } from './miasto.js';
+import { MIEJSCA, dno, grunt, height, inBuilding, loadTerrain, loadThings, place, street, setExtra, tafla, tileAt } from './miasto.js';
 import { AUTA, BIEGI, NA_START, PIESZO, auto, nextAuto, rozmiar } from './auta.js';
 import { DOMYSLNY, EFEKTY, czytajGaraz } from './garaz.js';
 import { makeGaraz } from './garaz-ui.js';
@@ -448,7 +448,7 @@ function handleEvents() {
     if (e.type === 'smash') { X?.fell(e); if (['stop', 'vend', 'charger', 'board', 'clock'].includes(e.kind)) P.burst(e.x, e.y + 2.4, e.z, 40, { color: '#d6ecf2', jitter: 11, vy: 5, vx: (e.vx ?? 0) * 0.4, vz: (e.vz ?? 0) * 0.4, g: 34, life: 1, size: 0.16, grow: 0.03, alpha: 0.95 }); if (e.kind === 'hedge') P.burst(e.x, e.y + 1.4, e.z, 26, { color: '#5f7d3c', jitter: 8, vy: 6, g: 18, life: 1.1, size: 0.24, grow: 0.12, alpha: 0.95 }); }
     if (e.type === 'drift') { say(r?.player, `Drift ${e.power.toFixed(1).replace('.', ',')} s`); audio.sfx.turbo?.(); }
     if (e.type === 'wings' && e.power && r?.player && !r.player.latal) { r.player.latal = true; say(r.player, 'Szybujesz! Moc: turbo, hamulec: złóż skrzydła', 4); }
-    if (e.type === 'land' && e.time > 0.9 && !r?.car.spec?.fly) say(r?.player, `Skok ${Math.round(e.far)} m`);
+    if (e.type === 'land' && e.time > 0.9 && !r?.car.spec?.fly && !(r?.car.woda > 0)) say(r?.player, `Skok ${Math.round(e.far)} m`);
     if (e.type === 'nowe' && r?.player) { remodel(r); say(r.player, 'Nowe auto'); }
     if (e.type === 'horn' || (e.type === 'crash' && e.slot === undefined) || (e.type === 'smash' && e.slot === undefined)) { const d = Math.min(...views.map(p => Math.hypot(p.racer.car.x - e.x, p.racer.car.z - e.z))); if (d < 90) audio.sfx[e.type](e.power); }
     if (e.type === 'dent' && r) { const c = r.car, dx = -(e.nx * Math.cos(c.a) + e.nz * Math.sin(c.a)), dz = -(-e.nx * Math.sin(c.a) + e.nz * Math.cos(c.a)); r.model.dent(dx, dz, e.power); X?.debris(e.x - e.nx, e.y, e.z - e.nz, c.vx, c.vz, e.power > 34 ? ['bumper', 'small', 'plate', 'bolt'] : e.power > 20 ? ['small', 'bolt', 'nut'] : ['bolt'], 0.9); }
@@ -461,8 +461,9 @@ function handleEvents() {
       P.burst(e.x, e.y + 0.6, e.z, 26 * k, { color: '#2b2624', jitter: 7, vy: 5, life: 1.5, size: 1.4, grow: 5, alpha: 0.55, drag: 2 });
       P.burst(e.x, e.y + 0.6, e.z, 40 * k, { color: '#ffd9a0', power: 5, add: 1, jitter: 26, vy: 9, g: 38, life: 0.9, size: 0.18, grow: 0.05, drag: 0.6 });
       if (cam) cam.shake = 1.4;
-    } else if (e.type === 'land') { P.burst(e.x, e.y + 0.2, e.z, Math.min(18, e.power), { color: dust, jitter: 6, vy: 2, life: 0.8, size: 0.7, grow: 2.6, alpha: 0.35, drag: 2.5 }); if (cam) cam.shake = Math.min(0.7, e.power * 0.025); }
+    } else if (e.type === 'land' && !(r?.car.woda > 0)) { P.burst(e.x, e.y + 0.2, e.z, Math.min(18, e.power), { color: dust, jitter: 6, vy: 2, life: 0.8, size: 0.7, grow: 2.6, alpha: 0.35, drag: 2.5 }); if (cam) cam.shake = Math.min(0.7, e.power * 0.025); }
     else if (e.type === 'wall' || e.type === 'bump') { P.burst(e.x, e.y + 0.6, e.z, 12, { color: '#ffd27a', power: 5, add: 1, jitter: 12, vy: 4, g: 30, life: 0.45, size: 0.16, grow: 0.04 }); if (cam) cam.shake = 0.35; }
+    else if (e.type === 'plusk') { const n = Math.min(70, 14 + e.power * 2); P.burst(e.x, e.y + 0.3, e.z, n, { color: kropla(), jitter: 4 + e.power * 0.25, vx: (r?.car.vx ?? 0) * 0.35, vz: (r?.car.vz ?? 0) * 0.35, vy: 6 + e.power * 0.35, g: 32, life: 1, size: 0.55, grow: 1.5, alpha: 0.6, drag: 0.8 }); if (cam) cam.shake = Math.min(0.6, e.power * 0.02); }
     else if (e.type === 'fall') P.burst(e.x, e.y - 2.5, e.z, 60, { color: '#d8ecf2', jitter: 9, vy: 17, g: 32, life: 1.1, size: 0.8, grow: 1.8, alpha: 0.6, drag: 0.8 });
     else if (e.type === 'pickup') P.burst(e.x, e.y + 1.6, e.z, 22, { color: '#6ff0ff', power: 3, add: 1, jitter: 10, life: 0.5, size: 0.3, grow: 0.05, drag: 2 });
     else if (e.type === 'use' && e.power === 'emp') { for (let i = 0; i < 70; i++) { const a = (i / 70) * 6.283; P.spawn(e.x, e.y + 0.8, e.z, { color: '#b58cff', power: 4, add: 1, vx: Math.cos(a) * 60, vz: Math.sin(a) * 60, life: 0.7, size: 0.9, grow: 0.3, drag: 1.5 }); } }
@@ -483,6 +484,11 @@ function fire(x, y, z, vx = 0, vz = 0, k = 1) {
 function trail(r) {
   const c = r.car, P = stage.parts, K = c.skala ?? 1, cs = Math.cos(c.a), sn = Math.sin(c.a), bx = c.x - cs * 1.5 * K, bz = c.z - sn * 1.5 * K, bok = 0.8 * K;
   if (c.leci) for (const s of [-1.3, 1.3]) { P.spawn(bx + cs * 3 - sn * s, c.y + 1.5, bz + sn * 3 + cs * s, { color: c.nitro ?? '#1f9dff', power: 4, add: 1, vx: c.vx * 0.4, vz: c.vz * 0.4, vy: -16, jitter: 1.6, life: 0.35, size: 1.1, grow: 0.2 }); if (Math.random() < 0.3) P.spawn(bx - sn * s, c.y, bz + cs * s, { color: '#d9d6dc', vy: -6, jitter: 2, life: 1.2, size: 0.8, grow: 3.6, alpha: 0.2, drag: 1.4 }); }
+  if (c.woda > 0 && Math.abs(c.speed) > 3) { // na płyciźnie rozbryzgi, głębiej bąbelki
+    const l = tafla(c.x, c.z, c.y); if (l !== null && c.woda < 1 && Math.random() < 0.7) for (const s of [-bok, bok]) P.spawn(c.x + cs * K - sn * s, l + 0.2, c.z + sn * K + cs * s, { color: kropla(), vx: c.vx * 0.4 - sn * s * 4, vz: c.vz * 0.4 + cs * s * 4, vy: 5, jitter: 2, g: 24, life: 0.6, size: 0.4, grow: 1.1, alpha: 0.5, drag: 0.8 });
+    if (l !== null && c.woda === 1 && Math.random() < 0.45) { const y = c.y + 0.6 + Math.random(); P.spawn(bx, y, bz, { color: kropla(), vy: 4, jitter: 0.8, life: Math.min(1.8, (l - y) / 5), size: 0.12, grow: 0.34, alpha: 0.5, drag: 0.3 }); }
+  }
+  if (c.woda > 0.5) return;
   if (c.robot) return;
   if (c.fuse > 0) fire(c.x + cs * 1.1 * K, c.y + K, c.z + sn * 1.1 * K, c.vx, c.vz, 0.8);
   if (c.drift && !c.air) for (const s of [-bok, bok]) P.spawn(bx - sn * s, c.y + 0.3, bz + cs * s, { color: '#e4e1e4', jitter: 1.8, vy: 1.8, vx: c.vx * 0.2, vz: c.vz * 0.2, life: 1.3, size: 0.7, grow: 4, alpha: 0.24, drag: 1.4 });
@@ -609,7 +615,7 @@ function pokojKlatka(dt) {
   for (const [k, g] of ekipa.goscie) {
     let m = modele.get(k); if (m && (m.auto !== g.auto || m.imie !== g.imie || (g.cel.lakier && m.color !== g.cel.lakier))) { m.model.root.removeFromParent(); m.model.dispose(); modele.delete(k); m = null; }
     if (!m) { const zajete = new Set([...racers.map(r => r.color), ...[...modele.values()].map(q => q.color)]), color = g.cel.lakier ?? COLORS.find(c => !zajete.has(c)) ?? COLORS[modele.size % COLORS.length], kind = auto(g.auto); m = { auto: g.auto, imie: g.imie, color, model: makeCar(color, g.imie, modele.size + 2, kind) }; m.model.beam.visible = false; stage.scene.add(m.model.root); modele.set(k, m); }
-    g.color = m.color; g.name = g.imie; g.car.skala = !sim.track.free ? undefined : rozmiar(g.car.robot); g.car.spec = g.car.robot ? PIESZO : auto(g.auto).spec; g.car.mass = auto(g.auto).mass; g.car.hop = g.car.y - grunt(g.car.x, g.car.z, g.car.y); m.model.pose({ ...g.car, noc: stage.world.theme.noc, promien: null }, g.car.a, dt, clock); g.car.cios = false; trail({ car: g.car });
+    g.color = m.color; g.name = g.imie; g.car.skala = !sim.track.free ? undefined : rozmiar(g.car.robot); g.car.spec = g.car.robot ? PIESZO : auto(g.auto).spec; g.car.mass = auto(g.auto).mass; g.car.hop = g.car.y - grunt(g.car.x, g.car.z, g.car.y); g.car.woda = zanurzenie(g.car); m.model.pose({ ...g.car, noc: stage.world.theme.noc, promien: null }, g.car.a, dt, clock); g.car.cios = false; trail({ car: g.car });
   }
 }
 /** Przenosi gracza na ulicę obok kolejnej osoby z pokoju. */
@@ -632,6 +638,13 @@ function sweep() {
   if (phase === 'results' && (!players.size || now - resultsAt > 45000)) toLobby();
 }
 
+/* ---------- woda ---------- */
+const kropla = () => stage.world.theme.noc > 0.3 ? '#56656d' : '#d8ecf2'; // w nocy krople nie świecą
+/** Jak głęboko auto siedzi w wodzie: 0 na lądzie, 1 całe koła i maska pod taflą. */
+function zanurzenie(c) { const l = sim.track.free ? tafla(c.x, c.z, c.y) : null; return l === null ? 0 : Math.max(0, Math.min(1, (l - c.y) / (1.5 * (c.skala ?? 1)))); }
+/** Czy auto schowało się całe pod wodą: z góry nie widać wtedy ani jego, ani podpisu, ani kropki na mapie. */
+function schowane(c) { const l = sim.track.free ? tafla(c.x, c.z, c.y) : null; return l !== null && c.y + (c.robot ? 12 : 1.75 * (c.skala ?? 1)) < l; }
+
 /* ---------- kamery ---------- */
 
 let views = [];
@@ -647,7 +660,7 @@ function chase(p, pos, dt) {
   const v = Math.hypot(c.vx, c.vz), want = v > 9 && c.speed > 0 ? Math.atan2(c.vz, c.vx) + wrap(c.a - Math.atan2(c.vz, c.vx)) * 0.45 : c.a;
   if (c.spin <= 0) k.a += wrap(want - k.a) * alpha(7, dt);
   k.y += (pos.y - k.y) * alpha(c.air ? 7 : 16, dt);
-  const ahead = height(pos.x + Math.cos(k.a) * 14, pos.z + Math.sin(k.a) * 14) - height(pos.x, pos.z); k.tilt = (k.tilt ?? 0) + ((c.deck || c.air ? 0 : ahead) * 0.38 - (k.tilt ?? 0)) * alpha(5, dt);
+  const mokro = c.woda > 0, ahead = mokro ? 0 : height(pos.x + Math.cos(k.a) * 14, pos.z + Math.sin(k.a) * 14) - height(pos.x, pos.z); k.tilt = (k.tilt ?? 0) + ((c.deck || c.air ? 0 : ahead) * 0.38 - (k.tilt ?? 0)) * alpha(5, dt);
   const fly = c.spec?.fly, K = c.skala > 1 && !fly ? 1.78 : 1, CD = [0.72, 1, 1.42][p.camD ?? 1];
   if (p.kabina && !c.robot && c.spin <= 0) { // oczy kierowcy: kamera sztywno w aucie
     const o = p.racer.model.oko, m = p.racer.model.root; o.updateWorldMatrix(true, false); const V = new THREE.Vector3(); o.getWorldPosition(k.cam.position); if (k.cam.near !== 0.12) { k.cam.near = 0.12; k.cam.updateProjectionMatrix(); }
@@ -662,9 +675,16 @@ function chase(p, pos, dt) {
   if (sim.traffic && !dol) for (let d = 3; d < k.back + 1; d += 1.2) if (sim.traffic.contact(pos.x - Math.cos(k.a) * d, pos.y + 1, pos.z - Math.sin(k.a) * d, 0.8)) { k.back = Math.max(3, d - 1); break; } // ani w auto stojące z tyłu
   const s = k.shake * k.shake * 0.7, j = () => (Math.random() - 0.5) * s;
   const x = pos.x - Math.cos(k.a) * k.back, z = pos.z - Math.sin(k.a) * k.back;
-  k.cam.position.set(x + j(), Math.max(k.y + (fly === 'samolot' ? 4.6 : dol ? 3 : c.robot ? 13.5 : 3.1 * K), dol && wSrodku(x, z) ? -1e9 : (dol ? grunt(x, z, k.y) : stage.world.terrain(x, z)) + 2.3) + j(), z + j()); if (dol && naParkingu(pos.x, pos.z, pos.y)) k.cam.position.y = Math.min(k.cam.position.y, grunt(x, z, k.y) + 6.6);
+  k.cam.position.set(x + j(), Math.max(k.y + (fly === 'samolot' ? 4.6 : dol ? 3 : c.robot ? 13.5 : 3.1 * K), dol && wSrodku(x, z) ? -1e9 : (dol ? grunt(x, z, k.y) : sim.track.free ? dno(x, z, k.y) ?? (mokro && dno(pos.x, pos.z, k.y) !== null && height(x, z) > k.y + 5 ? k.y : stage.world.terrain(x, z)) : stage.world.terrain(x, z)) + 2.3) + j(), z + j()); wodnaKamera(k, pos, c, x, z); if (dol && naParkingu(pos.x, pos.z, pos.y)) k.cam.position.y = Math.min(k.cam.position.y, grunt(x, z, k.y) + 6.6);
   k.cam.fov = k.fov; k.cam.lookAt(pos.x + Math.cos(k.a) * 6, k.y + (fly === 'samolot' ? 2.4 : c.robot ? 9.5 : 1.3 * K) + k.tilt, pos.z + Math.sin(k.a) * 6);
   return k.cam;
+}
+
+/** Gdy auto schowa się pod taflę, kamera schodzi za nim pod wodę; przy murze i na płyciźnie podjeżdża bliżej auta. */
+function wodnaKamera(k, pos, c, x, z) {
+  if (!schowane({ ...c, ...pos })) return; const l = tafla(pos.x, pos.z, pos.y), P = k.cam.position;
+  for (let f = 1; f > 0.2; f -= 0.1) { const X = pos.x + (x - pos.x) * f, Z = pos.z + (z - pos.z) * f, d = dno(X, Z, pos.y); if (d === null || d + 1.2 > l - 0.9) continue; P.x += X - x; P.z += Z - z; P.y = Math.max(d + 1.2, Math.min(P.y, l - 0.9)); if (f < 1) k.back = Math.max(3.5, k.back * f); return; }
+  P.set(pos.x, Math.min(l - 0.9, pos.y + 4), pos.z);
 }
 
 let shot = { at: -99, i: 0 }, debugCam = null;
@@ -715,7 +735,7 @@ function hint(on, stay = false) {
 function drawHud(list) {
   for (const p of views) {
     const h = p.hud, c = p.racer.car;
-    if (sim.track.free) { rysujNav(p, c); set(h.lap, c.street || 'Bydgoszcz'); set(h.of, c.spec?.fly || c.wings ? `Wysokość ${Math.max(0, Math.round((c.hop ?? 0) / 2))} m` : c.dmg > 0.04 ? `Uszkodzenia ${Math.round(c.dmg * 100)}%` : ''); drawMini(h.mini, c, p.nav?.trasa); }
+    if (sim.track.free) { rysujNav(p, c); set(h.lap, c.street || 'Bydgoszcz'); set(h.of, c.woda === 1 ? `Pod wodą ${Math.max(1, Math.round((tafla(c.x, c.z, c.y) - c.y) / 2))} m` : c.spec?.fly || c.wings ? `Wysokość ${Math.max(0, Math.round((c.hop ?? 0) / 2))} m` : c.dmg > 0.04 ? `Uszkodzenia ${Math.round(c.dmg * 100)}%` : ''); drawMini(h.mini, c, p.nav?.trasa); }
     else { set(h.pos, list.indexOf(p.racer) + 1); set(h.of, `/${list.length}`); set(h.lap, `Okrążenie ${lapOf(sim, c)}/${sim.laps}`); }
     set(h.power, moc(c) ? moc(c) + (p.keys === undefined ? '' : p.keys ? ' · Enter' : ' · Spacja') : ''); h.power.dataset.p = c.power ?? (moc(c) ? 'turbo' : '');
     if (p.touch) dotyk.label(moc(c) ?? 'Moc', c.spec?.fly ? 'W dół' : c.wings ? 'Złóż' : 'Hamulec'), $('dmoc').classList.toggle('pusta', !moc(c)), $('ddrift').hidden = !!c.spec?.fly, $('dakcja1').hidden = $('dakcja2').hidden = !sim.track.free || !!c.spec?.fly, set($('dakcja1'), c.robot ? 'Cios' : 'Bieg −'), set($('dakcja2'), c.robot ? 'Laser' : 'Bieg +'), $('dmoc').dataset.p = c.power ?? (moc(c) ? 'turbo' : '');
@@ -751,7 +771,7 @@ function drawMini(cv, c, T) {
     if (out) { g.fillStyle = m.color; g.strokeStyle = '#fff'; g.lineWidth = 6; g.beginPath(); g.arc(x, z, 24, 0, 7); g.fill(); g.stroke(); } else drawPin(g, x, z, 48, m);
     if (d > R * 0.75 || rows.some(r => Math.abs(r - z) < 105) || rows.length > 4) continue; rows.push(z); g.strokeStyle = '#15161c'; g.lineWidth = 16; g.strokeText(m.name, x, z + 66); g.fillStyle = '#fff'; g.fillText(m.name, x, z + 66);
   }
-  for (const r of [...racers, ...(pokoj ? [...ekipa.goscie.values()].filter(q => q.color) : [])]) { g.fillStyle = r.color; g.strokeStyle = '#15161c'; g.lineWidth = 7; g.beginPath(); g.arc(r.car.x, r.car.z, r.car === c ? 32 : 26, 0, 7); g.fill(); g.stroke(); }
+  for (const r of [...racers, ...(pokoj ? [...ekipa.goscie.values()].filter(q => q.color) : [])]) { if (r.car !== c && schowane(r.car)) continue; g.fillStyle = r.color; g.strokeStyle = '#15161c'; g.lineWidth = 7; g.beginPath(); g.arc(r.car.x, r.car.z, r.car === c ? 32 : 26, 0, 7); g.fill(); g.stroke(); }
 }
 
 const mapBase = document.createElement('canvas'); let mapT;
@@ -847,7 +867,7 @@ $('jedz').addEventListener('click', openUlica);
 $('ulicaform').addEventListener('submit', async e => { e.preventDefault(); const why = await teleport(null, $('ulica').value); $('ulicawynik').textContent = why || (startAt ? `Start: ${startAt.name}` : ''); });
 $('ulicabox').addEventListener('submit', async e => { e.preventDefault(); const p = players.get('klawisze-0') ?? views[0], u = $('cel').value; $('ulicaerr').textContent = 'Szukam…'; const why = await teleport(p, u); $('ulicaerr').textContent = why; if (!why) { $('ulicabox').hidden = true; $('cel').blur(); } });
 $('ulicabox').addEventListener('keydown', e => { if (e.code === 'Escape') { $('ulicabox').hidden = true; $('cel').blur(); } });
-const showPlan = () => { for (const p of players.values()) if (p.nav?.czeka) p.nav.czeka = false; plan.toggle(() => (playing() ? [...racers, ...(pokoj ? [...ekipa.goscie.values()].filter(q => q.color) : [])] : []).map(r => ({ x: r.car.x, z: r.car.z, a: r.car.a, color: r.color, player: r.player }))); };
+const showPlan = () => { for (const p of players.values()) if (p.nav?.czeka) p.nav.czeka = false; plan.toggle(() => (playing() ? [...racers, ...(pokoj ? [...ekipa.goscie.values()].filter(q => q.color && !schowane(q.car)) : [])] : []).map(r => ({ x: r.car.x, z: r.car.z, a: r.car.a, color: r.color, player: r.player }))); };
 $('mapa').addEventListener('click', showPlan);
 addEventListener('keydown', e => { if (typing(e)) return; if (e.code === 'KeyH' && !e.repeat && !e.ctrlKey && !e.metaKey && playing()) hint($('hint').hidden, true); else if (e.code === 'KeyT' && !e.repeat && !e.ctrlKey && !e.metaKey && playing() && sim.track.free) { e.preventDefault(); openUlica(); } else if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey) showPlan(); else if (e.code === 'Escape' && plan.isOpen()) plan.toggle(null, false); });
 for (const i of document.querySelectorAll('[name=keyboard]')) i.addEventListener('change', () => setKeyboard(+i.value));
@@ -881,8 +901,8 @@ function frame(now) {
   stage.world.update(clock, sim, spots); stage.shots.update(sim.shots); stage.parts.update(dt);
   const cams = views.length && !debugCam ? views.map(p => chase(p, p.racer.pos, dt)) : [cinematic(clock)];
   view.render(stage.scene, cams, stage.world.theme.exposure, (i, h) => {
-    stage.world.focus(cams[i]); stage.parts.mat.uniforms.h.value = h;
-    racers.forEach(r => { r.model.label.visible = (r.player !== views[i] || !views.length) && cams[i].position.distanceTo(r.model.root.position) > 13; }); // własnego imienia nad autem nie potrzeba
+    stage.world.focus(cams[i]); const pod = stage.world.zanurz(cams[i]); if (!i) audio.podWoda(pod); stage.parts.mat.uniforms.h.value = h;
+    racers.forEach(r => { r.model.label.visible = (r.player !== views[i] || !views.length) && cams[i].position.distanceTo(r.model.root.position) > 13 && !(!pod && schowane(r.car)); }); for (const [id, m] of modele) { const g = ekipa.goscie.get(id); if (g) m.model.label.visible = pod || !schowane(g.car); } // własnego imienia nad autem nie potrzeba
   });
   if (views.length) { drawHud(list); if (!sim.track.free) drawMap(); }
   if (slowTick > 0.1) { slowTick = 0; if (!playing()) readLocal(0.1); if (sim.track.free) for (const r of racers) { r.car.street = street(r.car.x, r.car.z, 26)?.name ?? ''; if (r.player && r.car.dmg > 0.04 && Math.abs(r.car.speed) < 8 && atFuel(r.car.x, r.car.z)) { remodel(r); audio.sfx.pickup(); } } sweep(); drawPanel(); rysujPokoj(); const l = order(); players.forEach(p => sendState(p, l)); }

@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { height } from './miasto.js';
+import { dno, height as teren } from './miasto.js';
+const height = (x, z) => dno(x, z) ?? teren(x, z); // to, co wpadnie do rzeki, leży na dnie
 import { LAKIERY, RODZAJE } from './ulica.js';
 import { farCar, wholeCar } from './nadwozia.js';
 

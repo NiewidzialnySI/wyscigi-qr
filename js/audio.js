@@ -27,7 +27,7 @@ const splash = () => fill(1.3, (d, sr) => { const p = [600, 1300, 2700].map(f =>
 
 export function build(ctx) { // osobno, żeby dało się policzyć próbkę bez głośników
   ac = ctx; master = ac.createDynamicsCompressor(); Object.assign(master.threshold, { value: -16 }); master.ratio.value = 5; master.attack.value = 0.004; master.release.value = 0.18;
-  const g = ac.createGain(); g.gain.value = muted ? 0 : VOL; const lagodnie = ac.createBiquadFilter(); lagodnie.type = 'highshelf'; lagodnie.frequency.value = 2600; lagodnie.gain.value = -9; master.connect(lagodnie).connect(g).connect(ac.destination); // ucho męczy się głównie wysokimi tonami master.out = g;
+  const g = ac.createGain(); g.gain.value = muted ? 0 : VOL; const lagodnie = ac.createBiquadFilter(); lagodnie.type = 'highshelf'; lagodnie.frequency.value = 2600; lagodnie.gain.value = -9; const tlum = master.tlum = ac.createBiquadFilter(); tlum.frequency.value = 20000; master.connect(lagodnie).connect(tlum).connect(g).connect(ac.destination); master.out = g; // ucho męczy się głównie wysokimi tonami
   buf = { squeal: loop(1.7, squeal), air: loop(2, air), hit: crash(0.55, [[410, 22, 0.3], [673, 26, 0.24], [1190, 32, 0.16], [1840, 40, 0.1]], 75, 0.02), scrape: crash(0.32, [[520, 30, 0.2], [930, 36, 0.12]], 95, 0.01), thud: crash(0.35, [[180, 24, 0.3]], 52, 0), blast: blast(), splash: splash() };
 }
 /** Nagranie zapętlone z zakładką, żeby jego krótkość nie biła po uszach. */
@@ -59,7 +59,7 @@ export const sfx = {
   wings: on => { rush(on ? 500 : 1800, on ? 2200 : 400, 0.35, 1.2); play('thud', { vol: 0.16, rate: 1.6 }); },
   turbo: () => { rush(180, 1100, 0.9, 0.8, 0.5); play('thud', { vol: 0.22, rate: 0.7 }); }, rakieta: () => { play('blast', { vol: 0.35, rate: 1.7 }); rush(1300, 300, 0.9, 0.8); },
   olej: () => play('splash', { vol: 0.35, rate: 0.6, low: 900 }), tarcza: () => { note(392, 0.7, { vol: 0.1 }); note(588, 0.7, { vol: 0.08, at: 0.05 }); },
-  emp: () => { rush(3800, 180, 0.9, 1.3, 3); note(320, 0.8, { to: 45, vol: 0.2 }); }, boom: () => play('blast', { vol: 1 }), fall: () => play('splash', { vol: 0.8 }), spin: () => play('squeal', { vol: 0.18, rate: 0.9, low: 1600 }),
+  emp: () => { rush(3800, 180, 0.9, 1.3, 3); note(320, 0.8, { to: 45, vol: 0.2 }); }, boom: () => play('blast', { vol: 1 }), fall: () => play('splash', { vol: 0.8 }), plusk: p => play('splash', { vol: Math.min(0.9, 0.2 + p * 0.022), rate: 1.15 - Math.min(0.35, p * 0.01) }), spin: () => play('squeal', { vol: 0.18, rate: 0.9, low: 1600 }),
   block: () => play('hit', { vol: 0.35, rate: 1.5 }), bump: p => p > 2.5 && play(p > 16 ? 'hit' : 'scrape', { low: 1400 + p * 60, vol: Math.min(0.55, 0.05 + p * 0.016), rate: 1.12 - Math.min(0.3, p * 0.008) }),
   crash: p => { play('hit', { vol: Math.min(1, 0.3 + p * 0.016), rate: 0.95 - Math.min(0.3, p * 0.006) }); if (p > 22) play('blast', { vol: Math.min(0.35, p * 0.006), rate: 2.2 }); },
   smash: p => play('hit', { vol: Math.min(0.8, 0.2 + p * 0.012), rate: 1.35 }), klakson: id => { const [a, b, t] = { straz: [435, 580, 1.1], karetka: [466, 622, 1], policja: [494, 659, 0.9], ciezarowka: [155, 196, 0.9], traktor: [220, 277, 0.6], dostawczak: [330, 415, 0.5], monster: [175, 220, 0.9], rc: [990, 1245, 0.25], samolot: [280, 350, 0.6] }[id] ?? [392, 494, 0.5]; note(a, t, { vol: 0.13 }); note(b, t, { vol: 0.12, at: ['straz', 'karetka', 'policja'].includes(id) ? t * 0.5 : 0 }); }, horn: () => { note(415, 0.45, { vol: 0.09 }); note(523, 0.45, { vol: 0.08 }); },
@@ -111,6 +111,9 @@ export function engine(key, c, on, share = 1, auto = 'sedan') {
   set(e.wind.g.gain, Math.min(0.2, (v / 74) ** 2 * 0.15) * (c.air ? 1.3 : 1), 0.1); set(e.wind.s.playbackRate, 0.7 + v * 0.012);
   set(e.out.gain, 0.62 * share, 0.08);
 }
+let pod = false;
+/** Pod wodą wszystko słychać głucho. */
+export function podWoda(on) { if (!master || on === pod) return; pod = on; master.tlum.frequency.setTargetAtTime(on ? 420 : 20000, ac.currentTime, on ? 0.05 : 0.12); }
 let ulewa = null;
 /** Szum deszczu, dopóki pada. */
 export function deszcz(on) {
