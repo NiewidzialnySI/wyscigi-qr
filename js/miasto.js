@@ -46,6 +46,11 @@ const random = s => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >
 const WJAZDY = [[-15718, -5365.5], [-738.5, -767], [-936, -1726], [-6336, -2188.5], [-6345, -2180.5], [15406.5, 2545], [15417.5, 2557.5], [2335, 233.8]];
 const bezZapor = lista => lista.flatMap(l => { const o = [[l[0], l[1]]]; for (let i = 0; i + 3 < l.length; i += 2) { const x = (l[i] + l[i + 2]) / 2, z = (l[i + 1] + l[i + 3]) / 2; if (WJAZDY.some(p => Math.hypot(p[0] - x, p[1] - z) < 1.6)) o.push([l[i + 2], l[i + 3]]); else o.at(-1).push(l[i + 2], l[i + 3]); } return o.filter(q => q.length > 2).map(q => Float64Array.from(q)); });
 const odlBoku = (r, x, z) => { let d = 1e9; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) { const ax = r[j], az = r[j + 1], dx = r[i] - ax, dz = r[i + 1] - az, u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); d = Math.min(d, Math.hypot(ax + dx * u - x, az + dz * u - z)); } return d; };
+/** Tor bez odcinków, które w danych leżą na ziemi albo na wodzie dokładnie pod mostem kolejowym. */
+function bezTorowPod(l) {
+  const o = [[]]; for (let i = 0; i + 3 < l.length; i += 2) { const dx = l[i + 2] - l[i], dz = l[i + 3] - l[i + 1], L = Math.hypot(dx, dz) || 1, n = Math.max(1, Math.ceil(L / 6)); for (let j = 0; j < n; j++) { const x = l[i] + dx * (j + 0.5) / n, z = l[i + 1] + dz * (j + 0.5) / n, h = height(x, z), pod = (spanGrid.get(cellKey(x, z)) ?? []).some(s => { if (s.name !== 'Most kolejowy') return false; const ex = s.bx - s.ax, ez = s.bz - s.az, E = Math.hypot(ex, ez) || 1, u = ((x - s.ax) * ex + (z - s.az) * ez) / E; return u > -1 && u < E + 1 && Math.abs((z - s.az) * ex - (x - s.ax) * ez) / E < 2.5 && Math.abs(ex * dz - ez * dx) / E / L < 0.25 && s.ay + (s.by - s.ay) * u / E - h > 0.8; }), P = k => [l[i] + dx * k / n, l[i + 1] + dz * k / n]; if (pod) { if (o.at(-1).length) o.push([]); continue; } if (!o.at(-1).length) o.at(-1).push(...P(j)); o.at(-1).push(...P(j + 1)); } }
+  return o.filter(q => q.length > 3).map(q => Float64Array.from(q));
+}
 /** Pomost z danych leżący tuż pod wysokim mostem albo obok niego: to chodnik tego mostu, a nie osobna kładka nad wodą. */
 function podPrzeslem(r) { let x = 0, z = 0; for (let i = 0; i < r.length; i += 2) { x += r[i] * 2 / r.length; z += r[i + 1] * 2 / r.length; } const h = height(x, z); return things.spans.some(s => { const dx = s.bx - s.ax, dz = s.bz - s.az, u = Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / (dx * dx + dz * dz || 1))); return s.ay + (s.by - s.ay) * u - h > 3 && Math.hypot(s.ax + dx * u - x, s.az + dz * u - z) < s.w / 2 + 14; }); }
 /** Zamienia zapis kafla (decymetry względem rogu) na jednostki świata i dokłada drzewa, latarnie i auta. */
@@ -79,6 +84,8 @@ function decode(key, d) {
   }
   const mine = (x, z) => x >= ox && x < ox + TILE && z >= oz && z < oz + TILE;
   t.spans = things.spans.filter(s => mine(s.ax, s.az)); t.steps = things.steps.filter(s => mine(s.l[0], s.l[1])); t.ramps = things.ramps.filter(r => mine(r.x, r.z));
+  t.rail = t.rail.flatMap(l => { const o = [[]]; for (let i = 0; i + 3 < l.length; i += 2) { const x = (l[i] + l[i + 2]) / 2, z = (l[i + 1] + l[i + 3]) / 2, d = bridge(x, z, 1e9), q = o.at(-1); if (d && Math.abs(d.lat) < d.half - 1.5 && Math.abs(d.y - height(x, z)) < 2.5) { o.push([]); continue; } if (!q.length) q.push(l[i], l[i + 1]); q.push(l[i + 2], l[i + 3]); } return o.filter(q => q.length).map(q => Float64Array.from(q)); }); // poręcz nie stoi na środku jezdni przęsła
+  for (const k of ['train', 'tram']) if (t.spans.some(s => s.name === 'Most kolejowy')) t[k] = t[k].flatMap(l => bezTorowPod(l)); // tor jest na moście, a nie drugi raz pod nim
   t.duchy = t.deck.filter(p => podPrzeslem(p[0])); if (t.duchy.length) { t.deck = t.deck.filter(p => !t.duchy.includes(p)); const przy = (x, z) => t.duchy.some(([r]) => odlBoku(r, x, z) < 1.5) && !t.deck.some(([r]) => odlBoku(r, x, z) < 1); t.rail = t.rail.flatMap(l => { const o = [[]]; for (let i = 0; i + 3 < l.length; i += 2) { if (przy((l[i] + l[i + 2]) / 2, (l[i + 1] + l[i + 3]) / 2)) { o.push([]); continue; } const q = o.at(-1); if (!q.length) q.push(l[i], l[i + 1]); q.push(l[i + 2], l[i + 3]); } return o.filter(q => q.length).map(q => Float64Array.from(q)); }); }
   for (const s of t.spans) if (s.name) t.names.push({ name: s.name, w: s.w, l: [s.ax, s.az, s.bx, s.bz] });
   t.place = (place_?.[key] ?? []).map(p => p.map(r => Float64Array.from(r, (v, i) => v / 5 + (i % 2 ? oz : ox))));
@@ -86,6 +93,7 @@ function decode(key, d) {
   t.parked = [...(parking?.[`${tx}_${tz}`] ?? []), ...((parking && AUTA[key]) || [])].map(p => [...p]); // zaparkowane tylko tam, gdzie wolno (tools/parkingi.py)
   if (t.ramps.length) t.parked = t.parked.filter(p => t.ramps.every(r => Math.hypot(p[0] - r.x - Math.cos(r.a) * 20, p[1] - r.z - Math.sin(r.a) * 20) > 46));
   const mury = poprawRynek(t);
+  t.trees = t.trees.filter(p => !(spanGrid.get(cellKey(p[0], p[1])) ?? []).some(s => { const dx = s.bx - s.ax, dz = s.bz - s.az, u = Math.max(0, Math.min(1, ((p[0] - s.ax) * dx + (p[1] - s.az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(s.ax + dx * u - p[0], s.az + dz * u - p[1]) < s.w / 2 + 4 && height(p[0], p[1]) + 18 * (p[4] ?? p[2]) > s.ay + (s.by - s.ay) * u - 2; })); // drzewa nie przebijają mostów
   // Siatka przeszkód: ściany jako odcinki, pnie i auta jako koła
   const grid = t.grid = new Map(), put = (x, z, v) => { const k = Math.floor(x / CELL) * 65536 + Math.floor(z / CELL); grid.has(k) ? grid.get(k).push(v) : grid.set(k, [v]); };
   if (kafelRonda(tx, tz)) for (const k of ['trees', 'lamps']) t[k] = t[k].filter(p => !naJezdni(p[0], p[1])); // jezdnia ronda jest szersza niż w danych

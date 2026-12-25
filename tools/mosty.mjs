@@ -47,6 +47,10 @@ const woda = []; for (const n of lic) if (Math.abs(L[n] - H[n]) > 0.1) woda.push
 ob.woda = woda;
 /* Przęsło Mostu Uniwersyteckiego leży na tym samym najeździe co druga jezdnia */
 for (const [n, , p] of ob.bridges) if (n === 'Most Uniwersytecki') for (let i = 0; i + 3 < p.length; i += 3) p[i + 2] = Math.round((wys(p[i], p[i + 1]) + 0.2) * 10) / 10;
+/* Most kolejowy przy ul. Królowej Jadwigi: dane dzielą tory nad samym nurtem, więc niektóre schodziły tam do wody. Wszystkie leżą na wspólnym poziomie; pociągi (miasto/ruch.json) jadą tą samą linią */
+const ru = JSON.parse(readFileSync(new URL('ruch.json', M), 'utf8')), KA = [-2150, -2255, 29.6], KB = [-1999, -2344, 32.6], KL = Math.hypot(KB[0] - KA[0], KB[1] - KA[1]), kx = (KB[0] - KA[0]) / KL, kz = (KB[1] - KA[1]) / KL; let tory = 0;
+const naMost = p => { for (let i = 0; i + 2 < p.length; i += 3) { const u = (p[i] - KA[0]) * kx + (p[i + 1] - KA[1]) * kz, v = (p[i + 1] - KA[1]) * kx - (p[i] - KA[0]) * kz; if (u < -4 || u > KL + 6 || v < -38 || v > 14) continue; const y = KA[2] + (KB[2] - KA[2]) * u / KL; if (p[i + 2] < y - 0.05) { p[i + 2] = Math.round(y * 10) / 10; tory++; } } };
+for (const b of ob.bridges) if (b[0] === 'Most kolejowy') naMost(b[2]); ru.over.forEach(o => naMost(o[1])); ru.paths.forEach(naMost); writeFileSync(new URL('ruch.json', M), JSON.stringify(ru)); console.log('punkty torów', tory);
 writeFileSync(new URL('obiekty.json', M), JSON.stringify(ob));
 for (let k = 0; k < w * h; k++) D[k] = Math.round(H[k] * 50); const o = new Int16Array(4 + w * h); o.set([tx, tz, w, h]); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) o[4 + j * w + i] = D[j * w + i] - (i ? D[j * w + i - 1] : 0);
 writeFileSync(new URL('teren.bin', M), gzipSync(new Uint8Array(o.buffer), { level: 9 })); console.log('węzły wody', woda.length / 3, 'bez poziomu', fala.length);
