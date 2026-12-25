@@ -12,6 +12,6 @@ test('stan auta przechodzi przez sieć, a śmieci są odrzucane', () => {
 test('cudze auto jedzie płynnie między wiadomościami, a cisza je usuwa', () => {
   const e = createEkipa(); assert.equal(e.przyjmij({ id: A, n: 1, imie: 'Ola', g: [spakuj('Ola', 'sedan', car(0, 50))] }, 0), 'Ola'); assert.equal(e.przyjmij({ id: A, n: 1, imie: 'Ola', g: [] }, 0), null); const g = [...e.goscie.values()][0]; let old = 0;
   for (let i = 1; i <= 60; i++) { const t = i / 60; if (i % 6 === 0) e.przyjmij({ id: A, n: 1 + i, imie: 'Ola', g: [spakuj('Ola', 'sedan', car(50 * (t - 0.08), 50))] }, t); e.krok(1 / 60, t); assert.ok(g.car.x > old - 0.01 && g.car.x - old < 2, `skok ${g.car.x - old}`); old = g.car.x; }
-  assert.ok(Math.abs(old - 50) < 8, `pozycja ${old}`); assert.equal(e.kolejnosc(B), 1); assert.deepEqual(e.sprzataj(20), ['Ola']); assert.equal(e.goscie.size, 0);
+  assert.ok(Math.abs(old - 50) < 8, `pozycja ${old}`); assert.equal(e.kolejnosc(B), 1); assert.deepEqual(e.sprzataj(20), [[A, 'Ola']]); assert.equal(e.goscie.size, 0);
 });
 test('wyjście i ponowne dane', () => { const e = createEkipa(); e.przyjmij({ id: A, n: 1, g: [spakuj('A', 'rc', car(0))] }, 0); e.przyjmij({ id: A, n: 2, g: [], pa: 1 }, 1); assert.equal(e.ludzie.size + e.goscie.size, 0); assert.equal(e.przyjmij({ id: 'zly', n: 1, g: [] }, 1), null); });

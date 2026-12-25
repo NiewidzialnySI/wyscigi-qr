@@ -51,9 +51,9 @@ export function createEkipa() {
         c.speed = c.vx * Math.cos(c.a) + c.vz * Math.sin(c.a);
       }
     },
-    /** Usuwa tych, którzy zamilkli; zwraca ich imiona. */
+    /** Usuwa tych, którzy zamilkli; zwraca ich identyfikatory i imiona. */
     sprzataj(teraz) {
-      const out = []; for (const [id, p] of ludzie) if (teraz - p.kiedy > CISZA) { out.push(p.imie); ludzie.delete(id); for (const k of goscie.keys()) if (k.startsWith(id)) goscie.delete(k); }
+      const out = []; for (const [id, p] of ludzie) if (teraz - p.kiedy > CISZA) { out.push([id, p.imie]); ludzie.delete(id); for (const k of goscie.keys()) if (k.startsWith(id)) goscie.delete(k); }
       return out;
     },
     /** Miejsce na starcie: kolejne osoby stają jedna za drugą. */
