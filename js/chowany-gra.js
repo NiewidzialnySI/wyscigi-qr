@@ -1,6 +1,6 @@
 // Przebieg Chowanego na tym urządzeniu: role, pojazdy, łapanie, podpowiedzi i napisy. Zasady są w chowany.js, a gospodarz (host.js) podaje dostęp do gry w `h`.
 // W pokoju każde urządzenie liczy własne auta: szukający zgłasza trafienia, a chowający się sam uznaje, że został złapany.
-import { BRON, CHOWAJACY, ETAPY, FINAL, STREFA, UKRYJ, dotyka, etap, faza, granica, doEtapu, kryjowki, lufa, mozeTrafic, nowyStan, postep, rozpakujStan, slad, spakujStan, strzel, stygnie, szuka, trafiony, trzymaj, wCelu, wDal, widac } from './chowany.js';
+import { BRON, CHOWAJACY, ETAPY, FINAL, SLAD, STREFA, UKRYJ, coOdzew, dotyka, etap, faza, granica, doEtapu, kryjowki, lufa, mozeTrafic, nowyStan, postep, rozpakujStan, slad, spakujStan, strzel, stygnie, szuka, trafiony, trzymaj, wCelu, wDal, widac } from './chowany.js';
 import { makeStrefa, smuga, struga } from './chowany3d.js';
 import { autopilot, sledz, trasaOdAuta } from './nawigacja.js';
 import { street, tafla } from './miasto.js';
@@ -36,6 +36,13 @@ export function makeChowany(h) {
     const l = moi().filter(r => r.player), s = l.filter(r => szuka(r.chow)); return (R.faza === 'szukaj' && s.length && !R.wynik ? s : l).map(r => r.player);
   }
   function pokazWidoki() { const l = widoki(), k = l.map(p => p.id).join(); if (k !== R.widoki) { R.widoki = k; h.widoki(l); } }
+
+  /** Podpowiedzi z bliska: ukryte auto co jakiś czas się odzywa, a gdy szukający je widzi, ma nad sobą żółty znacznik. */
+  function znak(q, s, c, P, t) {
+    const nr = Math.floor((t - UKRYJ) / coOdzew(postep(t, R.min))), d = Math.min(1e9, ...h.oczy().map(o => Math.hypot(o.x - c.x, o.z - c.z))); if (s.odzew !== nr) { s.odzew = nr; if (nr > 0 && d < 260) h.sfx.odzew((1 - d / 260) ** 1.3); }
+    if (!(t < s.znakT)) { s.znakT = t + 0.25; s.widac = moi().some(r => r.player && szuka(r.chow) && Math.hypot(r.car.x - c.x, r.car.z - c.z) < SLAD.znak && widac(r.car, c, r.car.robot ? 13 : 1.6)); }
+    if (s.widac && !(t < s.znakP)) { s.znakP = t + 0.06; for (let i = 0; i < 5; i++) P.spawn(c.x, c.y + 5.5 + i * 0.75, c.z, { color: '#ffc400', power: 1.6, life: 0.2, size: 0.5 + i * 0.32, grow: 0.5 + i * 0.32, alpha: 0.9, drag: 0 }); }
+  }
 
   const gra = {
     stan: () => R, trwa: () => !!R && !R.wynik, szuka: p => szuka(p?.racer?.chow), czesc: () => R?.faza,
@@ -120,7 +127,8 @@ export function makeChowany(h) {
       if (R.faza === 'ukryj') return szuka(s) ? { kurtyna: Math.max(0, Math.ceil(UKRYJ - R.t)), gora: `Liczysz · ${czas(UKRYJ - R.t)}`, dol: 'Pozostali się chowają. Nie podglądaj!' } : { gora: `Schowaj się · ${czas(UKRYJ - R.t)}`, dol: 'Potem nie ruszysz się aż do finału' };
       if (szuka(s)) {
         const l = gra.slady(p).map(q => ({ q, d: Math.hypot(q.x - c.x, q.z - c.z) })).sort((a, b) => a.d - b.d)[0], n = s.top + 1, b = ETAPY[s.etap]?.bron, bron = b && { nazwa: BRON[b].nazwa, gotowa: !s.zar && !(s.czeka > 0) };
-        return { gora: `Szukaj · ${czas(doKonca)} · ${zostalo}`, dol: l ? (l.d < l.q.r ? `Jesteś w śladzie, szukaj w promieniu ${metry(l.q.r)}` : `Najbliższy ślad: ${metry(l.d - l.q.r)}`) : n < ETAPY.length ? `${ETAPY[n].nazwa} za ${czas(doEtapu(n, R.t, R.min))}` : '', kat: l && l.d >= l.q.r ? Math.atan2(l.q.z - c.z, l.q.x - c.x) : null, bron, wybor: s.top > 0 };
+        const g = Math.min(...chowajacy().map(q => Math.hypot(q.car.x - c.x, q.car.z - c.z)));
+        return { gora: `Szukaj · ${czas(doKonca)} · ${zostalo}`, dol: g < SLAD.goraco ? `Gorąco! Auto jest ${metry(g)} od Ciebie` : l ? (l.d < l.q.r ? `Jesteś w śladzie, szukaj w promieniu ${metry(l.q.r)}` : `Najbliższy ślad: ${metry(l.d - l.q.r)}`) : n < ETAPY.length ? `${ETAPY[n].nazwa} za ${czas(doEtapu(n, R.t, R.min))}` : '', kat: l && l.d >= l.q.r ? Math.atan2(l.q.z - c.z, l.q.x - c.x) : null, bron, wybor: s.top > 0 };
       }
       const blisko = Math.min(...R.lista.filter(q => szuka(q.stan) && !q.stan.odszedl).map(q => Math.hypot(q.car.x - c.x, q.car.z - c.z))), final = R.faza === 'final';
       return { gora: final ? `Możesz uciekać · ${czas(doKonca)}` : `Nie ruszaj się · ${czas(UKRYJ + R.min * 60 * FINAL - R.t)}`, dol: blisko < 160 ? `Szukający jest ${metry(blisko)} od Ciebie!` : `Do końca ${czas(doKonca)} · ${zostalo}`, alarm: blisko < 160 };
@@ -139,7 +147,7 @@ export function makeChowany(h) {
     klatka(dt) {
       if (koniec()) return; const P = h.czastki(), t = R.t, oczy = h.oczy();
       for (const q of R.lista) {
-        const s = q.stan, c = q.car, id = q.r?.player?.auto ?? q.auto; if (!szuka(s)) { if (R.faza === 'final') { const l = tafla(c.x, c.z, c.y); if (l !== null && l - c.y > 1.75 && Math.random() < dt * 14) P.burst(c.x, l + 0.15, c.z, 2, { color: h.kropla(), jitter: 1.6, vy: 1.5, g: 5, life: 0.9, size: 0.3, grow: 1.3, alpha: 0.7, drag: 1 }); } continue; }
+        const s = q.stan, c = q.car, id = q.r?.player?.auto ?? q.auto; if (!szuka(s)) { if (R.faza !== 'ukryj') { znak(q, s, c, P, t); const l = tafla(c.x, c.z, c.y); if (l !== null && l - c.y > 1.75 && Math.random() < dt * 14) P.burst(c.x, l + 0.15, c.z, 2, { color: h.kropla(), jitter: 1.6, vy: 1.5, g: 5, life: 0.9, size: 0.3, grow: 1.3, alpha: 0.7, drag: 1 }); } continue; }
         const E = R.efekty.get(q.klucz) ?? { nr: s.strzal[0], woda: 0, syrena: 0 }, bron = ETAPY.find(e => e.id === id)?.bron; R.efekty.set(q.klucz, E); const y = c.y + lufa(id), w = { x: s.strzal[1], y: s.strzal[2], z: s.strzal[3] }, d = Math.min(1e9, ...oczy.map(o => Math.hypot(o.x - c.x, o.z - c.z)));
         if (s.strzal[0] !== E.nr) { E.nr = s.strzal[0]; if (bron === 'woda') E.woda = t + BRON.woda.trwa; else if (bron) smuga(P, bron, c.x + Math.cos(c.a) * 1.6, y, c.z + Math.sin(c.a) * 1.6, w); if (!q.r && d < 200 && bron) h.sfx[bron](1 - d / 200); }
         if (E.woda > t && bron === 'woda') struga(P, c.x + Math.cos(c.a) * 1.8, y, c.z + Math.sin(c.a) * 1.8, w, h.kropla(), dt);
