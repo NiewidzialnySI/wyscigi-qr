@@ -1,6 +1,8 @@
 // Czat głosowy w pokoju: dźwięk leci bezpośrednio między urządzeniami (WebRTC), łącze w pokoju tylko ustawia połączenie (sygnalizacja).
 // Mikrofon jest domyślnie wyłączony; włącza się tylko na czas trzymania przycisku (naciśnij i mów).
-const ICE = [{ urls: 'stun:stun.l.google.com:19302' }];
+// Bezpośrednie połączenie pokazuje drugiej stronie adres IP (jak w każdej rozmowie WebRTC bez własnego przekaźnika); bez TURN czasem się nie uda w ogóle.
+// Własny serwer STUN/TURN dopisuje się tu na początku, podobnie jak własny broker w SERWERY (js/lacze.js); te darmowe zostają jako zapas.
+const ICE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }];
 
 /**
  * mojeId: własny identyfikator w pokoju (do ustalenia, kto dzwoni pierwszy).
