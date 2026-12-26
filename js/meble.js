@@ -1,6 +1,7 @@
 // Obiekty przy ulicach w prawdziwych miejscach (OpenStreetMap): wiaty, ławki, płoty, billboardy, szlabany, pomniki, kominy.
 import { naRynku } from './rynek-dane.js';
 import { KROL } from './blanki-dane.js';
+import { parkowaFontanna, parkowyPomnik } from './parki-dane.js';
 import * as THREE from 'three';
 import { KOMIN } from './muzea-dane.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -88,8 +89,8 @@ export function* mebleTile(key, t, root, cx, cz, k, { many, mat4, clear, props }
     const put = (geo, mat, list, g = near, mk = p => at(p), o = {}) => { const m = many(geo, mat, list.map(mk), { parent: g, ...o }); if (m) props?.inst(m, list); return m; };
     for (const n of ['bench', 'bin', 'bells', 'charger', 'vend', 'post', 'bollard']) put(G[n], k.solid, here2(n)); for (const n of ['clock', 'column', 'board', 'stop']) put(G[n], k.solid, here2(n), far);
     put(k.pane, k.glass, here2('stop'), near, undefined, { cast: false }); put(k.drum, k.poster, here2('column'), far); { const l = here2('board'); k.ads.forEach((m, i) => put(k.face, m, l.filter(p => Math.abs(Math.round(p[0] + p[1])) % 6 === i), far, undefined, { cast: false })); }
-    for (let i = 0; i < 4; i++) put(G['memo' + i], k.solid, here2('memo').filter(p => p[3] === i && !naRynku(p[0], p[1]) && Math.hypot(p[0] - KROL[0], p[1] - KROL[1]) > 6), far); // pomnik i studzienkę na Starym Rynku rysuje rynek.js
-    { const f = here2('fountain').filter(p => !naRynku(p[0], p[1])), s = p => mat4(p[0], height(p[0], p[1]), p[1], 0, [p[2], Math.min(2.2, p[2] * 0.5), p[2]]); put(G.basin, k.solid, f, far, s); put(G.pond, k.water, f, far, s, { cast: false }); put(G.jet, k.glass, f, near, s, { cast: false }); }
+    for (let i = 0; i < 4; i++) put(G['memo' + i], k.solid, here2('memo').filter(p => p[3] === i && !naRynku(p[0], p[1]) && !parkowyPomnik(p[0], p[1]) && Math.hypot(p[0] - KROL[0], p[1] - KROL[1]) > 6), far); // pomnik i studzienkę na Starym Rynku rysuje rynek.js
+    { const f = here2('fountain').filter(p => !naRynku(p[0], p[1]) && !parkowaFontanna(p[0], p[1])), s = p => mat4(p[0], height(p[0], p[1]), p[1], 0, [p[2], Math.min(2.2, p[2] * 0.5), p[2]]); put(G.basin, k.solid, f, far, s); put(G.pond, k.water, f, far, s, { cast: false }); put(G.jet, k.glass, f, near, s, { cast: false }); }
     for (const n of ['rack', 'bikes']) { const l = here2(n), m = [], own = []; for (const p of l) for (let i = 0; i < p[3]; i++) { const v = (i - (p[3] - 1) / 2) * 1.4; m.push(mat4(p[0] - Math.sin(p[2]) * v, height(p[0], p[1]), p[1] + Math.cos(p[2]) * v, -p[2])); own.push(p); } props?.inst(many(G.hoop, k.solid, m, { parent: near }), own); const has = m.map((_, i) => n === 'bikes' || i * 7 % 5 < 2); props?.inst(many(G.bike, k.solid, m.filter((_, i) => has[i]), { parent: near, colors: n === 'bikes' ? undefined : ['#fff', '#9fb6d8', '#7a7a80', '#a8d0a0'] }), own.filter((_, i) => has[i])); if (!props) many(G.bike, k.solid, m.filter((_, i) => has[i]), { parent: near }); }
     { const l = here2('gate'); put(G.gate, k.solid, l, near, p => mat4(p[0] + Math.sin(p[2]) * p[3] / 2, height(p[0], p[1]), p[1] - Math.cos(p[2]) * p[3] / 2, -p[2])); put(G.arm, k.solid, l, near, p => mat4(p[0] + Math.sin(p[2]) * p[3] / 2, height(p[0], p[1]), p[1] - Math.cos(p[2]) * p[3] / 2, -p[2], [1, 1, p[3]])); }
     { const l = here2('bump'); for (const w of [0, 1]) many(w ? k.table : k.slab, k.bump, l.filter(p => p[4] === w).map(p => at(p, [1, 1, p[3] - 1])), { parent: near, cast: false }); }
