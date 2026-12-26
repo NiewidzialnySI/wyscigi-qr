@@ -5,6 +5,7 @@ import { kafelRonda, naJezdni } from './rondo-dane.js';
 import { mebleKafla } from './meble-dane.js';
 import { podworkaKafla } from './podworka-dane.js';
 import { DODATKI, skoraBudynku } from './galerie-dane.js';
+import { bezBasenow, poprawParki } from './parki-dane.js';
 import { AUTA } from './unilever-dane.js';
 import { tunel, ulozTunele } from './tunele.js';
 import { KAFLE, ULICE } from './miasto-dane.js';
@@ -89,12 +90,12 @@ function decode(key, d) {
   for (const k of ['train', 'tram']) if (t.spans.some(s => s.name === 'Most kolejowy')) t[k] = t[k].flatMap(l => bezTorowPod(l)); // tor jest na moście, a nie drugi raz pod nim
   t.duchy = t.deck.filter(p => podPrzeslem(p[0])); if (t.duchy.length) { t.deck = t.deck.filter(p => !t.duchy.includes(p)); const przy = (x, z) => t.duchy.some(([r]) => odlBoku(r, x, z) < 1.5) && !t.deck.some(([r]) => odlBoku(r, x, z) < 1); t.rail = t.rail.flatMap(l => { const o = [[]]; for (let i = 0; i + 3 < l.length; i += 2) { if (przy((l[i] + l[i + 2]) / 2, (l[i + 1] + l[i + 3]) / 2)) { o.push([]); continue; } const q = o.at(-1); if (!q.length) q.push(l[i], l[i + 1]); q.push(l[i + 2], l[i + 3]); } return o.filter(q => q.length).map(q => Float64Array.from(q)); }); }
   for (const s of t.spans) if (s.name) t.names.push({ name: s.name, w: s.w, l: [s.ax, s.az, s.bx, s.bz] });
-  if (brzegi?.[key]) t.brzegi = ulozBrzegi(brzegi[key], ox, oz, (x, z) => height(x, z) - lustro(x, z));
+  if (brzegi?.[key]) t.brzegi = ulozBrzegi(bezBasenow(brzegi[key], ox, oz), ox, oz, (x, z) => height(x, z) - lustro(x, z));
   t.place = (place_?.[key] ?? []).map(p => p.map(r => Float64Array.from(r, (v, i) => v / 5 + (i % 2 ? oz : ox))));
   t.stalls = (parking?.[key] ?? []).filter(p => inPolys(t.place, p[0], p[1])); // tu malujemy linie miejsc
   t.parked = [...(parking?.[`${tx}_${tz}`] ?? []), ...((parking && AUTA[key]) || [])].map(p => [...p]); // zaparkowane tylko tam, gdzie wolno (tools/parkingi.py)
   if (t.ramps.length) t.parked = t.parked.filter(p => t.ramps.every(r => Math.hypot(p[0] - r.x - Math.cos(r.a) * 20, p[1] - r.z - Math.sin(r.a) * 20) > 46));
-  const mury = poprawRynek(t);
+  const mury = [...poprawRynek(t), ...poprawParki(t, (x, z) => !['water', 'asphalt', 'cobble', 'kostka'].some(k => inPolys(t[k], x, z)) && !t.builds.some(b => inPoly([b.r], x, z)))];
   t.trees = t.trees.filter(p => !(spanGrid.get(cellKey(p[0], p[1])) ?? []).some(s => { const dx = s.bx - s.ax, dz = s.bz - s.az, u = Math.max(0, Math.min(1, ((p[0] - s.ax) * dx + (p[1] - s.az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(s.ax + dx * u - p[0], s.az + dz * u - p[1]) < s.w / 2 + 4 && height(p[0], p[1]) + 18 * (p[4] ?? p[2]) > s.ay + (s.by - s.ay) * u - 2; })); // drzewa nie przebijają mostów
   // Siatka przeszkód: ściany jako odcinki, pnie i auta jako koła
   const grid = t.grid = new Map(), put = (x, z, v) => { const k = Math.floor(x / CELL) * 65536 + Math.floor(z / CELL); grid.has(k) ? grid.get(k).push(v) : grid.set(k, [v]); };

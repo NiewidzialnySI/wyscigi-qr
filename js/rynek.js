@@ -184,7 +184,7 @@ export function* rynekTile(t, root, cx, cz, wsp, fronty, { many, mat4, clear, pr
   blankiTile(m, { tu, root, cx, cz, kit, D }); yield;
   for (const [k, q] of Object.entries(m.k)) siatka(q, k === 'krata' ? krata : kit.mats[k], k !== 'napis' && k !== 'szyba', domy[k]); yield;
   for (const stara of [false, true]) {
-    const l = t.lamps.filter(p => p.retro && !!p.stara === stara && clear(p[0], p[1])); if (!l.length) continue; const g = new THREE.Group(); g.position.set(-cx, 0, -cz); root.add(g); const M = l.map(p => mat4(p[0], height(p[0], p[1]), p[1], -p[2]));
+    const l = t.lamps.filter(p => p.retro && !p.parkowa && !!p.stara === stara && clear(p[0], p[1])); if (!l.length) continue; const g = new THREE.Group(); g.position.set(-cx, 0, -cz); root.add(g); const M = l.map(p => mat4(p[0], height(p[0], p[1]), p[1], -p[2]));
     props?.inst(many(stara ? kit.latarnia : kit.lampa, kit.zeliwo, M, { parent: g }), l); props?.inst(many(stara ? kit.szklo : kit.klosz, wsp.glow, M, { parent: g, cast: false }), l); if (wsp.pool) props?.inst(many(wsp.poolGeo, wsp.pool, M, { parent: g, cast: false, receive: false }), l, 1, true);
   }
 }
