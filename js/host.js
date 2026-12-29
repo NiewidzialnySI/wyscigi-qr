@@ -13,7 +13,7 @@ import { naParkingu } from './parking-pb.js';
 import { podZiemia, wSrodku, wolne } from './tunele.js';
 import { PLYWA } from './wyskok.js';
 import { MIEJSCA, dno, grunt, height, inBuilding, loadTerrain, loadThings, place, roof, street, setExtra, tafla, tileAt } from './miasto.js';
-import { AUTA, BIEGI, NA_START, PIESZO, auto, nextAuto, rozmiar } from './auta.js';
+import { AUTA, BIEGI, NA_START, PIESZO, auto, nextAuto, prevAuto, rozmiar } from './auta.js';
 import { DOMYSLNY, EFEKTY, czytajGaraz } from './garaz.js';
 import { makeGaraz } from './garaz-ui.js';
 import { akcja, przemien } from './burzenie.js';
@@ -146,7 +146,7 @@ for (const ev of ['keydown', 'keyup']) addEventListener(ev, e => {
   if (!playing() || ![...players.values()].some(p => p.local)) return;
   e.preventDefault(); if (ev === 'keydown') down.add(e.code);
 });
-addEventListener('keydown', e => { if (typing(e) || e.repeat || e.ctrlKey || e.altKey || e.metaKey || !['KeyC', 'Slash'].includes(e.code)) return; const p = players.get(e.code === 'Slash' && players.has('klawisze-1') ? 'klawisze-1' : 'klawisze-0'); if (p && playing()) swapCar(p); });
+addEventListener('keydown', e => { if (typing(e) || e.repeat || e.ctrlKey || e.altKey || e.metaKey || !['KeyC', 'Slash'].includes(e.code)) return; const p = players.get(e.code === 'Slash' && players.has('klawisze-1') ? 'klawisze-1' : 'klawisze-0'); if (p && playing()) swapCar(p, e.shiftKey && e.code === 'KeyC' ? prevAuto(p.auto) : null); });
 // Kierunkowskazy: Q lewy, E prawy, X awaryjne; bez wciskania włączają się same przy wolnym skręcaniu
 addEventListener('keydown', e => { const w = { KeyQ: -1, KeyE: 1, KeyX: 2 }[e.code]; if (!w || typing(e) || e.repeat || e.ctrlKey || e.altKey || e.metaKey || !playing()) return; sprzet(players.get('klawisze-0'), { [-1]: 'lewy', 1: 'prawy', 2: 'awaryjne' }[w]); });
 addEventListener('blur', () => down.clear());
@@ -164,7 +164,7 @@ function setKeyboard(n) {
   const p = players.get('klawisze-0'); if (p) p.name = n > 1 ? 'WASD' : imieMoje() || 'Gracz PC';
   document.querySelector(`[name=keyboard][value="${n}"]`).checked = true; drawPanel();
 }
-document.getElementById('auta').addEventListener('change', () => { for (const p of players.values()) if (p.keys !== undefined || p.touch) p.auto = picked('auto'); });
+document.getElementById('auta').addEventListener('change', () => { try { localStorage.setItem('auto', picked('auto')); } catch { /* tryb prywatny */ } for (const p of players.values()) if (p.keys !== undefined || p.touch) p.auto = picked('auto'); });
 function readLocal(dt) {
   const pads = navigator.getGamepads?.() ?? [];
   for (const g of pads) if (g && g.connected && !players.has(`pad-${g.index}`) && g.buttons.some(b => b.pressed)) addLocal(`pad-${g.index}`, `Pad ${g.index + 1}`, { pad: g.index });
@@ -345,10 +345,13 @@ function sprzet(p, co) {
 /** Zmiana auta na następne albo na wskazane. W jeździe swobodnej działa od razu. */
 function swapCar(p, id = null) {
   if (playing() && chow.zmien(p, id)) return; id ??= nextAuto(p.auto);
+  if (p.local) try { localStorage.setItem('auto', auto(id).id); } catch { /* tryb prywatny */ }
   if (sim.track.free || !playing()) p.auto = auto(id).id; const r = p.racer; if (p.keys === 0 || p.touch) document.querySelector(`[name=auto][value="${p.auto}"]`).checked = true;
   if (r && sim.track.free && playing()) { remodel(r); if (p.cam) p.cam.back = 14; say(p, r.car.spec?.fly ? p.keys !== undefined ? 'Kliknij obraz, a myszą się rozejrzysz' : 'Gaz: do przodu. Prawy kciuk: rozglądanie' : auto(p.auto).name, r.car.spec?.fly ? 5 : 1.5); }
 }
 const demo = () => { setGrid([], 5, Infinity); audio.deszcz(false); };
+/** Wraca autem na najbliższą ulicę, gdy utknie w terenie albo wodzie. */
+function naDroge(p) { const c = p?.racer?.car; if (!c || !playing() || !sim.track.free || chow.trwa()) return; const s = street(c.x, c.z); if (!s) return say(p, 'Nie widzę tu ulicy', 1.6); moveTo(c, s); p.cam = null; say(p, s.name ? `Na drodze: ${s.name}` : 'Na drodze', 1.6); }
 
 /** Mecz rankingowy: trasę albo miejsce losuje ten, kto zaczyna. */
 function zacznijMecz(gra) {
@@ -517,7 +520,7 @@ function koniecTrasy(p) { if (!p?.nav) return; p.nav = null; if (p.racer) p.race
 /** Punkty za styl i rekordy zapisane w przeglądarce. */
 const rekordy = (() => { try { return JSON.parse(localStorage.rekordy ?? '{}'); } catch { return {}; } })();
 function punktuj(r, dt) {
-  const p = r.player, st = p.pkt ??= nowePunkty(), hit = sim.events.some(e => e.slot === r.car.slot && (e.type === 'dent' || (e.type === 'crash')));
+  const p = r.player; p.droga = (p.droga ?? 0) + Math.abs(r.car.speed) * dt; st = p.pkt ??= nowePunkty(), hit = sim.events.some(e => e.slot === r.car.slot && (e.type === 'dent' || (e.type === 'crash')));
   for (const e of licz(st, r.car, dt, sim.traffic?.cars ?? [], hit)) {
     if (e.typ === 'strata') { say(p, 'Seria stracona', 1.6); continue; }
     const best = e.punkty > (rekordy.seria ?? 0); if (best) { rekordy.seria = e.punkty; try { localStorage.rekordy = JSON.stringify(rekordy); } catch { /* bez zapisu */ } } say(p, `${best && e.punkty > 300 ? 'Rekord! ' : ''}+${e.punkty.toLocaleString('pl')} pkt`, 2.2); if (e.punkty > 300) audio.sfx.pickup();
@@ -873,7 +876,7 @@ function buildHud() {
     const tl = el('div', 'tl'), bl = el('div', 'bl'); tl.append(p.hud.pos, p.hud.of); bl.append(p.hud.name, p.hud.lap);
     p.hud.speed.append(p.hud.kmh, el('small', '', 'km/h'), p.hud.hp); p.hud.speed.prepend(p.hud.lewy, p.hud.bieg, p.hud.prawy); p.hud.nav.append(p.hud.nstrz, p.hud.nza, p.hud.ntek, p.hud.nuw, p.hud.nres); p.hud.nav.hidden = true; cell.append(p.hud.nav, tl, bl, p.hud.power, p.hud.speed, p.hud.msg, p.hud.seria, p.hud.celownik); p.hud.celownik.hidden = true; if (p.hud.chow) cell.append(p.hud.chow.box, p.hud.chow.kurtyna); hud.append(cell);
   }
-  const n = views.length; $('map').hidden = !n || !!sim.track.free; $('quit').hidden = !n; $('zmien').hidden = !n || !sim.track.free; $('jedz').hidden = $('trasa').hidden = !n || !sim.track.free || chow.trwa(); $('trasabox').hidden = $('garaz').hidden = true; hint(n > 0); wiecej(false); $('ulicabox').hidden = true; $('map').dataset.place = n === 1 ? 'corner' : n === 2 ? 'bottom' : n === 3 || n === 5 ? 'cell' : 'none';
+  const n = views.length; $('map').hidden = !n || !!sim.track.free; $('quit').hidden = !n; $('zmien').hidden = $('nadrodze').hidden = !n || !sim.track.free; $('jedz').hidden = $('trasa').hidden = !n || !sim.track.free || chow.trwa(); $('trasabox').hidden = $('garaz').hidden = true; hint(n > 0); wiecej(false); $('ulicabox').hidden = true; $('map').dataset.place = n === 1 ? 'corner' : n === 2 ? 'bottom' : n === 3 || n === 5 ? 'cell' : 'none';
 }
 
 let hintEnd = 0;
@@ -888,7 +891,7 @@ function hint(on, stay = false) {
 function drawHud(list) {
   for (const p of views) {
     const h = p.hud, c = p.racer.car;
-    if (sim.track.free) { rysujNav(p, c); set(h.lap, c.street || 'Bydgoszcz'); set(h.of, c.woda === 1 ? `Pod wodą ${Math.max(1, Math.round((tafla(c.x, c.z, c.y) - c.y) / 2))} m` : c.spec?.fly || c.wings ? `Wysokość ${Math.max(0, Math.round((c.hop ?? 0) / 2))} m` : c.dmg > 0.04 ? `Uszkodzenia ${Math.round(c.dmg * 100)}%` : ''); drawMini(h.mini, c, p.nav?.trasa, p); }
+    if (sim.track.free) { rysujNav(p, c); set(h.lap, `${c.street || 'Bydgoszcz'} · ${(p.droga ?? 0) >= 1000 ? `${((p.droga ?? 0) / 1000).toFixed(1).replace('.', ',')} km` : `${Math.round(p.droga ?? 0)} m`}`); set(h.of, c.woda === 1 ? `Pod wodą ${Math.max(1, Math.round((tafla(c.x, c.z, c.y) - c.y) / 2))} m` : c.spec?.fly || c.wings ? `Wysokość ${Math.max(0, Math.round((c.hop ?? 0) / 2))} m` : c.dmg > 0.04 ? `Uszkodzenia ${Math.round(c.dmg * 100)}%` : ''); drawMini(h.mini, c, p.nav?.trasa, p); }
     else { set(h.pos, list.indexOf(p.racer) + 1); set(h.of, `/${list.length}`); set(h.lap, `Okrążenie ${lapOf(sim, c)}/${sim.laps}`); }
     set(h.power, moc(c) ? moc(c) + (p.keys === undefined ? '' : p.keys ? ' · Enter' : ' · Spacja') : ''); h.power.dataset.p = c.power ?? (moc(c) ? 'turbo' : '');
     if (h.chow) rysujChowany(p, c);
@@ -1015,7 +1018,7 @@ plan.ustawTrase(() => { const n = (ja() ?? views[0])?.nav; return n ? n.trasa : 
 addEventListener('keydown', e => { if (typing(e) || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return; if (e.code === 'KeyB') garaz.pokaz(); else if (e.code === 'KeyU' && playing()) wiecej(!panel.otwarty()); else if (e.code === 'Escape' && panel.otwarty()) wiecej(false); else if (e.code === 'KeyJ' && playing() && sim.track.free) { e.preventDefault(); otworzTrase(); } else if (e.code === 'Escape') $('garaz').hidden = true; });
 addEventListener('keydown', e => { const co = { KeyL: 'swiatla', KeyI: 'led', KeyY: 'klakson', KeyO: 'drzwi', KeyV: 'widok', KeyR: 'robot', KeyF: 'cios', KeyG: 'laser', KeyK: 'autopilot', NumpadAdd: 'biegplus', NumpadSubtract: 'biegminus', Equal: 'biegplus', Minus: 'biegminus' }[e.code] ?? (/^(Digit|Numpad)[0-6]$/.test(e.code) ? +e.code.at(-1) : undefined); if (co !== undefined && !typing(e) && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) sprzet(players.get('klawisze-0'), co); });
 addEventListener('keydown', e => { if (typing(e) || e.repeat || e.ctrlKey || e.altKey || e.metaKey || !playing()) return; if (e.code === 'KeyP') nextPogoda(); else if (e.code === 'KeyN') nextPora(); });
-AUTA.forEach(a => { const l = el('label', ''), inp = document.createElement('input'); Object.assign(inp, { type: 'radio', name: 'auto', value: a.id, checked: a.id === 'szybkie' }); const s = el('span', '', a.name); s.append(el('small', '', `${a.kmh} km/h`)); l.append(inp, s); $('auta').append(l); });
+AUTA.forEach(a => { const l = el('label', ''), inp = document.createElement('input'); Object.assign(inp, { type: 'radio', name: 'auto', value: a.id, checked: a.id === (localStorage.getItem('auto') ?? 'szybkie') }); const s = el('span', '', a.name); s.append(el('small', '', `${a.kmh} km/h`)); l.append(inp, s); $('auta').append(l); });
 MIEJSCA.forEach(([name], i) => { const l = el('label', ''), inp = document.createElement('input'); Object.assign(inp, { type: 'radio', name: 'place', value: i, checked: !i }); l.append(inp, el('span', '', name)); $('places').append(l); inp.addEventListener('change', () => { startAt = null; $('ulica').value = ''; $('ulicawynik').textContent = ''; loadTrack(trackIx); }); });
 const pominIntro = () => { $('intro').hidden = true; $('loading-tekst').hidden = false; };
 $('intro-pomin').addEventListener('click', pominIntro);
@@ -1039,7 +1042,8 @@ const FREE_IX = TRACKS.findIndex(t => t.free);
 for (const i of document.querySelectorAll('[name=tryb]')) { i.checked = (i.value === 'swobodna') === (trackIx === FREE_IX); i.addEventListener('change', zmienTryb); }
 for (const i of document.querySelectorAll('[name=mini]')) i.addEventListener('change', zmienTryb);
 function zmienTryb() { ranking.przestan(); if (ranking.mecz()) wyjdzZPokoju(); const ix = picked('tryb') === 'swobodna' || wybranyChowany() ? FREE_IX : +(sessionStorage.trasa ?? 0); document.querySelectorAll('[name=track]')[ix].checked = true; srodek = null; if (ix === trackIx && ready) { toLobby(); pokazPola(); } else loadTrack(ix); }
-$('zmien').addEventListener('click', () => { const p = players.get('klawisze-0') ?? views[0]; if (p && playing()) swapCar(p); $('zmien').blur(); });
+$('zmien').addEventListener('click', () => { garaz.pokaz(true); $('zmien').blur(); });
+$('nadrodze').addEventListener('click', () => { naDroge(ja() ?? views[0]); $('nadrodze').blur(); });
 $('pomoc').addEventListener('click', () => { hint($('hint').hidden, true); $('pomoc').blur(); });
 // Wpisywanie ulicy: przed startem w panelu, w trakcie jazdy klawiszem T
 const openUlica = () => { if (chow.trwa()) return; down.clear(); $('ulicabox').hidden = false; $('ulicaerr').textContent = ''; $('cel').value = ''; $('cel').focus(); };
@@ -1051,7 +1055,7 @@ const showPlan = () => { for (const p of players.values()) if (p.nav?.czeka) p.n
 /** Strefa i podpowiedzi Chowanego na dużej mapie. */
 const kolaMapy = () => chow.trwa() ? [{ ...chow.stan(), r: STREFA, strefa: true }, ...chow.slady(ja() ?? views[0])] : [];
 $('mapa').addEventListener('click', showPlan);
-addEventListener('keydown', e => { if (typing(e)) return; if (e.code === 'KeyH' && !e.repeat && !e.ctrlKey && !e.metaKey && playing()) hint($('hint').hidden, true); else if (e.code === 'KeyT' && !e.repeat && !e.ctrlKey && !e.metaKey && playing() && sim.track.free) { e.preventDefault(); openUlica(); } else if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey) showPlan(); else if (e.code === 'Escape' && plan.isOpen()) plan.toggle(null, false); });
+addEventListener('keydown', e => { if (typing(e)) return; if (e.code === 'KeyH' && !e.repeat && !e.ctrlKey && !e.metaKey && playing()) hint($('hint').hidden, true); else if (e.code === 'KeyT' && !e.repeat && !e.ctrlKey && !e.metaKey && playing() && sim.track.free) { e.preventDefault(); openUlica(); } else if (e.code === 'Backspace' && playing()) { e.preventDefault(); naDroge(ja() ?? views[0]); } else if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey) showPlan(); else if (e.code === 'Escape' && plan.isOpen()) plan.toggle(null, false); });
 for (const i of document.querySelectorAll('[name=keyboard]')) i.addEventListener('change', () => setKeyboard(+i.value));
 $('sound').addEventListener('click', () => { audio.unlock(); audio.setMuted(!audio.muted); $('sound').textContent = audio.muted ? 'Włącz dźwięk' : 'Wycisz'; $('sound').setAttribute('aria-pressed', String(audio.muted)); });
 $('full').addEventListener('click', () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}));

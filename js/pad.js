@@ -174,7 +174,7 @@ function paint() {
 }
 const wyslij = m => { if (conn?.open) conn.send(m); };
 $('bminus').addEventListener('click', () => wyslij({ t: 'sprzet', k: 'biegminus' })); $('bplus').addEventListener('click', () => wyslij({ t: 'sprzet', k: 'biegplus' }));
-const okno = makeGaraz($('garaz'), () => ({ auto: state?.auto ?? 'szybkie', garaz }), q => { if (q.auto) { wyslij({ t: 'auto', k: q.auto }); if (state) state.auto = q.auto; } if (q.garaz) { Object.assign(garaz, czytajGaraz({ ...garaz, ...q.garaz })); store.set('garaz', JSON.stringify(garaz)); wyslij({ t: 'garaz', g: garaz }); } });
+const okno = makeGaraz($('garaz'), () => ({ auto: state?.auto ?? 'szybkie', garaz }), q => { if (q.auto) { wyslij({ t: 'auto', k: q.auto }); store.set('auto', q.auto); if (state) state.auto = q.auto; } if (q.garaz) { Object.assign(garaz, czytajGaraz({ ...garaz, ...q.garaz })); store.set('garaz', JSON.stringify(garaz)); wyslij({ t: 'garaz', g: garaz }); } });
 // Wszystkie funkcje: pod „Menu” komplet, a najczęstsze zawsze pod ręką
 const wykonaj = k => {
   if (k === 'menu') panel.pokaz(true); else if (k === 'garaz') okno.pokaz(true); else if (k === 'mapa') mapa(true); else if (k === 'koniec') koniec();
