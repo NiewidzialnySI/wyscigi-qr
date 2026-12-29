@@ -55,6 +55,13 @@ test('ładowanie nie wywala się na starym index.html z cache i ma limit czasu',
   const host = plik('js/host.js');
   assert.match(host, /const el = \$\('loading-pasek'\); if \(el\?\./); // brak paska w starym HTML nie blokuje startu
   assert.match(host, /45000, 'dane miasta'/); // telefon nie wisi w nieskończoność na napisie ładowania
-  assert.match(plik('sw.js'), /PAMIEC = 'wyscigi-2'/); // nowa pamięć: stary cache nie miesza się z nowym kodem
+  assert.match(plik('sw.js'), /PAMIEC = 'wyscigi-3'/); // nowa pamięć: stary cache nie miesza się z nowym kodem
   assert.doesNotMatch(host, /; st = p\.pkt/); // brak deklaracji = ReferenceError w module
+});
+
+test('galeria garażu nie wywala startu, zanim powstanie lista aut', () => {
+  const host = plik('js/host.js');
+  assert.match(host, /:checked`\)\?\.value/); // picked() bez zaznaczonego radio zwraca undefined, nie rzuca
+  assert.match(host, /picked\('auto'\) \?\? localStorage\.getItem\('auto'\) \?\? 'szybkie'/); // garaż ma zapasowe auto na starcie
+  assert.match(plik('index.html'), /Błąd uruchamiania gry/); // błąd startu widać na ekranie ładowania
 });
