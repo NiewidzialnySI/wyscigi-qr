@@ -93,3 +93,15 @@ body[data-mode=touch] #pad.chow { grid-template: "head head head head" auto "szy
 
 #wyborMini .rank { background: #2f5d8f; color: var(--paper); } #rankwyscig { grid-column: 2; } #rankchowany { grid-column: 3; } .szuka :is(.pedal, #steer, #gauge, #dronpatrz) { visibility: hidden; } #rankstop { grid-row: 2 / -1; grid-column: 1 / -1; align-self: center; justify-self: center; z-index: 2; background: #3b3d49; color: var(--paper); }
 @media (orientation: portrait) { #wyborMini .rank { grid-column: auto; } }
+
+/* Wygoda gry: większe cele dotykowe, focus, ekran dołączania na środku */
+:root { color-scheme: dark; }
+button, summary, label, a { touch-action: manipulation; }
+header #ustbtn { width: 48px; height: 48px; font-size: 21px; }
+#skrzynia button { height: 52px; }
+.wybory button { min-height: 48px; }
+#use.empty { color: #b9bbc6; }
+body[data-view=join] { display: grid; place-items: center; overflow-y: auto; }
+#join { width: 100%; }
+@media (orientation: landscape) and (max-height: 480px) { #join { padding: 10px 20px; gap: 7px; } #join h1 { font-size: 25px; margin: 0; } }
+@media (prefers-reduced-motion: reduce) { .pedal.on, #chow .on { filter: none; outline: 3px solid #fff; outline-offset: -3px; } }

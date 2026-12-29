@@ -12,3 +12,9 @@
 .sz[data-f=menu] { background: #ffc531; color: #15161c; } .sz.on { color: #35ff62; } .sz.on[data-f=awaryjne] { color: #ff5a44; } .sz.on.dlugie { color: #6fb4ff; } .sz:disabled { opacity: .35; }
 .podp { flex: 1 1 100%; grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 5px; max-height: 38vh; overflow-y: auto; touch-action: pan-y; } .podp button { flex: 1 1 100%; display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 10px 13px !important; border: 0; border-radius: 8px; background: #2f323e !important; color: #f4f1e8 !important; font: inherit; font-size: 17px !important; font-weight: 400; text-align: left; } .podp small { font-size: 13px; color: #c3c0b6; } .podp .pnr { flex: 0 0 auto; min-width: 54px; justify-content: center; font-weight: 700; } .podp button:is(.on, :hover) { background: #4a4d5a !important; }
 @media (max-width: 480px) { .sz[data-f=menu] { flex: 1.5 !important; flex-direction: column; gap: 0; font-size: 13px; } .sz[data-f=menu] svg { width: 22px; height: 20px; } }
+
+/* Wygoda gry: widoczny focus klawiatury i większe podpowiedzi adresów */
+.panel button:focus-visible, .podp button:focus-visible, .sz:focus-visible { outline: 3px solid #7fb0ff; outline-offset: 2px; }
+.podp button { min-height: 48px; }
+.pzamknij, .pkoniec { min-height: 48px; }
+.sz { touch-action: manipulation; }

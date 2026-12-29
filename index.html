@@ -22,7 +22,7 @@
 <div id="hud"></div>
 <canvas id="map" hidden aria-hidden="true"></canvas>
 <aside>
-  <header><h1>Wyścigi QR</h1><div class="tools"><button id="sound" type="button">Wycisz</button><button id="full" type="button">Pełny ekran</button></div></header>
+  <header><h1>Wyścigi QR</h1><div class="tools"><button id="sound" type="button" aria-pressed="false">Wycisz</button><button id="full" type="button">Pełny ekran</button></div></header>
   <div id="menu">
     <section id="join">
       <a id="qr" target="_blank" rel="noopener" aria-label="Otwórz pilota w nowej karcie"></a>
@@ -32,7 +32,7 @@
     <ol id="board" aria-label="Gracze"></ol>
     <p id="rankwynik" role="status" hidden></p>
     <section id="pokoj"><h2>Graj z innymi</h2>
-      <label for="imie">Twoja nazwa</label><input id="imie" type="text" maxlength="14" autocomplete="off" placeholder="np. Ola">
+      <label for="imie">Twoja nazwa</label><input id="imie" type="text" maxlength="14" autocomplete="nickname" autocapitalize="words" enterkeyhint="done" placeholder="np. Ola">
       <div id="pokojbez"><ul id="serwery" aria-label="Serwery"></ul><p id="serwerystan" role="status"></p>
         <button id="serwernowy" type="button">Załóż własny serwer</button>
         <details id="nakod"><summary>Prywatny pokój na kod</summary><button id="pokojnowy" type="button">Utwórz pokój</button>
