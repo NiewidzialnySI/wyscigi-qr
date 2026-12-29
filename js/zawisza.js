@@ -1,4 +1,4 @@
-// Stadion Zawiszy i okolice: niebieska bieżnia, boisko, trybuny z zadaszeniem od Gdańskiej, maszty, boisko treningowe.
+// Stadion Zawiszy i okolice: niebieska bieżnia, boisko, niebiesko-żółte trybuny, dach nad Trybuną B (zachód), stara Trybuna A ze szklaną ścianą od Gdańskiej, maszty, boisko treningowe.
 // Wygląd według zdjęć i opisów BCS Bydgoszcz/Wikipedii jako wzoru; dane: js/zawisza-dane.js.
 import * as THREE from 'three';
 import { TILE, height } from './miasto.js';
@@ -12,9 +12,9 @@ const rura = (a, b, r) => { const A = new THREE.Vector3(...a), B = new THREE.Vec
 /** Punkt obrysu stadionu (zaokrąglony prostokąt): rx, rz to półosie w jednostkach świata. */
 const obrys = (rx, rz, a) => { const c = Math.cos(a), s = Math.sin(a), p = 0.62; return [rx * Math.sign(c) * Math.abs(c) ** p, rz * Math.sign(s) * Math.abs(s) ** p]; };
 /** Pierścień między dwoma obrysami, opcjonalnie wznoszący się na zewnątrz (trybuny). */
-function pierscien(cx, cz, y, rx0, rz0, rx1, rz1, wzniesienie = 0) {
-  const N = 72, pos = [], idx = [];
-  for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2, [x0, z0] = obrys(rx0, rz0, a), [x1, z1] = obrys(rx1, rz1, a); pos.push(cx + x0, y, cz + z0, cx + x1, y + wzniesienie, cz + z1); }
+function pierscien(cx, cz, y, rx0, rz0, rx1, rz1, wzniesienie = 0, a0 = 0, a1 = Math.PI * 2) {
+  const N = Math.max(4, Math.round(72 * (a1 - a0) / (Math.PI * 2))), pos = [], idx = [];
+  for (let i = 0; i <= N; i++) { const a = a0 + (a1 - a0) * i / N, [x0, z0] = obrys(rx0, rz0, a), [x1, z1] = obrys(rx1, rz1, a); pos.push(cx + x0, y, cz + z0, cx + x1, y + wzniesienie, cz + z1); }
   for (let i = 0; i < N; i++) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
@@ -42,15 +42,27 @@ export function* zawiszaTile(t, root, cx, cz, std) {
   dodaj(pierscien(sx, sz, y + 0.45, 74, 112, 112, 152), '#2f6fb4');
   for (let i = 1; i < 9; i++) { const r = i / 9; dodaj(pierscien(sx, sz, y + 0.58, 74 + 38 * r, 112 + 40 * r, 74.5 + 38 * r, 112.5 + 40 * r), '#dfe9f2'); }
   dodaj(pierscien(sx, sz, y + 0.4, 112, 152, 120, 160), '#5d8a44');
-  // Trybuny: nachylony pierścień siedzisk w pasy błękitu i bieli nad generyczną misą z danych miasta
-  const pasy = ['#2b5ea8', '#3a74c4', '#e8edf2', '#2b5ea8', '#3a74c4', '#274f8c'];
+  // Trybuny: strome żelbetowe siedziska niebiesko-żółte sektorami (barwy klubu), jak na zdjęciach
+  const pasy = ['#274f8c', '#2b5ea8', '#3a74c4', '#2b5ea8', '#274f8c', '#3568b0'];
   for (let i = 0; i < pasy.length; i++) { const r0 = i / pasy.length, r1 = (i + 1) / pasy.length;
-    dodaj(pierscien(sx, sz, y + 2 + 24 * r0, 120 + 52 * r0, 160 + 52 * r0, 120 + 52 * r1, 160 + 52 * r1, 24 / pasy.length), pasy[i]); }
+    for (let k = 0; k < 16; k++) { const a0 = k / 16 * Math.PI * 2, a1 = (k + 1) / 16 * Math.PI * 2;
+      dodaj(pierscien(sx, sz, y + 2 + 24 * r0, 120 + 52 * r0, 160 + 52 * r0, 120 + 52 * r1, 160 + 52 * r1, 24 / pasy.length, a0, a1), k % 4 === 1 && i > 1 && i < 5 ? '#e8c832' : pasy[i]); } }
   dodaj(pierscien(sx, sz, y + 26, 172, 212, 182, 222), '#9aa0a3'); // korona misy
-  // Zadaszenie trybuny głównej od strony ul. Gdańskiej (wschód) na słupach, z napisem klubu
-  const dach = box(86, 1.6, 320, 0, 0, 0).rotateZ(0.16).translate(sx + 148, y + 40, sz); dodaj(dach, '#c8ccd0');
-  for (let i = -3; i <= 3; i++) dodaj(cyl(0.7, 0.9, 30, sx + 184, y + 12, sz + i * 46, 8), '#6a6e73');
-  tablica(sx + 196, sz, Math.PI / 2, 'ZAWISZA BYDGOSZCZ', '#14457e', 64);
+  // Trybuna B (zachód, naprzeciw Gdańskiej): nowa z przebudowy 2007-2008, 80-metrowy dach,
+  // pod nią czterokondygnacyjny budynek administracyjno-sportowy ze szkłem i betonem
+  dodaj(box(46, 34, 170, sx - 196, y + 17, sz), '#b9b4aa');
+  dodaj(box(3, 26, 160, sx - 172, y + 15, sz), '#33424e');
+  for (let i = 0; i < 4; i++) dodaj(box(48, 1.2, 172, sx - 196, y + 8 + i * 8.5, sz), '#8f8a80');
+  const dachB = box(92, 1.8, 164, 0, 0, 0).rotateZ(-0.14).translate(sx - 150, y + 42, sz); dodaj(dachB, '#d4d8da');
+  for (let i = -3; i <= 3; i++) dodaj(rura([sx - 188, y + 34, sz + i * 24], [sx - 116, y + 40, sz + i * 24], 0.55), '#6a6e73');
+  // Trybuna A (wschód, od Gdańskiej): zachowana stara trybuna główna, za nią szklana ściana
+  // chroniąca od wiatru, nad nią kabiny VIP i dziennikarskie; wejście główne z ceglaną elewacją
+  dodaj(box(3, 20, 190, sx + 180, y + 24, sz), '#5a6d78');
+  dodaj(box(16, 9, 150, sx + 186, y + 36, sz), '#c9c2b4');
+  dodaj(box(3, 6, 146, sx + 177, y + 36, sz), '#2e3d47');
+  dodaj(box(14, 26, 120, sx + 206, y + 13, sz), '#9a5a44');
+  for (let i = -4; i <= 4; i++) dodaj(box(2, 12, 7, sx + 214, y + 10, sz + i * 13), '#3a3430');
+  tablica(sx + 218, sz, Math.PI / 2, 'ZAWISZA BYDGOSZCZ', '#14457e', 64);
   // Cztery 50-metrowe maszty oświetleniowe 1600 lx w narożnikach
   for (const [mx, mz] of MASZTY) { const my = Y(mx, mz);
     dodaj(cyl(0.9, 1.7, 100, mx, my, mz, 9), '#8a8f94');
