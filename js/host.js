@@ -859,7 +859,7 @@ function cinematic(t) { // kamera telewizyjna przy torze
 
 /* ---------- interfejs ---------- */
 
-const picked = n => document.querySelector(`[name=${n}]:checked`).value;
+const picked = n => document.querySelector(`[name=${n}]:checked`)?.value; // radio może jeszcze nie istnieć (galeria garażu rysuje się przed listą aut)
 const fmt = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
 const el = (tag, cls, text = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
 const set = (e, t) => { if (e.textContent !== String(t)) e.textContent = t; };
@@ -993,7 +993,7 @@ const wiecej = on => { panel.pokaz(on); $('wiecej').setAttribute('aria-expanded'
 $('wiecej').addEventListener('click', () => { wiecej(!panel.otwarty()); $('wiecej').blur(); }); addEventListener('pointerdown', e => { if (!e.target.closest?.('#panel, #wiecej, #szybkie')) wiecej(false); });
 // Garaż: okno z wyglądem auta, w menu i w trakcie jazdy
 const ja = () => players.get('klawisze-0') ?? views.find(p => p.local) ?? [...players.values()].find(p => p.local) ?? null;
-const garaz = makeGaraz($('garaz'), () => ({ auto: ja()?.auto ?? picked('auto'), garaz: ja()?.garaz ?? mojGaraz }), q => {
+const garaz = makeGaraz($('garaz'), () => ({ auto: ja()?.auto ?? picked('auto') ?? localStorage.getItem('auto') ?? 'szybkie', garaz: ja()?.garaz ?? mojGaraz }), q => {
   const p = ja(); if (q.auto) { if (p) swapCar(p, q.auto); else document.querySelector(`[name=auto][value="${q.auto}"]`).checked = true; }
   if (q.garaz) { if (p) ustawGaraz(p, q.garaz); else { Object.assign(mojGaraz, czytajGaraz({ ...mojGaraz, ...q.garaz })); try { localStorage.garaz = JSON.stringify(mojGaraz); } catch { /* bez zapisu */ } } }
 });
@@ -1100,7 +1100,7 @@ try {
   const lt = $('loading-tekst'); if (lt) lt.textContent = 'Wczytuję Bydgoszcz: dane miasta…';
   await limit(Promise.all([loadTerrain(), loadThings(), ...[loadZnaki, loadRuch, loadSklepy, loadUnilever, loadDrogi].map(f => f().catch(e => console.warn(e)))]), 45000, 'dane miasta'); // bez dodatków miasto i tak działa; limit, żeby telefon nie wisiał w nieskończoność na napisie
   setExtra(k => [...signCircles(k), ...shopWalls(k), ...mebleWalls(k), ...podworkaWalls(k)]); await loadTrack(trackIx); requestAnimationFrame(frame);
-} catch (e) { console.error(e); $('loading').textContent = 'Nie udało się uruchomić grafiki 3D. Włącz akcelerację sprzętową (WebGL 2) w przeglądarce.'; }
+} catch (e) { console.error(e); const lt2 = $('loading-tekst'); if (lt2) { lt2.hidden = false; lt2.textContent = `Nie udało się uruchomić gry: ${e?.message ?? e}. Odśwież stronę; jeśli wraca, włącz akcelerację sprzętową (WebGL 2).`; } }
 if (!TELEFON) openRoom();
 nazwany.then(wejdzZLinku);
 window.gra = { chow, ranking, ekipa: () => [...ekipa.goscie.values()], view, scena: () => stage.scene, sim: () => sim, gracze: () => racers, swiat: () => stage.world, info: () => ({ ...view.info(), ...stage.world.info(), phase, tor: sim.track.id, auta: racers.map(r => [r.name, +r.car.progress.toFixed(0), +r.car.speed.toFixed(0)]) }), kamera: c => { debugCam = c; } };
