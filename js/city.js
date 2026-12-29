@@ -15,6 +15,7 @@ import { przystanki, sciezki, wewnetrzne } from './meble-dane.js';
 import { linieBoisk, podworkaKit, podworkaTile } from './podworka.js';
 import { podworka } from './podworka-dane.js';
 import { linie } from './jezdnia.js';
+import { laczniki, wstega } from './wstegi.js';
 import { numerKrawedzi } from './krawedzie.js';
 import { parkiKit, parkiTile } from './parki.js';
 import { dachowkaMuzeum } from './muzea.js';
@@ -266,14 +267,6 @@ export function* buildTile(t, kit, { many, mat4, parked, clear, props }) {
     }
     yield; yield* ground(tri, mat, order, scale, y, wys);
   };
-  const wstega = (ls, off, w, dash = 0) => {
-    const q = [], put = (ax, az, bx, bz, nx, nz) => { const e = off - w / 2, f = off + w / 2; q.push([[ax + nx * e, az + nz * e], [bx + nx * e, bz + nz * e], [bx + nx * f, bz + nz * f], [ax + nx * f, az + nz * f]]); };
-    for (const l of ls) for (let i = 0; i + 3 < l.length; i += 2) {
-      const dx = l[i + 2] - l[i], dz = l[i + 3] - l[i + 1], d = Math.hypot(dx, dz); if (d < 0.05) continue; const ux = dx / d, uz = dz / d;
-      if (dash) for (let s = 0; s < d; s += dash * 2) { const e = Math.min(d, s + dash); put(l[i] + ux * s, l[i + 1] + uz * s, l[i] + ux * e, l[i + 1] + uz * e, -uz, ux); } else put(l[i], l[i + 1], l[i + 2], l[i + 3], -uz, ux);
-    }
-    return q;
-  };
   const ribbon = function* (ls, off, w, mat, order, dash = 0) { yield* ground(wstega(ls, off, w, dash), mat, order); };
   /** Rower malowany na ścieżce co kilkadziesiąt metrów. */
   const rowerki = (ls, off, co = 110) => {
@@ -332,7 +325,11 @@ export function* buildTile(t, kit, { many, mat4, parked, clear, props }) {
   { // Ścieżki leżą pod jezdnią, więc nigdy na nią nie zachodzą; przejazdy i pasy są malowane na jezdni
     const [c, o, r, x, p, h, u] = ['cycle', 'wspol', 'razem', 'przejazd', 'pasr', 'chodnik', 'dukt'].map(k => sciezki(t.key, k)); yield* ribbon(u, 0, 3.2, F.path, -12.45);
     yield* ground([...wstega(c, 0, 5.1), ...wstega(o, 0, 8.6), ...wstega(r, 0, 6.6), ...wstega(h, 0, 4.5)], F.sBrzeg, -12.4); yield* ground([...wstega(o, -2.05, 4), ...wstega(r, 0, 6), ...wstega(h, 0, 4)], F.sPiesi, -12.35, 8); yield* ground([...wstega(c, 0, 4.5), ...wstega(o, 2.05, 4)], F.sRower, -12.3);
-    yield* ground([...wstega(c, 0, 0.16, 2.4), ...wstega(o, 0, 0.18), ...rowerki(c, 1.1), ...rowerki(o, 2.05), ...rowerki(r, 0)], F.sFarba, -12.25);
+    yield* ground([...wstega(c, 0, 0.16, 2.4), ...wstega(c, -2.05, 0.16), ...wstega(c, 2.05, 0.16), ...wstega(o, 0, 0.18), ...rowerki(c, 1.1), ...rowerki(o, 2.05), ...rowerki(r, 0)], F.sFarba, -12.25);
+    { // końcówki urwane w danych kilka metrów od siebie (skrzyżowania, granice kafli) łączymy krótką wstęgą
+      const konce = []; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const k of ['cycle', 'wspol', 'razem', 'chodnik']) for (const l of sciezki(`${t.tx + a}_${t.tz + b}`, k)) if (l.length > 3) konce.push([l[0], l[1]], [l.at(-2), l.at(-1)]);
+      const wolne = (x, z) => x >= t.ox && x < t.ox + TILE && z >= t.oz && z < t.oz + TILE && ![t.asphalt, t.cobble, t.kostka, t.water].some(l => l.some(p => inPoly(p, x, z))) && !t.builds.some(bd => inPoly([bd.r], x, z));
+      const lac = laczniki(konce, wolne); yield* ground(wstega(lac, 0, 4.2), F.sBrzeg, -12.42); yield* ground(wstega(lac, 0, 3.6), F.sPiesi, -12.38, 8); }
     // Przejazd obok przejścia dla pieszych, a nie pod nim: oba rozsuwają się na boki
     const cz = [], bi = []; t.zebraObok = t.zebra.map(q => q.slice()); for (const l of x) { let off = 0; const n = l.length, dx = l[n - 2] - l[0], dz = l[n - 1] - l[1], d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d;
       t.zebra.forEach(([zx, zz, a], i) => { const px = zx - l[0], pz = zz - l[1], u = px * ux + pz * uz, lat = -px * uz + pz * ux; if (u < -3 || u > d + 3 || Math.abs(lat) > 5.4 || Math.abs(ux * Math.cos(a) + uz * Math.sin(a)) > 0.5) return; const s = lat > 1.5 ? 1 : -1, cel = s * Math.max(Math.abs(lat), 2.7); t.zebraObok[i][0] = zx - uz * (cel - lat); t.zebraObok[i][1] = zz + ux * (cel - lat); off = cel - s * 5.3; });

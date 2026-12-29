@@ -2,7 +2,7 @@
 import { BRZEG, dnoPod, filar, murWody, ulozBrzegi } from './woda.js';
 import { poprawRynek } from './rynek-dane.js';
 import { kafelRonda, naJezdni } from './rondo-dane.js';
-import { mebleKafla } from './meble-dane.js';
+import { mebleKafla, naSciezce } from './meble-dane.js';
 import { podworkaKafla } from './podworka-dane.js';
 import { DODATKI, skoraBudynku } from './galerie-dane.js';
 import { bezBasenow, poprawParki } from './parki-dane.js';
@@ -96,6 +96,7 @@ function decode(key, d) {
   t.parked = [...(parking?.[`${tx}_${tz}`] ?? []), ...((parking && AUTA[key]) || [])].map(p => [...p]); // zaparkowane tylko tam, gdzie wolno (tools/parkingi.py)
   if (t.ramps.length) t.parked = t.parked.filter(p => t.ramps.every(r => Math.hypot(p[0] - r.x - Math.cos(r.a) * 20, p[1] - r.z - Math.sin(r.a) * 20) > 46));
   const mury = [...poprawRynek(t), ...poprawParki(t, (x, z) => !['water', 'asphalt', 'cobble', 'kostka'].some(k => inPolys(t[k], x, z)) && !t.builds.some(b => inPoly([b.r], x, z)))];
+  t.trees = t.trees.filter(p => !['asphalt', 'cobble', 'kostka', 'water'].some(k => inPolys(t[k], p[0], p[1])) && !t.builds.some(b => inPoly([b.r], p[0], p[1])) && !naSciezce(p[0], p[1])); // drzewo nie rośnie na jezdni, w wodzie, w domu ani na ścieżce rowerowej
   t.trees = t.trees.filter(p => !(spanGrid.get(cellKey(p[0], p[1])) ?? []).some(s => { const dx = s.bx - s.ax, dz = s.bz - s.az, u = Math.max(0, Math.min(1, ((p[0] - s.ax) * dx + (p[1] - s.az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(s.ax + dx * u - p[0], s.az + dz * u - p[1]) < s.w / 2 + 4 && height(p[0], p[1]) + 18 * (p[4] ?? p[2]) > s.ay + (s.by - s.ay) * u - 2; })); // drzewa nie przebijają mostów
   // Siatka przeszkód: ściany jako odcinki, pnie i auta jako koła
   const grid = t.grid = new Map(), put = (x, z, v) => { const k = Math.floor(x / CELL) * 65536 + Math.floor(z / CELL); grid.has(k) ? grid.get(k).push(v) : grid.set(k, [v]); };

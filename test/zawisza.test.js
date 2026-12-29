@@ -18,3 +18,12 @@ test('kompleks ma cztery maszty i boisko treningowe poza jezdnią Gdańskiej', (
   assert.ok(boisko[1] + 95 < 3030, 'boisko nie wchodzi na ul. Gdańską');
   assert.ok(MIEJSCA_Z.some(m => m[0] === 'Hotel Zawisza'));
 });
+
+test('model stadionu zgadza się ze zdjęciami: żółte sektory, dach Trybuny B na zachodzie', async () => {
+  const { readFileSync } = await import('node:fs');
+  const kod = readFileSync(new URL('../js/zawisza.js', import.meta.url), 'utf8');
+  assert.match(kod, /#e8c832/, 'żółte siedziska sektorów, nie biały pas');
+  assert.doesNotMatch(kod, /#e8edf2/, 'bez białego pasa siedzisk');
+  assert.match(kod, /dachB.*sx - 150/s, 'dach nad Trybuną B po stronie zachodniej');
+  assert.match(kod, /szklana ściana|szklaną ścianą/, 'szklana ściana za Trybuną A');
+});

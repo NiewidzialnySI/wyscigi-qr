@@ -13,7 +13,8 @@ Wysłanie zmian na `main` od razu odświeża https://niewidzialnysi.github.io/wy
 
 ## Do zrobienia
 
-- Ścieżki rowerowe: brakuje 30 krótkich odcinków na wiaduktach i estakadach. Przejść dla pieszych nie porównano jeszcze z OpenStreetMap (`highway=crossing`), bo serwer map nie odpowiadał.
+- Ścieżki rowerowe: brakuje 30 krótkich odcinków na wiaduktach i estakadach (dane źródłowe poza repo, do pobrania z OSM). Przejść dla pieszych nie porównano jeszcze z OpenStreetMap (`highway=crossing`), bo serwer map nie odpowiadał.
+- Naprawione 2026-12-29: wstęgi ścieżek/chodników mają łączenia na zakrętach i zaokrąglone końce (js/wstegi.js), urwane końcówki kilka metrów od siebie są spinane łącznikami poza jezdnią/budynkami/wodą, ścieżki rowerowe mają białe linie krawędziowe, drzewa nie rosną na jezdni/wodzie/w budynkach/na ścieżkach rowerowych. Stadion Zawiszy: siedziska niebiesko-żółte sektorami, 80-metrowy dach nad Trybuną B (zachód) z budynkiem pod nią, stara Trybuna A ze szklaną ścianą i kabinami VIP od Gdańskiej, ceglane wejście główne.
 - Unilever: potwierdzić miejsce sklepiku fabrycznego, budki ochrony i pola dla drona. Teraz są ustawione umownie (`js/unilever.js`, `js/unilever-dane.js`, sklepik w `miasto/sklepy.json`).
 - Rondo Jagiellonów: lampy, belki i wnętrza sklepów w przejściu podziemnym są umowne; zdjęć korytarzy jest mało.
 - 15 miejsc, w których pas ruchu przecina budynek.
