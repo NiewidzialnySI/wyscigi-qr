@@ -1,5 +1,5 @@
 // Pamięć podręczna aplikacji. Kod i mapa: najpierw sieć, więc po aktualizacji od razu jest nowa wersja, a bez internetu ostatnio wczytana. Modele, dźwięki i biblioteki: od razu z pamięci, odświeżane w tle.
-const PAMIEC = 'wyscigi-4', STALE = /\/(modele|tekstury|dzwieki|vendor|ikony)\//;
+const PAMIEC = 'wyscigi-5', STALE = /\/(modele|tekstury|dzwieki|vendor|ikony)\//;
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(l => Promise.all(l.filter(k => k.startsWith('wyscigi-') && k !== PAMIEC).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 const klucz = u => { const q = new URL(u); return q.origin + q.pathname.replace(/\/index\.html$/, '/'); };

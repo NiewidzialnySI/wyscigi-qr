@@ -19,6 +19,21 @@ Wysłanie zmian na `main` od razu odświeża https://niewidzialnysi.github.io/wy
 - 15 miejsc, w których pas ruchu przecina budynek.
 - 17 alarmów patrolu miasta, z których obejrzano tylko część.
 
+## Zgodność z rzeczywistością (audyt 2026-12-29)
+
+Znaczniki miejsc zweryfikowano względem Wikipedii/Wikidaty/OSM: 43 z 45 było w promieniu 150 m. Poprawiono Port Lotniczy (był 1,35 km od pasa), Pałac w Ostromecku (na Pałac Nowy), Politechnikę (główny kampus al. Kaliskiego w Fordonie zamiast budynku przy Mazowieckiej) i środek Stadionu Zawiszy. Stadion Zawiszy dostał niebieską bieżnię, boisko, trybuny, zadaszenie od Gdańskiej, maszty, boisko treningowe, parking, hotel i przystanek.
+
+Do poprawy w kolejnych iteracjach:
+
+- Spichrze: znacznik ok. 140 m za daleko na wschód, przesunąć na budynki przy Grodzkiej. Marina i Szpital Dziecięcy granicznie (110-130 m).
+- Stadion Polonii: sama misa żużlowa bez toru, trybun i oświetlenia jak na Zawiszy; zweryfikować kształt i okolice (ul. Sportowa, Brda).
+- Hala Łuczniczka i Torbyd: wygląd brył z danych miasta, brak charakterystycznych elewacji i napisów.
+- Opera Nova, Filharmonia, Teatr Polski: sylwetki budynków generyczne, do porównania ze zdjęciami.
+- Dworzec Główny i Autobusowy: perony, wiaty i napisy do weryfikacji.
+- Myślęcinek: położenia atrakcji ustawione częściowo umownie, do porównania z planem parku LPKiW punkt po punkcie.
+- Kompleks Zawiszy: hale (gier, gimnastyki, boksu), kryta bieżnia, strzelnica i korty tenisowe są tylko generycznymi budynkami z danych miasta; boiska treningowe trawiaste (4) bez linii. Położenia potwierdzić w OSM.
+- Hotel Focus przy Rondzie Jagiellonów wygląda jak zwykły blok, a naprawdę ma niebieskie szkło (z listy wyżej).
+
 ## Zasady
 
 - Zdjęcia służą tylko jako wzór. Nie wklejamy ich do gry i nie używamy Google Street View.
