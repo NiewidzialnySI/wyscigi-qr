@@ -105,7 +105,7 @@ function accept(conn) {
         players.set(id, player);
       }
       if (player.conn && player.conn !== conn) player.conn.close();
-      Object.assign(player, { conn, inputSeq: -1, seen: performance.now(), name: String(msg.name || '').trim().slice(0, 12) || `Gracz ${player.slot + 1}` });
+      Object.assign(player, { conn, inputSeq: -1, seen: performance.now(), name: String(msg.name || '').trim().slice(0, 14) || `Gracz ${player.slot + 1}` });
       if (msg.g) ustawGaraz(player, msg.g);
       if (phase === 'race' && sim.track.free && !player.racer) joinRide(player);
       sendState(player); drawPanel();
@@ -1051,7 +1051,7 @@ const kolaMapy = () => chow.trwa() ? [{ ...chow.stan(), r: STREFA, strefa: true 
 $('mapa').addEventListener('click', showPlan);
 addEventListener('keydown', e => { if (typing(e)) return; if (e.code === 'KeyH' && !e.repeat && !e.ctrlKey && !e.metaKey && playing()) hint($('hint').hidden, true); else if (e.code === 'KeyT' && !e.repeat && !e.ctrlKey && !e.metaKey && playing() && sim.track.free) { e.preventDefault(); openUlica(); } else if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey) showPlan(); else if (e.code === 'Escape' && plan.isOpen()) plan.toggle(null, false); });
 for (const i of document.querySelectorAll('[name=keyboard]')) i.addEventListener('change', () => setKeyboard(+i.value));
-$('sound').addEventListener('click', () => { audio.unlock(); audio.setMuted(!audio.muted); $('sound').textContent = audio.muted ? 'Włącz dźwięk' : 'Wycisz'; });
+$('sound').addEventListener('click', () => { audio.unlock(); audio.setMuted(!audio.muted); $('sound').textContent = audio.muted ? 'Włącz dźwięk' : 'Wycisz'; $('sound').setAttribute('aria-pressed', String(audio.muted)); });
 $('full').addEventListener('click', () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}));
 for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, audio.unlock);
 

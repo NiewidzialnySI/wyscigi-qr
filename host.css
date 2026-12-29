@@ -252,3 +252,26 @@ body > #czat.otwarty { pointer-events: auto; padding: 10px; border-radius: 12px;
 #ranking { display: grid; gap: 9px; font-size: clamp(15px, 1.05vw, 20px); } #rankopis { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; } #rankpkt { color: var(--go); font-variant-numeric: tabular-nums; }
 #rankszukaj { padding: 12px; font-weight: 700; background: var(--go); color: var(--ink); } #rankszukaj:hover { background: #ffd668; } #rankszukaj.szuka { background: #383b48; color: var(--paper); } #rankinfo { line-height: 1.35; } #rankinfo:empty { display: none; }
 #ranking summary { cursor: pointer; padding: 4px 0; } #ranktabela { list-style: none; padding: 4px 0; } #ranktabela li { display: flex; gap: 10px; padding: 4px 0; font-variant-numeric: tabular-nums; } #ranktabela .pos { min-width: 1.4em; } #ranktabela .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #ranktabela .ja { color: var(--go); font-weight: 700; } #ranking details p { font-size: .85em; color: #c3c0b6; line-height: 1.35; }
+
+/* Wygoda gry: cele dotykowe min. 44 px, widoczny focus, bezpieczne marginesy */
+:root { color-scheme: dark; }
+body { -webkit-tap-highlight-color: transparent; }
+button, summary, label, a { touch-action: manipulation; }
+.tools button, #bar button, #plantools button { min-height: 44px; }
+:is(#places, .chips) span { padding: 10px 13px; }
+.row span { min-width: 44px; min-height: 44px; }
+#keys summary, #nakod summary, #ranking summary { padding: 10px 0; }
+.gopcja { min-height: 44px; } .gprobka { width: 44px; height: 44px; }
+#pokoj button, #garazmenu, #instaluj { min-height: 44px; }
+#pokoj #pokojludzie button { min-height: 36px; }
+summary:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 3px solid #7fb0ff; outline-offset: 2px; }
+input[type=text], input[type=password] { font-size: max(16px, 1em); }
+#garaz { padding-top: calc(16px + env(safe-area-inset-top)); padding-right: calc(18px + env(safe-area-inset-right)); padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+.okno { max-height: calc(100dvh - 24px); overflow-y: auto; }
+#menu { scrollbar-width: thin; overscroll-behavior: contain; }
+#go:disabled { color: #c9c7bf; }
+/* Ładowanie: kręcące się kółko, żeby było widać, że gra żyje */
+#loading-tekst { display: grid; justify-items: center; gap: 18px; }
+#loading-tekst::before { content: ""; width: 44px; height: 44px; border-radius: 50%; border: 5px solid #3b3d49; border-top-color: var(--go); animation: ladowanie .9s linear infinite; }
+@keyframes ladowanie { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { #loading-tekst::before { animation: none; } }
