@@ -17,6 +17,7 @@ export const ZNAKI = [
   ['Focus Mall', 53.1245, 18.0177, 'zakupy', 2], ['Zielone Arkady', 53.1158, 18.0105, 'zakupy', 2], ['Galeria Pomorska', 53.1248, 18.067, 'zakupy', 2], ['CH Rondo', 53.1242, 17.985, 'zakupy', 2],
   ['Stadion Zawiszy', 53.1457, 18.0205, 'sport', 1], ['Stadion Polonii', 53.1275, 18.0242, 'sport', 2], ['Astoria', 53.1309, 17.9929, 'sport', 3],
   ['Wieża ciśnień', 53.1197, 17.9907, 'zabytek', 2], ['Wieża Bismarcka', 53.1174, 18.0211, 'zabytek', 3], ['Ogród Botaniczny', 53.1316, 18.0178, 'park', 2], ['Myślęcinek', 53.1691, 18.0246, 'park', 1], ['Park Kazimierza Wielkiego', 53.1263, 18.0055, 'park', 3],
+  ['Ogród Zoologiczny', 53.1622, 18.0344, 'park', 2], ['Polana Różopole', 53.1612, 18.0269, 'park', 3], ['Jezioro Myślęcińskie', 53.1651, 18.0298, 'park', 3], ['Zaginiony Świat', 53.154, 18.028, 'kultura', 3],
   ['Politechnika', 53.1335, 17.9991, 'nauka', 3], ['Biblioteka UKW', 53.1281, 18.0206, 'nauka', 3], ['Szpital Dziecięcy', 53.1298, 18.0265, 'nauka', 3],
   ['Most Uniwersytecki', 53.1194, 18.0171, 'transport', 2], ['Most Fordoński', 53.1423, 18.1736, 'transport', 1], ['Śluza Miejska', 53.127, 17.9961, 'zabytek', 3], ['Muzeum Kanału Bydgoskiego', 53.1293, 17.975, 'kultura', 2], ['Muzeum Wojsk Lądowych', 53.1418, 18.0209, 'kultura', 2],
   ['Bazylika w Fordonie', 53.1539, 18.1345, 'zabytek', 2], ['Pałac w Ostromecku', 53.1449, 18.2046, 'zabytek', 1],
