@@ -259,7 +259,7 @@ async function loadTrack(ix) {
   const mine = ++loading, track = TRACKS[ix]; ready = false;
   trackIx = ix; sessionStorage.tor = track.id;
   const pierwszy = pierwszyStart; pierwszyStart = false;
-  const pasek = (proc, tekst) => { if (mine !== loading) return; $('loading-pasek').firstElementChild.style.width = `${Math.round(proc * 100)}%`; $('loading-pasek').setAttribute('aria-valuenow', Math.round(proc * 100)); if (tekst) $('loading-tekst').textContent = tekst; };
+  const pasek = (proc, tekst) => { if (mine !== loading) return; const el = $('loading-pasek'); if (el?.firstElementChild) { el.firstElementChild.style.width = `${Math.round(proc * 100)}%`; el.setAttribute('aria-valuenow', Math.round(proc * 100)); } const t = $('loading-tekst'); if (tekst && t) t.textContent = tekst; }; // stary index.html z cache nie ma paska: gra ma działać mimo to
   pasek(0.02, 'Wczytuję Bydgoszcz…'); $('loading-tekst').hidden = pierwszy; $('intro').hidden = !pierwszy; $('loading').hidden = false;
   pokazPola();
   const beat = () => { if (mine === loading && !ready) { for (const p of players.values()) sendState(p, []); setTimeout(beat, 800); } }; if (sim) beat(); // telefony wiedzą, że gra żyje
@@ -520,7 +520,7 @@ function koniecTrasy(p) { if (!p?.nav) return; p.nav = null; if (p.racer) p.race
 /** Punkty za styl i rekordy zapisane w przeglądarce. */
 const rekordy = (() => { try { return JSON.parse(localStorage.rekordy ?? '{}'); } catch { return {}; } })();
 function punktuj(r, dt) {
-  const p = r.player; p.droga = (p.droga ?? 0) + Math.abs(r.car.speed) * dt; st = p.pkt ??= nowePunkty(), hit = sim.events.some(e => e.slot === r.car.slot && (e.type === 'dent' || (e.type === 'crash')));
+  const p = r.player; p.droga = (p.droga ?? 0) + Math.abs(r.car.speed) * dt; const st = p.pkt ??= nowePunkty(), hit = sim.events.some(e => e.slot === r.car.slot && (e.type === 'dent' || (e.type === 'crash')));
   for (const e of licz(st, r.car, dt, sim.traffic?.cars ?? [], hit)) {
     if (e.typ === 'strata') { say(p, 'Seria stracona', 1.6); continue; }
     const best = e.punkty > (rekordy.seria ?? 0); if (best) { rekordy.seria = e.punkty; try { localStorage.rekordy = JSON.stringify(rekordy); } catch { /* bez zapisu */ } } say(p, `${best && e.punkty > 300 ? 'Rekord! ' : ''}+${e.punkty.toLocaleString('pl')} pkt`, 2.2); if (e.punkty > 300) audio.sfx.pickup();
@@ -1096,7 +1096,9 @@ function frame(now) {
 }
 
 try {
-  await Promise.all([loadTerrain(), loadThings(), ...[loadZnaki, loadRuch, loadSklepy, loadUnilever, loadDrogi].map(f => f().catch(e => console.warn(e)))]); // bez dodatków miasto i tak działa
+  const limit = (p, ms, co) => Promise.race([p, new Promise((_, odrzuc) => setTimeout(() => odrzuc(new Error(`Za długo: ${co}`)), ms))]);
+  const lt = $('loading-tekst'); if (lt) lt.textContent = 'Wczytuję Bydgoszcz: dane miasta…';
+  await limit(Promise.all([loadTerrain(), loadThings(), ...[loadZnaki, loadRuch, loadSklepy, loadUnilever, loadDrogi].map(f => f().catch(e => console.warn(e)))]), 45000, 'dane miasta'); // bez dodatków miasto i tak działa; limit, żeby telefon nie wisiał w nieskończoność na napisie
   setExtra(k => [...signCircles(k), ...shopWalls(k), ...mebleWalls(k), ...podworkaWalls(k)]); await loadTrack(trackIx); requestAnimationFrame(frame);
 } catch (e) { console.error(e); $('loading').textContent = 'Nie udało się uruchomić grafiki 3D. Włącz akcelerację sprzętową (WebGL 2) w przeglądarce.'; }
 if (!TELEFON) openRoom();

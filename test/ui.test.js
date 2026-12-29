@@ -50,3 +50,11 @@ test('rekord driftu zapisuje się lokalnie i jest ogłaszany', () => {
   assert.match(plik('js/host.js'), /rekordy\.drift = e\.power/);
   assert.match(plik('js/host.js'), /Rekord driftu! /);
 });
+
+test('ładowanie nie wywala się na starym index.html z cache i ma limit czasu', () => {
+  const host = plik('js/host.js');
+  assert.match(host, /const el = \$\('loading-pasek'\); if \(el\?\./); // brak paska w starym HTML nie blokuje startu
+  assert.match(host, /45000, 'dane miasta'/); // telefon nie wisi w nieskończoność na napisie ładowania
+  assert.match(plik('sw.js'), /PAMIEC = 'wyscigi-2'/); // nowa pamięć: stary cache nie miesza się z nowym kodem
+  assert.doesNotMatch(host, /; st = p\.pkt/); // brak deklaracji = ReferenceError w module
+});
