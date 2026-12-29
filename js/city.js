@@ -22,6 +22,7 @@ import { przesla } from './muzea-dane.js';
 import { galerieMats, galerieTile, skoraDane, pasySciany } from './galerie.js';
 import { szyldyKafla } from './sklepy.js';
 import { plac, unileverTile } from './unilever.js';
+import { myslecinekTile } from './myslecinek.js';
 import { kafelRonda, krawezniki, nawierzchnieRonda, naWyspie, pasyPeronu, plytyWyspy, torowisko, twarde, wWezle } from './rondo-dane.js';
 import { nawierzchnie, przytnij, wielokat } from './unilever-dane.js';
 import { frontSciany, srodkiFrontow, wystaje } from './rynek-dane.js';
@@ -482,7 +483,7 @@ for (const f of [1, -1]) quad('gladki', at(L / 2 * e, -D / 2 * f, h), at(L / 2 *
   yield* signTile(t.key, root, cx, cz, kit.signs, { many, mat4, clear, props }); yield;
   { const g = new THREE.Group(); g.position.set(-cx, 0, -cz); yield* detale(SC, DA, kit.det, t, { many, mat4, root, parent: g, cells, szyldy: szyldyKafla(t.key, t), lekko: TELEFON }); }
   yield* shopTile(t.key, root, cx, cz, kit.shops, kit.std, t, kit.mats.witryny, { many, mat4, clear }); yield;
-  yield* galerieTile(t, root, cx, cz, kit.std, kit.mats, TELEFON); yield* unileverTile(t, root, cx, cz, kit.std, kit.mats.papa); yield;
+  yield* galerieTile(t, root, cx, cz, kit.std, kit.mats, TELEFON); yield* unileverTile(t, root, cx, cz, kit.std, kit.mats.papa); yield* myslecinekTile(t, root, cx, cz, kit.std); yield;
   yield* rynekTile(t, root, cx, cz, kit, fronty, { many, mat4, clear, props }); yield;
   yield* mebleTile(t.key, t, root, cx, cz, kit.meble, { many, mat4, clear, props }, cells);
   yield* parkiTile(t, root, cx, cz, kit, { many, mat4, clear, props, ground, wstega }, cells);

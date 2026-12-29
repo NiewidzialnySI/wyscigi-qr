@@ -26,6 +26,7 @@ import { POGODY, THEMES, oGodzinie, zPogoda } from './warunki.js';
 import { ZNAKI, drawPin } from './znaki.js';
 import { makeZawal } from './zawal.js';
 import { NAD_WODA, makeZanurzenie, podwodaBin, podwodaShared } from './podwoda.js';
+import { makeZwierzeta } from './myslecinek.js';
 
 const VIEW = TELEFON ? 560 : 1080, SHADOW = TELEFON ? 80 : 120; // zasięg wczytywania miasta i połowa boku mapy cieni
 
@@ -132,8 +133,10 @@ export function buildWorld(track, renderer, { pora = track.sky, pogoda = 'sucho'
   const shared = new Set([...RODZAJE.filter(k => k.body).map(k => wholeCar(k.body)), kit.crown, kit.trunk, kit.spruce, kit.pine, kit.mast, kit.cross, kit.lamp, kit.head, kit.poolGeo, kit.tread, kit.pillar, ...signShared(kit.signs), ...kit.shops.shared(), ...detaleShared(kit.det), ...mebleShared(kit.meble), ...rynekShared(kit.rynek), ...podworkaShared(kit.podworka), ...podwodaShared(kit.podwoda)]);
   kit.noc(T.noc); updates.push(t => zanurzenie.krok(t)); updates.push(t => kit.water.bumpMap.offset.set(t * 0.03, t * 0.02));
   updates.push(t => blink(kit.signs, t)); const ruch = track.free && airport() ? makeRuch(scene, std, { many, mat4, grass: kit.flat.lawn }) : null; let traffic = null, was = 0;
+  const zwierzeta = track.free ? makeZwierzeta(scene, std) : null; if (zwierzeta) garbage.push(zwierzeta); // zwierzęta zoo w Myślęcinku, tylko w jeździe swobodnej
+  const trawaPkt = [], trawaObj = []; // te same obiekty co klatkę, bez alokacji dla trawy
   const away = (t, p) => Math.hypot(Math.max(0, Math.abs(t.x - p[0]) - TILE / 2), Math.max(0, Math.abs(t.z - p[1]) - TILE / 2));
-  const drop = (k, t) => { shown.delete(k); t.gone = true; const stary = t.root ?? t.nowy; t.steps = null; if (stary) { scene.remove(stary); scene.userData.kafle = (scene.userData.kafle ?? []).filter(o => o !== stary); stary.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.userData.own) { o.material.map?.dispose(); o.material.dispose(); } if (o.geometry && !shared.has(o.geometry)) o.geometry.dispose(); }); } forget(k); };
+  const drop = (k, t) => { shown.delete(k); drobneLista = null; t.gone = true; const stary = t.root ?? t.nowy; t.steps = null; if (stary) { scene.remove(stary); scene.userData.kafle = (scene.userData.kafle ?? []).filter(o => o !== stary); stary.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.userData.own) { o.material.map?.dispose(); o.material.dispose(); } if (o.geometry && !shared.has(o.geometry)) o.geometry.dispose(); }); } forget(k); };
   const want = (pts, reach) => {
     for (const p of pts) for (let i = Math.floor((p[0] - reach) / TILE); i <= Math.floor((p[0] + reach) / TILE); i++) for (let j = Math.floor((p[1] - reach) / TILE); j <= Math.floor((p[1] + reach) / TILE); j++) {
       const k = `${i}_${j}`, t = { i, j, x: (i + 0.5) * TILE, z: (j + 0.5) * TILE };
@@ -145,19 +148,25 @@ export function buildWorld(track, renderer, { pora = track.sky, pogoda = 'sucho'
   let eyes = [[0, 0]]; // warstwa 1: nieruchome rzeczy, których cień można zapamiętać
   /** Małe przedmioty kafla: z daleka mają kilka pikseli, więc wtedy ich nie rysujemy. */
   const drobne = root => { const L = [], c = new THREE.Vector3(); root.traverse(o => { if (!o.isMesh || o.userData.own) return; const g = o.isInstancedMesh ? o : o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const s = g.boundingSphere; if (!s || !(s.radius < 14)) return; c.copy(s.center).applyMatrix4(o.matrixWorld); L.push({ o, x: c.x, z: c.z, d: s.radius * (TELEFON ? 75 : 125), m: o.layers.mask }); }); return L; };
-  let kolej = 0; const przesiej = pts => { const l = [...shown.values()].filter(t => t.drobne); if (!l.length) return; for (const q of l[kolej++ % l.length].drobne) { const jest = pts.some(p => Math.hypot(p[0] - q.x, p[1] - q.z) < q.d); q.o.layers.mask = jest ? q.m : 0; } };
+  let kolej = 0, drobneLista = null; const przesiej = pts => { drobneLista ??= [...shown.values()].filter(t => t.drobne); if (!drobneLista.length) return; for (const q of drobneLista[kolej++ % drobneLista.length].drobne) { const jest = pts.some(p => Math.hypot(p[0] - q.x, p[1] - q.z) < q.d); q.o.layers.mask = jest ? q.m : 0; } };
   const advance = (t, zaraz) => { const r = t.steps.next(); if (r.done) { t.steps = null; t.nowy = r.value; t.nowy.traverse(o => { if (o.isMesh && o.castShadow) o.layers.set(1); }); if (zaraz || !renderer.przygotuj) pokaz(t); else t.gotow = renderer.przygotuj(t.nowy, scene); } };
-  const pokaz = t => { { t.root = t.nowy; t.nowy = t.gotow = null; t.root.userData.pudlo = new THREE.Box3().setFromObject(t.root).expandByScalar(4); scene.add(t.root); (scene.userData.kafle ??= []).push(t.root); t.root.updateMatrixWorld(true); t.drobne = drobne(t.root); ruiny?.kafel(t); t.root.updateMatrixWorld = () => {}; if (Math.min(...eyes.map(p => away(t, p))) < 260) sun.userData.zmiana++; } };
+  const pokaz = t => { { t.root = t.nowy; t.nowy = t.gotow = null; t.root.userData.pudlo = new THREE.Box3().setFromObject(t.root).expandByScalar(4); scene.add(t.root); (scene.userData.kafle ??= []).push(t.root); t.root.updateMatrixWorld(true); t.drobne = drobne(t.root); drobneLista = null; komorkiBrudne = true; ruiny?.kafel(t); t.root.updateMatrixWorld = () => {}; if (Math.min(...eyes.map(p => away(t, p))) < 260) sun.userData.zmiana++; } };
+  let komorkiBrudne = true, komorkiPkt = null;
   function stream(pts) {
     want(pts, VIEW); eyes = pts;
+    // Widoczność komórek przeliczamy tylko po wyraźnym ruchu albo pokazaniu nowego kafla, nie co klatkę
+    const ruch = komorkiBrudne || !komorkiPkt || pts.length !== komorkiPkt.length || pts.some((p, i) => Math.hypot(p[0] - komorkiPkt[i][0], p[1] - komorkiPkt[i][1]) > 6);
+    if (ruch) { komorkiBrudne = false; komorkiPkt = pts.map(p => [p[0], p[1]]); }
     let next = null, near = 1e9, pokazany = false;
     for (const [k, t] of shown) {
-      const d = Math.min(...pts.map(p => away(t, p)));
+      let d = 1e9; for (const p of pts) d = Math.min(d, away(t, p));
       if (d > VIEW + 400) { drop(k, t); continue; }
       if (t.gotow && !pokazany) { pokazany = true; if (t.gotow()) pokaz(t); }
       if (t.steps && d < near) { near = d; next = t; }
+      if (!ruch) continue;
       for (const c of t.root?.userData.cells ?? []) {
-        const [x, z, r] = c.userData.at, e = Math.min(...pts.map(p => Math.hypot(Math.max(0, Math.abs(x - p[0]) - r), Math.max(0, Math.abs(z - p[1]) - r)))); c.visible = e < (c.userData.lim ?? 700) * (TELEFON ? 0.6 : 1) + (c.visible ? 15 : 0); // zapas, żeby na granicy nic nie migało
+        const [x, z, r] = c.userData.at; let e = 1e9; for (const p of pts) e = Math.min(e, Math.hypot(Math.max(0, Math.abs(x - p[0]) - r), Math.max(0, Math.abs(z - p[1]) - r)));
+        c.visible = e < (c.userData.lim ?? 700) * (TELEFON ? 0.6 : 1) + (c.visible ? 15 : 0); // zapas, żeby na granicy nic nie migało
         const n = c.userData.near, f = c.userData.far; if (n) { n.visible = e < (c.userData.close ?? 100) * (TELEFON ? 0.45 : 1) + (n.visible ? 8 : 0); f.visible = !n.visible; } // z daleka drzewo to dwie skrzyżowane plansze
       }
     }
@@ -175,7 +184,8 @@ export function buildWorld(track, renderer, { pora = track.sky, pogoda = 'sucho'
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, sizeAttenuation: false, depthTest: false, depthWrite: false, fog: false, toneMapped: false, transparent: true }));
     s.scale.set(0.3, 0.15, 1); s.center.set(0.5, 0); s.renderOrder = 50; s.position.set(m.x, height(m.x, m.z) + 34, m.z); s.layers.set(NAD_WODA); scene.add(s); return s;
   };
-  const label = pts => { for (const m of pins) { const d = Math.min(...pts.map(p => Math.hypot(m.x - p[0], m.z - p[1]))), on = d < 520 && d > 40; if (on) (m.s ??= pin(m)).material.opacity = Math.min(1, (520 - d) / 120, (d - 40) / 30); if (m.s) m.s.visible = on; } };
+  let labelKlatka = 0;
+  const label = pts => { if (labelKlatka++ % 4) return; for (const m of pins) { let d = 1e9; for (const p of pts) d = Math.min(d, Math.hypot(m.x - p[0], m.z - p[1])); const on = d < 520 && d > 40; if (on) (m.s ??= pin(m)).material.opacity = Math.min(1, (520 - d) / 120, (d - 40) / 30); if (m.s) m.s.visible = on; } };
 
   /* ---------- oprawa wyścigu ---------- */
   const N = track.N;
@@ -269,7 +279,11 @@ export function buildWorld(track, renderer, { pora = track.sky, pogoda = 'sucho'
     /** Czy kamera jest pod wodą; przełącza wtedy mgłę, niebo i światło. */
     zanurz(cam) { const p = cam.position, l = tafla(p.x, p.z, p.y), pod = l !== null && p.y < l; zanurzenie.ustaw(cam, pod); return pod; },
     update(t, w, pts) {
-      updates.forEach(f => f(t, Math.min(0.1, Math.max(0, t - was)))); stream(pts); przesiej(pts); parkingPB?.userData.oko(pts); label(pts); traffic = ruch?.update(pts, w.now ?? w.time, [...(w.traffic?.cars ?? []).map(c => ({ x: c.x, y: c.y, z: c.z, a: c.a, v: c.v, len: c.kind.len, wreck: c.wreck })), ...w.cars.map(c => ({ x: c.x, y: c.y, z: c.z, a: c.a, v: c.speed ?? 0, len: 4 * (c.skala ?? 1), player: true }))]); if (w.traffic) street?.update(w.traffic.cars, t, T.noc > 0.3, pts); grass.step(pts.slice(0, 2).map(p => ({ x: p[0], z: p[1] }))); props?.update(Math.min(0.1, Math.max(0, t - was))); was = t;
+      updates.forEach(f => f(t, Math.min(0.1, Math.max(0, t - was)))); stream(pts); przesiej(pts); parkingPB?.userData.oko(pts); label(pts); zwierzeta?.update(t, pts);
+      if (ruch) traffic = ruch.update(pts, w.now ?? w.time, [...(w.traffic?.cars ?? []).map(c => ({ x: c.x, y: c.y, z: c.z, a: c.a, v: c.v, len: c.kind.len, wreck: c.wreck })), ...w.cars.map(c => ({ x: c.x, y: c.y, z: c.z, a: c.a, v: c.speed ?? 0, len: 4 * (c.skala ?? 1), player: true }))]);
+      if (w.traffic) street?.update(w.traffic.cars, t, T.noc > 0.3, pts);
+      trawaPkt.length = 0; for (let i = 0; i < Math.min(2, pts.length); i++) trawaPkt.push(trawaObj[i] ??= { x: 0, z: 0 }), trawaPkt[i].x = pts[i][0], trawaPkt[i].z = pts[i][1];
+      grass.step(trawaPkt); props?.update(Math.min(0.1, Math.max(0, t - was))); was = t;
       if (boxes) { w.boxes.forEach((b, i) => boxes.setMatrixAt(i, b.wait > 0 ? zero : mat4(b.x, b.y + 1.9 + Math.sin(t * 2.4 + i) * 0.25, b.z, t * 1.7 + i, 1, 0.5, 0))); boxes.instanceMatrix.needsUpdate = true; }
     },
     kafle: shown, zwolnij: drop, kit, // dla patrolu (tools/patrol)
