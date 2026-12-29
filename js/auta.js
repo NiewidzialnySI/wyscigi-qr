@@ -35,3 +35,12 @@ export const SKALA = 1, SKALA_ROBOTA = 2.36;
 export const rozmiar = robot => (robot ? SKALA_ROBOTA : SKALA);
 export const auto = id => AUTA.find(a => a.id === id) ?? AUTA.find(a => a.id === 'rc');
 export const nextAuto = id => AUTA[(AUTA.indexOf(auto(id)) + 1) % AUTA.length].id;
+
+/** Kategorie do galerii wyboru pojazdu. */
+export const KATEGORIE = ['Wszystkie', 'Codzienne', 'Sportowe', 'Terenowe', 'Służbowe', 'Specjalne'];
+const SLUZBOWE = new Set(['traktor', 'straz', 'karetka', 'dostawczak', 'taxi', 'policja']), TERENOWE = new Set(['terenowka', 'suv', 'pickup', 'monster']);
+export const kategoria = a => a.fly || a.robot ? 'Specjalne' : SLUZBOWE.has(a.id) ? 'Służbowe' : TERENOWE.has(a.id) ? 'Terenowe' : a.kmh >= 190 ? 'Sportowe' : 'Codzienne';
+const bezZnakow = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l');
+/** Filtr galerii: kategoria i wyszukiwarka po nazwie (bez polskich znaków też działa). */
+export const filtrujAuta = (szukaj = '', kat = 'Wszystkie') => AUTA.filter(a => (kat === 'Wszystkie' || kategoria(a) === kat) && bezZnakow(a.name).includes(bezZnakow(szukaj.trim())));
+export const prevAuto = id => AUTA[(AUTA.indexOf(auto(id)) - 1 + AUTA.length) % AUTA.length].id;

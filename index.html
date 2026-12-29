@@ -94,7 +94,7 @@
         <dt><kbd>Spacja</kbd> w skoku</dt><dd>skrzydła, potem turbo; hamulec je składa</dd>
         <dt><kbd>Spacja</kbd> w wodzie</dt><dd>wyskok na brzeg, także ponad mur</dd>
         <dt>skręt + gaz + hamulec</dt><dd>drift</dd>
-        <dt><kbd>C</kbd></dt><dd>następne auto (drugi gracz: <kbd>/</kbd>)</dd>
+        <dt><kbd>C</kbd> / <kbd>Shift</kbd>+<kbd>C</kbd></dt><dd>następny / poprzedni pojazd (drugi gracz: <kbd>/</kbd>); galeria pojazdów: <kbd>B</kbd></dd><dt><kbd>⌫</kbd></dt><dd>wróć autem na najbliższą ulicę</dd>
         <dt><kbd>1</kbd>–<kbd>6</kbd></dt><dd>biegi: im niższy, tym wolniej jedzie; <kbd>0</kbd> automat</dd>
         <dt><kbd>J</kbd></dt><dd>trasa skąd–dokąd</dd>
         <dt><kbd>K</kbd></dt><dd>auto jedzie samo albo Ty</dd>
@@ -128,7 +128,7 @@
 <form id="trasabox" class="okno" hidden><h2>Dokąd jedziemy?</h2><label for="skad">Skąd</label><input id="skad" type="text" autocomplete="off" placeholder="Tu, gdzie stoi auto"><label for="dokad">Dokąd</label><input id="dokad" type="text" autocomplete="off" placeholder="np. Myślęcinek albo Długa 41" required>
   <label class="ptaszek"><input id="ktoauto" type="checkbox" checked> Auto jedzie samo</label><p id="trasaerr" role="status"></p><button id="trasajedz">Pokaż trasę</button><button id="trasakoniec" type="button" hidden>Zakończ trasę</button><button id="trasanie" type="button">Anuluj</button><p class="opis">Cel możesz też wskazać na mapie (M).</p></form>
 <form id="ulicabox" hidden><label for="cel">Pod jaki adres?</label><input id="cel" type="text" autocomplete="off" placeholder="np. Długa 41"><button>Przenieś</button><button id="ulicanie" type="button">Anuluj</button><p id="ulicaerr" role="status"></p></form>
-<nav id="bar" aria-label="W trakcie jazdy"><button id="wiecej" type="button" aria-expanded="false">Menu <kbd>U</kbd></button><button id="zmien" type="button" hidden>Auto <kbd>C</kbd></button><button id="jedz" type="button" hidden>Adres <kbd>T</kbd></button><button id="trasa" type="button" hidden>Trasa <kbd>J</kbd></button><button id="mapa" type="button">Mapa <kbd>M</kbd></button><button id="pomoc" type="button">Klawisze <kbd>H</kbd></button><button id="quit" type="button" hidden>Zakończ</button></nav>
+<nav id="bar" aria-label="W trakcie jazdy"><button id="wiecej" type="button" aria-expanded="false">Menu <kbd>U</kbd></button><button id="zmien" type="button" hidden>Pojazd <kbd>B</kbd></button><button id="nadrodze" type="button" hidden>Na drogę <kbd>⌫</kbd></button><button id="jedz" type="button" hidden>Adres <kbd>T</kbd></button><button id="trasa" type="button" hidden>Trasa <kbd>J</kbd></button><button id="mapa" type="button">Mapa <kbd>M</kbd></button><button id="pomoc" type="button">Klawisze <kbd>H</kbd></button><button id="quit" type="button" hidden>Zakończ</button></nav>
 <nav id="szybkie" aria-label="Szybkie przyciski"></nav>
 <div id="panel" hidden></div>
 <div id="hint" hidden></div>
