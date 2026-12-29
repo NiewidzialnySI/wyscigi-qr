@@ -259,15 +259,17 @@ async function loadTrack(ix) {
   const mine = ++loading, track = TRACKS[ix]; ready = false;
   trackIx = ix; sessionStorage.tor = track.id;
   const pierwszy = pierwszyStart; pierwszyStart = false;
-  $('loading-tekst').textContent = 'Wczytuję Bydgoszcz…'; $('loading-tekst').hidden = pierwszy; $('intro').hidden = !pierwszy; $('loading').hidden = false;
+  const pasek = (proc, tekst) => { if (mine !== loading) return; $('loading-pasek').firstElementChild.style.width = `${Math.round(proc * 100)}%`; $('loading-pasek').setAttribute('aria-valuenow', Math.round(proc * 100)); if (tekst) $('loading-tekst').textContent = tekst; };
+  pasek(0.02, 'Wczytuję Bydgoszcz…'); $('loading-tekst').hidden = pierwszy; $('intro').hidden = !pierwszy; $('loading').hidden = false;
   pokazPola();
   const beat = () => { if (mine === loading && !ready) { for (const p of players.values()) sendState(p, []); setTimeout(beat, 800); } }; if (sim) beat(); // telefony wiedzą, że gra żyje
   await new Promise(f => setTimeout(f, 30)); // najpierw napis, potem budowanie
   if (mine !== loading) return;
   chow.zamknij(); zdejmijGosci(); stage?.world.dispose(); racers.forEach(r => r.model.dispose()); racers = [];
+  pasek(0.06, 'Buduję trasę…');
   const world = buildWorld(track, view.renderer, { pora: aura.pora ?? track.sky, pogoda: aura.pogoda });
   stage = { world, scene: world.scene, shots: makeShots(world.scene), parts: makeParticles(world.scene), skid: makeSkids(world.scene), trasa: makeTrasa(world.scene) };
-  try { await world.ready([track.free ? startPlace() : [track.pts[0].x, track.pts[0].z]]); await view.warm(world.scene); } catch (e) { console.error(e); }
+  try { await world.ready([track.free ? startPlace() : [track.pts[0].x, track.pts[0].z]], 520, ({ etap, zrobione, razem }) => { const czesc = razem ? zrobione / razem : 1; pasek(etap === 'pobieranie' ? 0.1 + czesc * 0.45 : 0.55 + czesc * 0.4, etap === 'pobieranie' ? `Pobieram miasto: ${zrobione}/${razem} kafli` : `Buduję miasto: ${zrobione}/${razem} kafli`); }); pasek(0.97, 'Rozgrzewam grafikę…'); await view.warm(world.scene); pasek(1); } catch (e) { console.error(e); }
   if (mine !== loading) return;
   if (!track.free) drawMapBase();
   toLobby(); ready = true; last = performance.now(); $('loading').hidden = true;
@@ -545,7 +547,7 @@ function handleEvents() {
     if (loud) (audio.sfx[e.type === 'use' ? e.power : e.type === 'pad' ? 'turbo' : e.type === 'wall' ? 'bump' : e.type])?.(e.power);
     const cam = r?.player?.cam, X = stage.world.props;
     if (e.type === 'smash') { X?.fell(e); if (['stop', 'vend', 'charger', 'board', 'clock'].includes(e.kind)) P.burst(e.x, e.y + 2.4, e.z, 40, { color: '#d6ecf2', jitter: 11, vy: 5, vx: (e.vx ?? 0) * 0.4, vz: (e.vz ?? 0) * 0.4, g: 34, life: 1, size: 0.16, grow: 0.03, alpha: 0.95 }); if (e.kind === 'hedge') P.burst(e.x, e.y + 1.4, e.z, 26, { color: '#5f7d3c', jitter: 8, vy: 6, g: 18, life: 1.1, size: 0.24, grow: 0.12, alpha: 0.95 }); }
-    if (e.type === 'drift') { say(r?.player, `Drift ${e.power.toFixed(1).replace('.', ',')} s`); audio.sfx.turbo?.(); }
+    if (e.type === 'drift') { const rekord = r?.player && e.power > (rekordy.drift ?? 0); if (rekord) { rekordy.drift = e.power; try { localStorage.rekordy = JSON.stringify(rekordy); } catch { /* bez zapisu */ } } say(r?.player, `${rekord ? 'Rekord driftu! ' : 'Drift '}${e.power.toFixed(1).replace('.', ',')} s`); audio.sfx.turbo?.(); if (rekord) audio.sfx.pickup?.(); }
     if (e.type === 'wings' && e.power && r?.player && !r.player.latal) { r.player.latal = true; say(r.player, 'Szybujesz! Moc: turbo, hamulec: złóż skrzydła', 4); }
     if (e.type === 'land' && e.time > 0.9 && !chow.trwa() && !r?.car.spec?.fly && !(r?.car.woda > 0)) say(r?.player, `Skok ${Math.round(e.far)} m`);
     if (e.type === 'nowe' && r?.player) { if (chow.trwa()) chow.odnow(r); else remodel(r); say(r.player, 'Nowe auto'); }
@@ -630,7 +632,7 @@ const ranking = makeRanking({
 const miniGra = id => { document.querySelector(`[name=mini][value=${id}]`).checked = true; }, wybranyChowany = () => picked('tryb') === 'wyscig' && picked('mini') === 'chowany';
 /** Pokazuje w menu tylko ustawienia wybranego trybu; w Chowanym do wyboru są zwykłe auta. */
 function pokazPola() {
-  const free = !!TRACKS[trackIx].free, ch = free && wybranyChowany(); for (const e of document.querySelectorAll('.race')) e.hidden = free; $('places').hidden = !free; $('mini').hidden = $('ranking').hidden = picked('tryb') !== 'wyscig'; ranking.rysuj(); $('runda').hidden = $('chowopis').hidden = !ch; $('boty').hidden = free && !ch; $('botyopis').textContent = ch ? 'Boty, które się chowają' : 'Boty';
+  const free = !!TRACKS[trackIx].free, ch = free && wybranyChowany(); for (const e of document.querySelectorAll('.race')) e.hidden = free; $('places').hidden = !free; $('mini').hidden = $('ranking').hidden = picked('tryb') !== 'wyscig'; ranking.rysuj(); $('runda').hidden = $('chowopis').hidden = !ch; $('boty').hidden = free && !ch; $('wiecejwyscig').hidden = free && !ch; $('botyopis').textContent = ch ? 'Boty, które się chowają' : 'Boty';
   $('autaopis').textContent = ch ? 'Auto do chowania' : 'Auto'; for (const i of document.querySelectorAll('[name=auto]')) i.closest('label').hidden = ch && !CHOWAJACY.includes(i.value);
 }
 function zdejmijGosci() { for (const m of modele.values()) { m.model.root.removeFromParent(); m.model.dispose(); } modele.clear(); }
