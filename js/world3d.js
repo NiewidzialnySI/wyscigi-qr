@@ -248,10 +248,14 @@ export function buildWorld(track, renderer, { pora = track.sky, pogoda = 'sucho'
     scene, theme: T, terrain: height,
     /** Zmiana pogody i pory dnia w trakcie jazdy. */
     ustaw(o) { if (o.pogoda) { opis = o.pogoda; warunki = POGODY[opis]; } if (o.pora) { pora = o.pora; if (pora === 'zmienna') krok = -1; } nastaw(); }, godzina: () => pora === 'zmienna' ? godzina : null,
-    /** Czeka, aż okolica podanych miejsc będzie gotowa. */
-    async ready(pts, reach = 520) {
-      want(pts, reach); await Promise.all([...shown.values()].map(t => t.load));
-      for (const t of shown.values()) { while (t.steps) advance(t, true); if (t.nowy) pokaz(t); }
+    /** Czeka, aż okolica podanych miejsc będzie gotowa; postep({etap, zrobione, razem}) raportuje pobieranie i budowanie kafli. */
+    async ready(pts, reach = 520, postep = null) {
+      want(pts, reach);
+      const kafle = [...shown.values()].filter(t => !t.root), razem = kafle.length; let zrobione = 0;
+      postep?.({ etap: 'pobieranie', zrobione, razem });
+      await Promise.all(kafle.map(t => Promise.resolve(t.load).catch(() => {}).then(() => postep?.({ etap: 'pobieranie', zrobione: ++zrobione, razem }))));
+      zrobione = 0; postep?.({ etap: 'budowanie', zrobione, razem });
+      for (const t of kafle) { while (t.steps) advance(t, true); if (t.nowy) pokaz(t); postep?.({ etap: 'budowanie', zrobione: ++zrobione, razem }); if (postep) await new Promise(r => setTimeout(r, 0)); } // oddech dla paska postępu między kaflami
     },
     /** Ustawia słońce i cienie dla jednej kamery; daleka kamera dostaje większy obszar. */
     focus(cam) {

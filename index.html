@@ -58,6 +58,7 @@
     <fieldset id="tracks" class="race"><legend>Trasa</legend></fieldset>
     <fieldset id="places" hidden><legend>Skąd ruszamy?</legend>
       <form id="ulicaform"><label for="ulica">Albo spod adresu</label><input id="ulica" type="text" autocomplete="off" placeholder="np. Gdańska 10"><button>Ustaw</button><p id="ulicawynik" role="status"></p></form></fieldset>
+    <details id="wiecejust"><summary>Więcej ustawień: pogoda, pora, sterowanie</summary>
     <fieldset id="pogoda" class="chips"><legend>Pogoda</legend></fieldset>
     <fieldset id="pora" class="chips"><legend>Pora dnia</legend></fieldset>
     <button id="instaluj" type="button" hidden>Zainstaluj jako aplikację</button><p id="instalujopis" role="status" hidden></p>
@@ -70,8 +71,10 @@
       <label><input type="radio" name="keyboard" value="1"><span>1</span></label>
       <label><input type="radio" name="keyboard" value="2"><span>2</span></label>
     </fieldset>
+    </details>
     <fieldset id="auta" class="chips"><legend id="autaopis">Auto</legend></fieldset>
     <button id="garazmenu" type="button">Garaż: lakier, LED-y i kolor nitro</button>
+    <details id="wiecejwyscig"><summary>Więcej ustawień wyścigu: okrążenia i boty</summary>
     <fieldset class="row race"><legend>Okrążenia</legend>
       <label><input type="radio" name="laps" value="1"><span>1</span></label>
       <label><input type="radio" name="laps" value="2" checked><span>2</span></label>
@@ -83,6 +86,7 @@
       <label><input type="radio" name="bots" value="2"><span>2</span></label>
       <label><input type="radio" name="bots" value="4" checked><span>4</span></label>
     </fieldset>
+    </details>
     <details id="keys"><summary>Sterowanie na klawiaturze</summary>
       <dl>
         <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>jazda (także strzałki)</dd>
@@ -140,7 +144,7 @@
     <div id="intro-logo">Wyścigi QR</div>
     <button id="intro-pomin" type="button">Pomiń ▶</button>
   </div>
-  <span id="loading-tekst">Wczytuję Bydgoszcz…</span>
+  <div id="loading-box"><span id="loading-tekst">Wczytuję Bydgoszcz…</span><div id="loading-pasek" role="progressbar" aria-label="Postęp wczytywania" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div></div>
 </div>
 <form id="powitanie" role="dialog" aria-modal="true" aria-labelledby="powtyt" hidden><div><h1 id="powtyt">Wyścigi QR</h1><label for="powimie">Jak masz się nazywać w grze?</label><input id="powimie" type="text" maxlength="14" autocomplete="nickname" placeholder="np. Ola"><button>Dalej</button><p>Tę nazwę zobaczą inni gracze. Zmienisz ją w menu.</p></div></form>
 <script src="vendor/peerjs.min.js"></script>

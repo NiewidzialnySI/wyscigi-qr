@@ -30,3 +30,23 @@ test('limit nazwy gracza jest taki sam na ekranie gry i pilocie', () => {
   assert.match(plik('pad.html'), /id="name" maxlength="14"/);
   assert.match(plik('js/host.js'), /trim\(\)\.slice\(0, 14\)/);
 });
+
+test('ładowanie pokazuje pasek postępu z etapami kafli miasta', () => {
+  assert.match(plik('index.html'), /id="loading-pasek" role="progressbar"/);
+  assert.match(plik('js/world3d.js'), /postep\?\.\(\{ etap: 'pobieranie'/);
+  assert.match(plik('js/world3d.js'), /postep\?\.\(\{ etap: 'budowanie'/);
+  assert.match(plik('js/host.js'), /Pobieram miasto: \$\{zrobione\}\/\$\{razem\} kafli/);
+});
+
+test('menu zwija ustawienia drugorzędne, start i auto zostają na wierzchu', () => {
+  const html = plik('index.html');
+  assert.match(html, /<details id="wiecejust"><summary>Więcej ustawień/);
+  assert.match(html, /<details id="wiecejwyscig"><summary>Więcej ustawień wyścigu/);
+  assert.ok(html.indexOf('id="auta"') > html.indexOf('</details>'), 'wybór auta poza zwijaną sekcją');
+  assert.match(plik('js/host.js'), /\$\('wiecejwyscig'\)\.hidden = free && !ch/);
+});
+
+test('rekord driftu zapisuje się lokalnie i jest ogłaszany', () => {
+  assert.match(plik('js/host.js'), /rekordy\.drift = e\.power/);
+  assert.match(plik('js/host.js'), /Rekord driftu! /);
+});
